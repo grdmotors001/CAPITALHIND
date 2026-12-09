@@ -189,6 +189,13 @@ export function uploadLoanProfileDocument({ loanApplicationId, party, docType, f
     return data;
   });
 }
+export function getCashBook({ from, to, feId } = {}) {
+  const qs = new URLSearchParams();
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  if (feId) qs.set('fe_id', feId);
+  return usersRequest(`cash-book?${qs.toString()}`);
+}
 export function getLoanDocuments(id) { return usersRequest(`documents?loan_application_id=${id}`); }
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }

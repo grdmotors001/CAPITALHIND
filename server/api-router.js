@@ -8,6 +8,7 @@ import adminHandler from '../backend/api/admin.js';
 import miscHandler from '../backend/api/misc.js';
 import dealerHandler from '../backend/api/dealer.js';
 import doHandler from '../backend/api/do.js';
+import cashierHandler from '../backend/api/cashier.js';
 import fieldExecutiveHandler from '../backend/api/field-executive.js';
 import grdHandler from '../backend/api/grd.js';
 import hrHandler from '../backend/lib/api/hr/proxy.js';
@@ -50,6 +51,8 @@ function resolve(segments) {
       return { handler: dealerHandler, path: rest.join('/') };
     case 'do':
       return { handler: doHandler, path: rest.join('/') };
+    case 'cashier':
+      return { handler: cashierHandler, path: rest.join('/') };
     case 'field-executive':
       return { handler: fieldExecutiveHandler, path: rest.join('/') };
     case 'grd':

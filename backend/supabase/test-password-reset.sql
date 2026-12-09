@@ -6,7 +6,7 @@ create extension if not exists pgcrypto;
 
 with updated as (
   update public.users
-     set password_hash = crypt('Test@12345', gen_salt('bf', 10))   -- bcrypt, works with bcryptjs login
+     set password_hash = crypt('T@12345', gen_salt('bf', 10))   -- bcrypt, works with bcryptjs login
    where phone in (
      '9899029800',  -- Munna Lal (Disbursement Officer)
      '8800815913',  -- FIROZ (Team Leader)

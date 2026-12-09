@@ -1,29 +1,57 @@
-// POST /api/cashier/collect — cashier receives cash from a Field Executive.
+// POST /api/cashier/collect — Head Office cashier FE se cash receive karta hai (receipt-wise).
+//   body: { fe_user_id, receipt_ids: [..], handover_date?, remarks? }
+// Handover amount = tick ki hui receipts ka total. Wo receipts is handover se jud jaati hain.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireCashierAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { num } from '../_lib/cashHelpers.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
   const session = requireCashierAuth(req, res);
   if (!session) return;
   try {
-    const { fe_user_id, amount, handover_date, remarks } = req.body || {};
-    const numericAmount = Number(amount);
-    if (!fe_user_id || !Number.isFinite(numericAmount) || numericAmount <= 0) return sendError(res,422,'Field Executive and valid amount are required.');
-    const supabase=getSupabase();
-    const {data:fe,error:feErr}=await supabase.from('users').select('id,full_name,role,is_active').eq('id',fe_user_id).eq('role','field_executive').maybeSingle();
-    if(feErr) return sendError(res,500,'Could not verify Field Executive.');
-    if(!fe) return sendError(res,404,'Field Executive not found.');
-    const [{data:receipts,error:rErr},{data:handovers,error:hErr}]=await Promise.all([
-      supabase.from('loan_receipts').select('amount').eq('entered_by',fe_user_id).eq('collection_source','field_executive'),
-      supabase.from('cash_handovers').select('amount').eq('fe_user_id',fe_user_id),
-    ]);
-    if(rErr||hErr) return sendError(res,500,'Could not calculate cash in hand.');
-    const available=Math.max(0,(receipts||[]).reduce((s,r)=>s+Number(r.amount||0),0)-(handovers||[]).reduce((s,h)=>s+Number(h.amount||0),0));
-    if(numericAmount>available+0.005) return sendError(res,422,`Only ₹${available.toLocaleString('en-IN')} is currently in hand with ${fe.full_name}.`);
-    const handoverNo=`CASH-HO-${new Date().toISOString().slice(0,10).replaceAll('-','')}-${Date.now().toString().slice(-7)}`;
-    const {data,rowError}=await supabase.from('cash_handovers').insert({fe_user_id,cashier_staff_id:session.staff_user_id,handover_no:handoverNo,amount:numericAmount,handover_date:handover_date||new Date().toISOString().slice(0,10),remarks:String(remarks||'').trim()||null}).select('id,handover_no,amount,handover_date,remarks,created_at').single();
-    if(rowError) { console.error('[cashier/collect]',rowError.message); return sendError(res,500,'Could not record cash handover.'); }
-    return res.status(200).json({success:true,message:`₹${numericAmount.toLocaleString('en-IN')} received from ${fe.full_name}.`,handover:row});
-  } catch(err){ console.error('[cashier/collect] unhandled',err); return sendError(res,500,'Could not record cash handover.'); }
+    const { fe_user_id, receipt_ids, handover_date, remarks } = req.body || {};
+    const ids = [...new Set(Array.isArray(receipt_ids) ? receipt_ids.map(String) : [])];
+    if (!fe_user_id || !ids.length) return sendError(res, 422, 'Field Executive aur kam se kam ek receipt chunna zaroori hai.');
+
+    const s = getSupabase();
+    const { data: fe, error: feErr } = await s.from('users').select('id, full_name')
+      .eq('id', fe_user_id).eq('role', 'field_executive').maybeSingle();
+    if (feErr) return sendError(res, 500, 'Could not verify Field Executive.');
+    if (!fe) return sendError(res, 404, 'Field Executive not found.');
+
+    const { data: rows, error: rErr } = await s.from('loan_receipts').select('id, amount')
+      .in('id', ids).eq('entered_by', fe_user_id).eq('collection_source', 'field_executive').is('cash_handover_id', null);
+    if (rErr) return sendError(res, 500, 'Could not verify receipts (migration 0039 chalayi?).');
+    if ((rows || []).length !== ids.length) return sendError(res, 409, 'Kuch receipts pehle hi handover ho chuki hain ya is FE ki nahi hain. Page refresh karein.');
+    const total = Math.round(rows.reduce((t, r) => t + num(r.amount), 0) * 100) / 100;
+    if (!(total > 0)) return sendError(res, 422, 'Receipts ka total zero hai.');
+
+    const handoverNo = `CASH-HO-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-${Date.now().toString().slice(-7)}`;
+    const { data: ho, error: hErr } = await s.from('cash_handovers').insert({
+      fe_user_id, cashier_staff_id: session.staff_user_id, handover_no: handoverNo, amount: total,
+      handover_date: handover_date || new Date().toISOString().slice(0, 10),
+      remarks: String(remarks || '').trim() || null,
+    }).select('id, handover_no, amount, handover_date, remarks, created_at').single();
+    if (hErr) { console.error('[cashier/collect]', hErr.message); return sendError(res, 500, 'Could not record cash handover.'); }
+
+    const { data: linked, error: lErr } = await s.from('loan_receipts')
+      .update({ cash_handover_id: ho.id }).in('id', ids).is('cash_handover_id', null).select('id');
+    if (lErr || (linked || []).length !== ids.length) {
+      // race / failure: sab wapas.
+      await s.from('loan_receipts').update({ cash_handover_id: null }).eq('cash_handover_id', ho.id);
+      await s.from('cash_handovers').delete().eq('id', ho.id);
+      console.error('[cashier/collect] link failed', lErr?.message);
+      return sendError(res, 409, 'Receipts link nahi ho payi (shayad kisi aur ne abhi handover liya). Refresh karke dobara try karein.');
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `₹${total.toLocaleString('en-IN')} received from ${fe.full_name} (${ids.length} receipt${ids.length > 1 ? 's' : ''}).`,
+      handover: ho,
+    });
+  } catch (err) {
+    console.error('[cashier/collect] unhandled', err);
+    return sendError(res, 500, 'Could not record cash handover.');
+  }
 }
