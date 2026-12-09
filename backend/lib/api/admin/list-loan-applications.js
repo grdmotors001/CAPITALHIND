@@ -1,10 +1,38 @@
 // GET /api/admin/list-loan-applications
 //
-// Lists all loan applications across dealers, with assignment/FI/DO status,
-// for the admin "Assign to Field Executive" screen. Admin-only (JWT).
+// Lists loan applications across dealers for the admin "Loan Application" screen.
+// Admin-only (JWT).
+//
+// Query params (all optional):
+//   page, limit      server-side pagination (without `page` => old behaviour, first 200 rows)
+//   q                search: application no, register no, customer name/mobile
+//   tab              bill | fe | do | tvr   (same buckets as the UI tabs)
+//   grd_only=1       only GRD Motors dealers
+//
+// With `page`, response also carries { total, page, limit, counts } where counts
+// holds the tab totals { all, bill, fe, do, tvr, grd } for the tab badges.
 
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
+
+const TVR_DONE_OR_PENDING = '(submitted,hold,failed,verified)';
+
+// Same bucket logic as statusFor() in client/apps/admin/LoanApplications.jsx
+function applyTab(query, tab) {
+  switch (tab) {
+    case 'bill':
+      return query.eq('application_status', 'approved').not('tvr_status', 'in', TVR_DONE_OR_PENDING);
+    case 'fe':
+      return query.in('application_status', ['fi_pending', 'submitted']);
+    case 'do':
+      return query.or('application_status.eq.fi_done,and(application_status.eq.approved,tvr_status.eq.submitted)');
+    case 'tvr':
+      return query.eq('application_status', 'approved').in('tvr_status', ['hold', 'failed']);
+    default:
+      return query;
+  }
+}
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -15,26 +43,41 @@ export default async function handler(req, res) {
   try {
     const supabase = getSupabase();
     const grdOnly = String(req.query?.grd_only || '') === '1';
+    const pg = parsePaging(req.query, { defaultLimit: 25, maxLimit: 200 });
+    const q = cleanSearch(req.query?.q);
+    const tab = String(req.query?.tab || '');
+
+    // !inner makes the GRD filter really filter the applications (not only blank the embedded dealer)
+    const dealerEmbed = grdOnly
+      ? 'dealer_master!inner ( dealer_name, dealer_code, grd_dealer_id )'
+      : 'dealer_master ( dealer_name, dealer_code, grd_dealer_id )';
 
     let query = supabase
       .from('loan_applications')
       .select(`
-        id, application_no, application_status, physical_register_serial_no, cibil_score, cibil_checked_at, loan_amount_requested,
-        tenure_months, submitted_at, assigned_fe_id, assigned_at,
-        dealer_master ( dealer_name, dealer_code, grd_dealer_id ),
+        id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
+        loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
+        loan_account_no, case_status,
+        ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
         fi_reports ( recommendation, remarks, created_at )
-      `)
-      .order('created_at', { ascending: false })
-      .limit(200);
+      `, { count: 'exact' });
 
-    if (grdOnly) {
-      query = query.not('dealer_master.grd_dealer_id', 'is', null);
+    if (grdOnly) query = query.not('dealer_master.grd_dealer_id', 'is', null);
+    query = applyTab(query, tab);
+
+    if (q) {
+      const ids = await customerIdsMatching(supabase, q);
+      const parts = [`application_no.ilike.%${q}%`, `physical_register_serial_no.ilike.%${q}%`];
+      if (ids.length) parts.push(`customer_id.in.(${ids.join(',')})`);
+      query = query.or(parts.join(','));
     }
 
-    const { data, error } = await query;
+    query = query.order('created_at', { ascending: false });
+    query = pg.hasPage ? query.range(pg.from, pg.to) : query.limit(200);
 
+    const { data, count, error } = await query;
     if (error) {
       console.error('[admin/list-loan-applications]', error.message);
       return sendError(res, 500, 'Could not load applications');
@@ -43,10 +86,7 @@ export default async function handler(req, res) {
     const feIds = [...new Set((data || []).map((r) => r.assigned_fe_id).filter(Boolean))];
     let feNames = {};
     if (feIds.length) {
-      const { data: feUsers } = await supabase
-        .from('users')
-        .select('id, full_name')
-        .in('id', feIds);
+      const { data: feUsers } = await supabase.from('users').select('id, full_name').in('id', feIds);
       feNames = Object.fromEntries((feUsers || []).map((u) => [u.id, u.full_name]));
     }
 
@@ -56,12 +96,16 @@ export default async function handler(req, res) {
         id: row.id,
         application_no: row.application_no,
         application_status: row.application_status,
+        tvr_status: row.tvr_status,
         physical_register_serial_no: row.physical_register_serial_no,
         cibil_score: row.cibil_score,
         cibil_checked_at: row.cibil_checked_at,
         loan_amount_requested: row.loan_amount_requested,
         tenure_months: row.tenure_months,
         submitted_at: row.submitted_at,
+        created_at: row.created_at,
+        loan_account_no: row.loan_account_no ?? null,
+        case_status: row.case_status ?? null,
         dealer_name: row.dealer_master?.dealer_name ?? null,
         dealer_code: row.dealer_master?.dealer_code ?? null,
         grd_dealer_id: row.dealer_master?.grd_dealer_id ?? null,
@@ -72,10 +116,38 @@ export default async function handler(req, res) {
         assigned_fe_name: row.assigned_fe_id ? (feNames[row.assigned_fe_id] || null) : null,
         assigned_at: row.assigned_at,
         fi_recommendation: fi?.recommendation ?? null,
+        fi_remarks: fi?.remarks ?? null,
       };
     });
 
-    res.status(200).json({ success: true, applications });
+    // Tab badge counts: cheap head-only count queries, run only for paginated calls
+    let counts = null;
+    if (pg.hasPage) {
+      const head = () => supabase.from('loan_applications').select('id', { count: 'exact', head: true });
+      const [all, bill, fe, dO, tvr, grd] = await Promise.all([
+        head(),
+        applyTab(head(), 'bill'),
+        applyTab(head(), 'fe'),
+        applyTab(head(), 'do'),
+        applyTab(head(), 'tvr'),
+        supabase.from('loan_applications')
+          .select('id, dealer_master!inner(grd_dealer_id)', { count: 'exact', head: true })
+          .not('dealer_master.grd_dealer_id', 'is', null),
+      ]);
+      counts = {
+        all: all.count || 0, bill: bill.count || 0, fe: fe.count || 0,
+        do: dO.count || 0, tvr: tvr.count || 0, grd: grd.count || 0,
+      };
+    }
+
+    res.status(200).json({
+      success: true,
+      applications,
+      total: count ?? applications.length,
+      page: pg.hasPage ? pg.page : 1,
+      limit: pg.hasPage ? pg.limit : applications.length,
+      counts,
+    });
   } catch (err) {
     console.error('[admin/list-loan-applications] unhandled', err);
     return sendError(res, 500, 'Could not load applications');

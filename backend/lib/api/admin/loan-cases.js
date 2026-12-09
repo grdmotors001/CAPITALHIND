@@ -1,15 +1,32 @@
 // GET/POST /api/admin/loan-cases — manage active/suit-filed/seized case status and loan-entry fields.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
+import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
 export default async function handler(req,res){
  const session=requireAdminAuth(req,res); if(!session)return; const s=getSupabase();
  try{
   if(req.method==='GET'){
-   const {data,error}=await s.from('loan_applications').select(`id,application_no,loan_account_no,application_status,case_status,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,approved_at,approval_valid_until,disbursement_date,disbursed_amount,
+   // ?page=1&limit=25&q=text&case_status=active
+   // No `page` param => old behaviour (first 500 rows) so nothing else breaks.
+   const pg=parsePaging(req.query,{defaultLimit:25,maxLimit:200});
+   const q=cleanSearch(req.query?.q);
+   const caseStatus=String(req.query?.case_status||'').trim();
+   let query=s.from('loan_applications').select(`id,application_no,loan_account_no,application_status,case_status,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,approved_at,approval_valid_until,disbursement_date,disbursed_amount,
       hypothecation,do_no,case_received_date,fi_send_date,fi_received_date,fi_status,fi_executive_name,sanction_date,approved_by,file_received_date,file_check_date,
       interest_rate,interest_amount,principal_amount,emi_no,emi_amount,vehicle_registration_date,
-      loan_amount_requested,tenure_months,customer_profiles(full_name,phone),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`).not('loan_account_no','is',null).order('created_at',{ascending:false}).limit(500);
-   if(error)return sendError(res,500,'Could not load loan cases.'); return res.status(200).json({success:true,loans:data||[]});
+      loan_amount_requested,tenure_months,created_at,customer_profiles(full_name,phone),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`,{count:'exact'}).not('loan_account_no','is',null);
+   if(caseStatus)query=query.eq('case_status',caseStatus);
+   if(q){
+    const ids=await customerIdsMatching(s,q);
+    const parts=[`loan_account_no.ilike.%${q}%`,`application_no.ilike.%${q}%`,`vehicle_no.ilike.%${q}%`,`ledger_no.ilike.%${q}%`,`chassis_no.ilike.%${q}%`];
+    if(ids.length)parts.push(`customer_id.in.(${ids.join(',')})`);
+    query=query.or(parts.join(','));
+   }
+   query=query.order('created_at',{ascending:false});
+   query=pg.hasPage?query.range(pg.from,pg.to):query.limit(500);
+   const {data,count,error}=await query;
+   if(error){console.error('[admin/loan-cases]',error.message);return sendError(res,500,'Could not load loan cases.');}
+   return res.status(200).json({success:true,loans:data||[],total:count??(data||[]).length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length});
   }
   if(req.method!=='POST')return sendError(res,405,'Method not allowed');
   const {loan_application_id,case_status,loan_status,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,disbursement_date,disbursed_amount}=req.body||{};

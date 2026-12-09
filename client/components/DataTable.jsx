@@ -1,0 +1,93 @@
+import { useState, useEffect, useRef } from 'react';
+import './DataTable.css';
+
+// columns: [{ key, label, render?(row), locked?, defaultHidden? }]
+// Hidden columns are remembered per `storageKey` in localStorage.
+export default function DataTable({
+  storageKey, columns, rows, loading, page, totalPages, total, limit, setPage, setLimit, emptyText = 'No records found',
+}) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (Array.isArray(saved)) return saved;
+    } catch { /* ignore */ }
+    return columns.filter((c) => c.defaultHidden).map((c) => c.key);
+  });
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => { try { localStorage.setItem(storageKey, JSON.stringify(hidden)); } catch { /* ignore */ } }, [hidden, storageKey]);
+  useEffect(() => {
+    const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+
+  const toggle = (k) => setHidden((h) => (h.includes(k) ? h.filter((x) => x !== k) : [...h, k]));
+  const visible = columns.filter((c) => c.locked || !hidden.includes(c.key));
+
+  const pages = [];
+  for (let p = 1; p <= totalPages; p += 1) {
+    if (p === 1 || p === totalPages || Math.abs(p - page) <= 1) pages.push(p);
+    else if (pages[pages.length - 1] !== '…') pages.push('…');
+  }
+  const from = total === 0 ? 0 : (page - 1) * limit + 1;
+  const to = Math.min(page * limit, total);
+
+  return (
+    <div className="dt">
+      <div className="dt-toolbar">
+        <div className="dt-colwrap" ref={menuRef}>
+          <button type="button" className="admin-btn small secondary" onClick={() => setOpen((o) => !o)}>
+            ⚙ Columns ({visible.length}/{columns.length})
+          </button>
+          {open && (
+            <div className="dt-colmenu">
+              {columns.map((c) => (
+                <label key={c.key} className={c.locked ? 'locked' : ''}>
+                  <input type="checkbox" checked={c.locked || !hidden.includes(c.key)} disabled={c.locked} onChange={() => toggle(c.key)} />
+                  {c.label}
+                </label>
+              ))}
+              <div className="dt-colactions">
+                <button type="button" className="admin-btn small secondary" onClick={() => setHidden([])}>Show all</button>
+                <button type="button" className="admin-btn small secondary" onClick={() => setHidden(columns.filter((c) => !c.locked).map((c) => c.key))}>Hide all</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead><tr>{visible.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+          <tbody className={loading ? 'dt-dim' : ''}>
+            {loading && rows.length === 0
+              ? <tr><td colSpan={visible.length} className="empty-cell">Loading…</td></tr>
+              : rows.length === 0
+                ? <tr><td colSpan={visible.length} className="empty-cell">{emptyText}</td></tr>
+                : rows.map((r, i) => (
+                  <tr key={r.id ?? i}>
+                    {visible.map((c) => <td key={c.key}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}
+                  </tr>
+                ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="dt-pager">
+        <span className="dt-info muted">{from}–{to} of {total}</span>
+        <select className="dt-select" value={limit} onChange={(e) => setLimit(Number(e.target.value))}>
+          {[10, 25, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}
+        </select>
+        <button type="button" className="admin-btn small secondary" disabled={page <= 1} onClick={() => setPage(1)}>«</button>
+        <button type="button" className="admin-btn small secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
+        {pages.map((p, i) => (p === '…'
+          ? <span key={`e${i}`} className="dt-dots">…</span>
+          : <button type="button" key={p} className={`admin-btn small${p === page ? '' : ' secondary'}`} onClick={() => setPage(p)}>{p}</button>))}
+        <button type="button" className="admin-btn small secondary" disabled={page >= totalPages} onClick={() => setPage(page + 1)}>›</button>
+        <button type="button" className="admin-btn small secondary" disabled={page >= totalPages} onClick={() => setPage(totalPages)}>»</button>
+      </div>
+    </div>
+  );
+}

@@ -134,6 +134,21 @@ export function listGrdLoanApplicationsAdmin() {
   return usersRequest('list-loan-applications?grd_only=1');
 }
 
+// Server-side paginated lists. tab: 'all' | 'bill' | 'fe' | 'do' | 'tvr' | 'grd'
+export function listLoanApplicationsPaged({ page = 1, limit = 25, q = '', tab = 'all' } = {}) {
+  const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (q) qs.set('q', q);
+  if (tab === 'grd') qs.set('grd_only', '1');
+  else if (tab && tab !== 'all') qs.set('tab', tab);
+  return usersRequest(`list-loan-applications?${qs.toString()}`);
+}
+
+export function listLoanCasesPaged({ page = 1, limit = 25, q = '' } = {}) {
+  const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (q) qs.set('q', q);
+  return usersRequest(`loan-cases?${qs.toString()}`);
+}
+
 export function assignFieldExecutive(payload) {
   return usersRequest('assign-fe', { method: 'POST', body: payload });
 }

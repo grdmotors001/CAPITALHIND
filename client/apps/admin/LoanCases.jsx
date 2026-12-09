@@ -1,16 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import ExcelJS from 'exceljs';
-import { listReceiptLoans, listReceipts } from './api';
+import { listReceiptLoans, listReceipts, listLoanCasesPaged } from './api';
+import DataTable from '../../components/DataTable';
+import { usePagedList } from '../../components/usePagedList';
 import { printLoanDetail } from './printUtils';
 
 function money(v){return `₹${Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`}
 async function request(path,opts={}){const token=localStorage.getItem('chfpl_admin_token');const r=await fetch(`/api/admin/${path}`,{method:opts.method||'GET',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:opts.body?JSON.stringify(opts.body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.error||'Request failed');return d}
 
 export default function LoanCases(){
- const [loans,setLoans]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[message,setMessage]=useState(''),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false);
+ const [error,setError]=useState(''),[message,setMessage]=useState(''),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false);
  const [preview,setPreview]=useState(null),[previewLoading,setPreviewLoading]=useState(false);
  const [ledgerExtras,setLedgerExtras]=useState({expenses:[],charges:[]}),[nocOpen,setNocOpen]=useState(false),[nocForm,setNocForm]=useState({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}),[nocSaving,setNocSaving]=useState(false);
  const [importing,setImporting]=useState(false),[importResult,setImportResult]=useState(null);
+ const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25});
+ const loans=list.rows, loading=list.loading, load=list.reload;
 
  const IMPORT_HEADERS=[
   ['application_no','Application No.'],['loan_account_no','Loan Account No.*'],['application_status','Application Status'],['case_status','Case Status'],
@@ -45,8 +49,6 @@ export default function LoanCases(){
    }catch(err){setError(err.message)}finally{setImporting(false)}
  }
 
- async function load(){setLoading(true);setError('');try{const d=await request('loan-cases');setLoans(d.loans||[])}catch(e){setError(e.message)}finally{setLoading(false)}}
- useEffect(()=>{load()},[]);
  async function openPreview(row){
    setPreview({loan:row,receipts:[]});setPreviewLoading(true);setError('');
    try{
@@ -62,22 +64,53 @@ export default function LoanCases(){
    try { await request('loan-ledger',{method:'POST',body:{entry_type:'noc_charge',loan_application_id:preview.loan.id,amount:Number(nocForm.amount),date:nocForm.date,charge_name:'NOC Charges',remarks:nocForm.remarks}}); setNocForm({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}); setNocOpen(false); const led=await request(`loan-ledger?loan_application_id=${encodeURIComponent(preview.loan.id)}`); setLedgerExtras({expenses:led.expenses||[],charges:led.charges||[]}); setMessage('NOC charge added to loan ledger.'); } catch(e){setError(e.message)} finally{setNocSaving(false)}
  }
  async function save(e){e.preventDefault();setSaving(true);setError('');try{await request('loan-cases',{method:'POST',body:editing});setMessage('Loan case updated.');setEditing(null);await load()}catch(e){setError(e.message)}finally{setSaving(false)}}
+
+ const dt=(v)=>v?String(v).slice(0,10):'—';
+ const editRow=(l)=>setEditing({...l,loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',vehicle_no:l.vehicle_no||'',chassis_no:l.chassis_no||'',ledger_no:l.ledger_no||'',file_no:l.file_no||'',file_record_no:l.file_record_no||'',cheques_qty:l.cheques_qty||0,disbursement_date:l.disbursement_date||'',disbursed_amount:l.disbursed_amount||''});
+ const columns=[
+  {key:'loan',label:'Loan',locked:true,render:l=><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div></button>},
+  {key:'customer',label:'Customer',render:l=><>{l.customer_profiles?.full_name||'—'}<div className="muted">{l.customer_profiles?.phone||''}</div></>},
+  {key:'dealer',label:'Dealer',defaultHidden:true,render:l=>l.vehicle_repossessions?.[0]?.dealer_master?.dealer_name||'—'},
+  {key:'vehicle',label:'Vehicle',render:l=><>{l.vehicle_model_master?.model_name||'—'}<div className="muted">{l.vehicle_no||l.chassis_no||''}</div></>},
+  {key:'chassis_no',label:'Chassis No.',defaultHidden:true},
+  {key:'ledger',label:'Ledger',render:l=>l.ledger_no||'—'},
+  {key:'file',label:'File',render:l=><>{l.file_no||'—'}<div className="muted">{l.file_record_no||''}</div></>},
+  {key:'cheques_qty',label:'Cheques',defaultHidden:true},
+  {key:'hypothecation',label:'Hypothecation',defaultHidden:true},
+  {key:'do_no',label:'D.O No.',defaultHidden:true},
+  {key:'loan_amount_requested',label:'Loan Amount',defaultHidden:true,render:l=>money(l.loan_amount_requested)},
+  {key:'principal_amount',label:'Sanctioned Amt',defaultHidden:true,render:l=>money(l.principal_amount)},
+  {key:'interest_rate',label:'Rate %',defaultHidden:true},
+  {key:'interest_amount',label:'Total Interest',defaultHidden:true,render:l=>money(l.interest_amount)},
+  {key:'emi_amount',label:'EMI',defaultHidden:true,render:l=>money(l.emi_amount)},
+  {key:'emi_no',label:'EMI No.',defaultHidden:true},
+  {key:'tenure_months',label:'Tenure',defaultHidden:true},
+  {key:'application_status',label:'Loan Stage',defaultHidden:true,render:l=>String(l.application_status||'—').replaceAll('_',' ')},
+  {key:'case_received_date',label:'Case Received',defaultHidden:true,render:l=>dt(l.case_received_date)},
+  {key:'fi_send_date',label:'FI Send',defaultHidden:true,render:l=>dt(l.fi_send_date)},
+  {key:'fi_received_date',label:'FI Received',defaultHidden:true,render:l=>dt(l.fi_received_date)},
+  {key:'fi_status',label:'FI Status',defaultHidden:true},
+  {key:'fi_executive_name',label:'FI Executive',defaultHidden:true},
+  {key:'sanction_date',label:'Sanction Date',defaultHidden:true,render:l=>dt(l.sanction_date)},
+  {key:'approved_by',label:'Approved By',defaultHidden:true},
+  {key:'approved_at',label:'Approved At',defaultHidden:true,render:l=>dt(l.approved_at)},
+  {key:'approval_valid_until',label:'Approval Valid Till',defaultHidden:true,render:l=>dt(l.approval_valid_until)},
+  {key:'file_received_date',label:'File Received',defaultHidden:true,render:l=>dt(l.file_received_date)},
+  {key:'file_check_date',label:'File Check',defaultHidden:true,render:l=>dt(l.file_check_date)},
+  {key:'vehicle_registration_date',label:'Vehicle Reg. Date',defaultHidden:true,render:l=>dt(l.vehicle_registration_date)},
+  {key:'disbursement_date',label:'Disbursed On',defaultHidden:true,render:l=>dt(l.disbursement_date)},
+  {key:'disbursed_amount',label:'Disbursed Amt',defaultHidden:true,render:l=>money(l.disbursed_amount)},
+  {key:'case_status',label:'Case Status',render:l=><span className="role-pill admin">{String(l.case_status||'active').replaceAll('_',' ')}</span>},
+  {key:'repo',label:'Repo',render:l=>l.vehicle_repossessions?.[0]?<span className="role-pill admin">Repo Done</span>:<span className="muted">—</span>},
+  {key:'repo_date',label:'Repo Date',defaultHidden:true,render:l=>dt(l.vehicle_repossessions?.[0]?.repo_date)},
+  {key:'actions',label:'Action',locked:true,render:l=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>editRow(l)}>Edit</button></div>},
+ ];
  return <div className="admin-page">
-   <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Loan No. par click karke side panel me complete detail dekhein aur print karein.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><div className="admin-count">{loans.length} loans</div><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
-   {error&&<div className="admin-alert error">⚠ {error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
+   <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Loan No. par click karke side panel me complete detail dekhein aur print karein.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><div className="admin-count">{list.total} loans</div><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
+   {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
-   <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Loan Register</h2><span>Loan account wise case information</span></div><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div>
-    <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Loan</th><th>Customer</th><th>Vehicle</th><th>Ledger</th><th>File</th><th>Case Status</th><th>Repo</th><th>Action</th></tr></thead><tbody>
-      {loading?<tr><td colSpan="8" className="empty-cell">Loading…</td></tr>:loans.map(l=><tr key={l.id}>
-        <td><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div></button></td>
-        <td>{l.customer_profiles?.full_name||'—'}<div className="muted">{l.customer_profiles?.phone||''}</div></td>
-        <td>{l.vehicle_model_master?.model_name||'—'}<div className="muted">{l.vehicle_no||l.chassis_no||''}</div></td>
-        <td>{l.ledger_no||'—'}</td><td>{l.file_no||'—'}<div className="muted">{l.file_record_no||''}</div></td>
-        <td><span className="role-pill admin">{String(l.case_status||'active').replaceAll('_',' ')}</span></td>
-        <td>{l.vehicle_repossessions?.[0]?<span className="role-pill admin">Repo Done</span>:<span className="muted">—</span>}</td>
-        <td><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>setEditing({...l,loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',vehicle_no:l.vehicle_no||'',chassis_no:l.chassis_no||'',ledger_no:l.ledger_no||'',file_no:l.file_no||'',file_record_no:l.file_record_no||'',cheques_qty:l.cheques_qty||0,disbursement_date:l.disbursement_date||'',disbursed_amount:l.disbursed_amount||''})}>Edit</button></div></td>
-      </tr>)}{!loading&&!loans.length&&<tr><td colSpan="8" className="empty-cell">No created loan accounts yet.</td></tr>}
-    </tbody></table></div>
+   <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Loan Register</h2><span>Loan account wise case information</span></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{maxWidth:340}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div></div>
+    <DataTable storageKey="chfpl:cols:loan-cases" columns={columns} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
    {editing&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setEditing(null)}><section className="admin-modal loan-edit-modal">
     <div className="loan-edit-hero"><div className="admin-modal-head"><div><div className="admin-eyebrow">LOAN CASE · EDIT</div><h2>{editing.loan_account_no||editing.application_no||'Loan Case'}</h2><div className="muted">{editing.customer_profiles?.full_name||editing.customer_name||'Applicant'} {editing.customer_profiles?.phone||editing.customer_phone?` · ${editing.customer_profiles?.phone||editing.customer_phone}`:''}</div><div className="loan-edit-id">✎ Edit existing loan record</div></div><button type="button" className="admin-btn secondary" aria-label="Close" onClick={()=>setEditing(null)}>✕</button></div></div>
