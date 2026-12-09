@@ -2002,3 +2002,9 @@ html[data-theme="dark"] .admin-shell .admin-sidebar.sb{
   border:1px solid rgba(255,255,255,.06);
 }
 html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--maroon);border-color:var(--maroon)}
+.acct-embed .accounting-page{padding:0}
+/* sidebar brand: full wordmark when expanded, icon only when collapsed */
+.sb-brand .sb-logo-full{flex:1;min-width:0;width:auto;height:46px;object-fit:contain;background:#fff;border-radius:12px;padding:6px 10px}
+.sb-brand .sb-logo-icon{display:none}
+.sb.collapsed .sb-brand .sb-logo-full{display:none}
+.sb.collapsed .sb-brand .sb-logo-icon{display:block}

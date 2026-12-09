@@ -24,6 +24,15 @@ import LoanApplications from './LoanApplications';
 import PaymentReceivable from './PaymentReceivable';
 import AdminHeader from './AdminHeader';
 import ProfilePage from './ProfilePage';
+import ChartOfAccounts from '../../pages/accounting/ChartOfAccounts';
+import CashBook from '../../pages/accounting/CashBook';
+import BankBook from '../../pages/accounting/BankBook';
+import JournalEntry from '../../pages/accounting/JournalEntry';
+import ExpenseManagement from '../../pages/accounting/ExpenseManagement';
+import IncomeEntry from '../../pages/accounting/IncomeEntry';
+import GSTReports from '../../pages/accounting/GSTReports';
+import ProfitLoss from '../../pages/accounting/ProfitLoss';
+import BalanceSheet from '../../pages/accounting/BalanceSheet';
 import AttendanceView from '../../components/AttendanceView';
 import Icon from './Icon';
 import { HRAttendancePage } from './hr/HRAttendancePage';
@@ -66,8 +75,8 @@ export default function AdminDashboard() {
     <div className="admin-shell" style={themeVars(palette)} data-accent={palette.id}>
       <aside className={`admin-sidebar sb${collapsed ? ' collapsed' : ''}`} style={{ '--sb-a': palette.a, '--sb-b': palette.b }}>
         <div className="sb-brand">
-          <img src="/logo.png" alt="Capital Hind Finance" />
-          <div className="sb-brand-text"><strong>Capital Hind</strong><span>Finance</span></div>
+          <img className="sb-logo-full" src="/capital-hind-logo.png" alt="Capital Hind Finance Private Limited" />
+          <img className="sb-logo-icon" src="/logo.png" alt="Capital Hind Finance" />
           <button type="button" className="sb-collapse" onClick={toggleCollapsed}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
@@ -82,7 +91,6 @@ export default function AdminDashboard() {
               <SbLink key={sec.key} to={sectionHome(sec)} icon={sec.icon} label={sec.label} active={sectionActive(sec, path)} />
             ))}
             <SbLink to="/app/admin/attendance" icon="calendar" label="My Attendance" active={is('/app/admin/attendance')} />
-            <SbLink to="/app/accounting" icon="calculator" label="Accounting" active={false} />
           </div>
         </div>
         <div className="sb-foot">
@@ -138,6 +146,17 @@ export default function AdminDashboard() {
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
+          <Route path="masters/expense" element={<div className="admin-page acct-embed"><ExpenseManagement /></div>} />
+          <Route path="accounting" element={<Navigate to="chart-of-accounts" replace />} />
+          <Route path="accounting/chart-of-accounts" element={<div className="admin-page acct-embed"><ChartOfAccounts /></div>} />
+          <Route path="accounting/cash-book" element={<div className="admin-page acct-embed"><CashBook /></div>} />
+          <Route path="accounting/bank-book" element={<div className="admin-page acct-embed"><BankBook /></div>} />
+          <Route path="accounting/journal-entry" element={<div className="admin-page acct-embed"><JournalEntry /></div>} />
+          <Route path="accounting/expense-management" element={<div className="admin-page acct-embed"><ExpenseManagement /></div>} />
+          <Route path="accounting/income-entry" element={<div className="admin-page acct-embed"><IncomeEntry /></div>} />
+          <Route path="accounting/gst-reports" element={<div className="admin-page acct-embed"><GSTReports /></div>} />
+          <Route path="accounting/profit-loss" element={<div className="admin-page acct-embed"><ProfitLoss /></div>} />
+          <Route path="accounting/balance-sheet" element={<div className="admin-page acct-embed"><BalanceSheet /></div>} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="hr" element={<Navigate to="dashboard" replace />} />
           <Route path="hr/:tab" element={<HRPage />} />
@@ -248,7 +267,7 @@ function AdminHome() {
       <div className="admin-card-title"><div><h2>Operations</h2><span>Open the module you need without going through multiple screens.</span></div></div>
       <div className="admin-home-grid" style={{marginTop:16}}>
         {cards.map(([to,icon,title,desc])=><Link key={to} to={to} className="admin-home-card"><span>{icon}</span><div><h3>{title}</h3><p>{desc}</p></div><b>→</b></Link>)}
-        <Link to="/app/accounting" className="admin-home-card"><span>▦</span><div><h3>Accounting & Finance</h3><p>Open the finance workspace and accounting reports.</p></div><b>→</b></Link>
+        <Link to="accounting" className="admin-home-card"><span>▦</span><div><h3>Accounting & Finance</h3><p>Open the finance workspace and accounting reports.</p></div><b>→</b></Link>
       </div>
     </section>
     <section className="admin-card" style={{marginTop:24}}>

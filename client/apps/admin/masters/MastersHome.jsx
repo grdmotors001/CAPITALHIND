@@ -22,7 +22,7 @@ export default function MastersHome() {
           <div><h3>Battery Master</h3><p>Manage battery names used in Field Executive Vehicle Repo records.</p></div>
           <b>→</b>
         </Link>
-        <Link to="/app/accounting/expense-management" className="admin-home-card">
+        <Link to="expense" className="admin-home-card">
           <span>💸</span>
           <div><h3>Expense Master</h3><p>Manage expense heads used in vouchers and accounting entries.</p></div>
           <b>→</b>

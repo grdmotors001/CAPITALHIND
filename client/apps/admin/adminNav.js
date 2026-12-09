@@ -49,7 +49,21 @@ export const NAV_SECTIONS = [
       [`${A}/masters/oem`, 'OEM'],
       [`${A}/masters/hp`, 'Hypothecation'],
       [`${A}/masters/batteries`, 'Battery Master'],
-      ['/app/accounting/expense-management', 'Expense Master'],
+      [`${A}/masters/expense`, 'Expense Master'],
+    ],
+  },
+  {
+    key: 'accounting', label: 'Accounting', icon: 'calculator', base: `${A}/accounting`,
+    tabs: [
+      [`${A}/accounting/chart-of-accounts`, 'Chart of Accounts'],
+      [`${A}/accounting/cash-book`, 'Cash Book'],
+      [`${A}/accounting/bank-book`, 'Bank Book'],
+      [`${A}/accounting/journal-entry`, 'Journal Entry'],
+      [`${A}/accounting/expense-management`, 'Expense Management'],
+      [`${A}/accounting/income-entry`, 'Income Entry'],
+      [`${A}/accounting/gst-reports`, 'GST Reports'],
+      [`${A}/accounting/profit-loss`, 'Profit & Loss'],
+      [`${A}/accounting/balance-sheet`, 'Balance Sheet'],
     ],
   },
   {
@@ -78,7 +92,7 @@ export function resolvePage(pathname) {
   return { section: null, tab: null, title: 'Dashboard' };
 }
 
-export const sectionActive = (s, pathname) => s.tabs.some(([to]) => isPath(pathname, to)) || (s.base ? isPath(pathname, s.base) : false);
+export const sectionActive = (s, pathname) => resolvePage(pathname).section === s;
 export const sectionHome = (s) => s.tabs[0][0];
 
 // Selected sidebar colour -> accent used by the whole admin portal (header, buttons, cards, tables...).

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 
 import Login from '../pages/auth/Login';
 import MyAttendance from '../pages/MyAttendance';
@@ -16,19 +16,14 @@ import TeamLeaderDashboard from '../apps/team-leader/Dashboard';
 import CashierDashboard from '../apps/cashier/Dashboard';
 import StaffDashboard from '../apps/staff/Dashboard';
 
-import AccountingLayout from '../layouts/AccountingLayout';
-import ChartOfAccounts from '../pages/accounting/ChartOfAccounts';
-import CashBook from '../pages/accounting/CashBook';
-import BankBook from '../pages/accounting/BankBook';
-import JournalEntry from '../pages/accounting/JournalEntry';
-import ExpenseManagement from '../pages/accounting/ExpenseManagement';
-import IncomeEntry from '../pages/accounting/IncomeEntry';
-import GSTReports from '../pages/accounting/GSTReports';
-import ProfitLoss from '../pages/accounting/ProfitLoss';
-import BalanceSheet from '../pages/accounting/BalanceSheet';
 
 // WIREFRAME routing structure. RoleGuard checks logged-in user's role
 // against `allow` and redirects to /login if it doesn't match.
+
+function LegacyAccountingRedirect() {
+  const { page } = useParams();
+  return <Navigate to={`/app/admin/accounting/${page}`} replace />;
+}
 
 export default function AppRoutes() {
   return (
@@ -117,26 +112,9 @@ export default function AppRoutes() {
           }
         />
 
-        {/* --- Accounting & Finance module (admin/accounts staff only) --- */}
-        <Route
-          path="/app/accounting"
-          element={
-            <RoleGuard allow={[ROLE_KEYS.ADMIN]}>
-              <AccountingLayout />
-            </RoleGuard>
-          }
-        >
-          <Route index element={<Navigate to="chart-of-accounts" replace />} />
-          <Route path="chart-of-accounts" element={<ChartOfAccounts />} />
-          <Route path="cash-book" element={<CashBook />} />
-          <Route path="bank-book" element={<BankBook />} />
-          <Route path="journal-entry" element={<JournalEntry />} />
-          <Route path="expense-management" element={<ExpenseManagement />} />
-          <Route path="income-entry" element={<IncomeEntry />} />
-          <Route path="gst-reports" element={<GSTReports />} />
-          <Route path="profit-loss" element={<ProfitLoss />} />
-          <Route path="balance-sheet" element={<BalanceSheet />} />
-        </Route>
+        {/* --- Accounting & Finance now lives inside the admin portal (/app/admin/accounting/*); keep old links working --- */}
+        <Route path="/app/accounting" element={<Navigate to="/app/admin/accounting" replace />} />
+        <Route path="/app/accounting/:page" element={<LegacyAccountingRedirect />} />
       </Routes>
     </BrowserRouter>
   );
