@@ -24,6 +24,7 @@ import LoanApplications from './LoanApplications';
 import PaymentReceivable from './PaymentReceivable';
 import AdminHeader from './AdminHeader';
 import ProfilePage from './ProfilePage';
+import AttendanceView from '../../components/AttendanceView';
 import Icon from './Icon';
 import useAdminProfile from './useAdminProfile';
 
@@ -101,6 +102,7 @@ export default function AdminDashboard() {
               <SbLink sub to="/app/admin/masters/batteries" icon="battery" label="Battery Master" active={is('/app/admin/masters/batteries')} />
               <SbLink sub to="/app/accounting/expense-management" icon="wallet" label="Expense Master" active={is('/app/accounting/expense-management')} />
             </SbGroup>
+            <SbLink to="/app/admin/attendance" icon="calendar" label="My Attendance" active={is('/app/admin/attendance')} />
             <SbLink to="/app/accounting" icon="calculator" label="Accounting" active={false} />
           </div>
         </div>
@@ -154,6 +156,7 @@ export default function AdminDashboard() {
           <Route path="masters/hp" element={<ManageHP />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="attendance" element={<div className="admin-page"><div className="admin-page-head"><div><h1>My Attendance</h1><p>Your punch-in and punch-out record from the HR system.</p></div></div><AttendanceView /></div>} />
         </Routes>
       </main>
     </div>
@@ -244,6 +247,7 @@ function AdminHome() {
     ['repo-cases','🚗','Repo','Manage vehicle repossession records.'],
     ['reports','▤','Reports','Day Book, collections, expenses, NOC and loan ledger reports.'],
     ['collection-risk','⚠','Collection & Risk','Ageing, penal/bounce and collection-risk controls.'],
+    ['attendance','🗓','My Attendance','Your daily punch-in, punch-out and monthly attendance summary.'],
     ['accounts','♟','Manage Accounts','Manage dealers, admin and operational users.'],
     ['masters','☰','Masters','OEM, HP, battery and vehicle master data.'],
   ];

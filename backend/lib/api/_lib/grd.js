@@ -20,6 +20,28 @@ export async function fetchGrdMasters() {
   return data;
 }
 
+// GRD owns the HR/attendance data. This asks GRD for one employee's attendance,
+// matched by mobile number. Server-to-server only (bridge secret, no browser token).
+export async function fetchGrdEmployeeAttendance({ mobile, month }) {
+  const secret = process.env.CHFPL_GRD_BRIDGE_SECRET || '';
+  if (!secret) throw new Error('CHFPL_GRD_BRIDGE_SECRET is not configured');
+
+  const url = new URL(`${getGrdBaseUrl()}/integration/employee-attendance`);
+  url.searchParams.set('mobile', String(mobile || ''));
+  if (month) url.searchParams.set('month', month);
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: { 'X-GRD-BRIDGE-SECRET': secret, Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.success) {
+    throw new Error(data.error || `GRD attendance request failed (${response.status})`);
+  }
+  return data;
+}
+
 export function mapGrdDealers(data) {
   return (data.dealers || []).map((d) => ({
     id: d.id,

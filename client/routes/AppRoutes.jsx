@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import Login from '../pages/auth/Login';
+import MyAttendance from '../pages/MyAttendance';
 import RoleGuard from './RoleGuard';
 import { ROLE_KEYS } from '../utils/roleRedirect';
 
@@ -95,6 +96,16 @@ export default function AppRoutes() {
 
         <Route path="/app/cashier/*" element={<RoleGuard allow={[ROLE_KEYS.CASHIER]}><CashierDashboard /></RoleGuard>} />
         <Route path="/app/staff/*" element={<RoleGuard allow={['staff']}><StaffDashboard /></RoleGuard>} />
+
+        {/* --- My Attendance for every employee login that is not admin (admin has it in the admin portal) --- */}
+        <Route
+          path="/app/my-attendance"
+          element={
+            <RoleGuard allow={[ROLE_KEYS.FIELD_EXECUTIVE, ROLE_KEYS.TELE_CALLER, ROLE_KEYS.DO, ROLE_KEYS.TEAM_LEADER, ROLE_KEYS.CASHIER, ROLE_KEYS.STAFF, ROLE_KEYS.ADMIN]}>
+              <MyAttendance />
+            </RoleGuard>
+          }
+        />
 
         {/* --- Disbursement Officer (DO) portal --- */}
         <Route

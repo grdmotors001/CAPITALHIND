@@ -55,6 +55,7 @@ export default function RoleNavigation({ role, onLogout }) {
   };
 
   const items = [{ label: 'Dashboard', icon: '⌂', action: scrollTop }];
+  const hasAttendance = !['dealer', 'customer'].includes(role);
   if (role === 'field_executive') {
     items.push(
       { label: 'Collect EMI', icon: '₹', action: openCollect },
@@ -62,6 +63,8 @@ export default function RoleNavigation({ role, onLogout }) {
       { label: 'Repo', icon: '🚗', action: openRepo },
     );
   }
+
+  if (hasAttendance) items.push({ label: 'My Attendance', icon: '🗓', action: () => navigate('/app/my-attendance') });
 
   return (
     <>

@@ -22,6 +22,7 @@ const PAGES = [
   ['/app/admin/reports', null, 'Reports'],
   ['/app/admin/collection-risk', null, 'Collection & Risk'],
   ['/app/admin/profile', null, 'My Profile'],
+  ['/app/admin/attendance', null, 'My Attendance'],
 ];
 
 function resolvePage(pathname) {
