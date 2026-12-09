@@ -227,6 +227,7 @@ function SbUser({ onLogout }) {
 }
 
 function AdminHome() {
+  const inr=v=>v==null?'—':('₹'+Number(v).toLocaleString('en-IN'));
   const [data,setData]=useState(null),[receivable,setReceivable]=useState(null),[error,setError]=useState('');
   async function load(){
     setError('');
@@ -257,6 +258,16 @@ function AdminHome() {
       <button className="admin-btn" onClick={load}>↻ Refresh</button>
     </div>
     {error&&<div className="admin-alert error">⚠ {error}</div>}
+    <section className="admin-card" style={{marginBottom:24}}>
+      <div className="admin-card-title"><div><h2>Today</h2><span>{data?.today?.date?('Live numbers for '+data.today.date):'Live numbers for today'}</span></div></div>
+      <div className="dealer-kpis" style={{marginTop:16}}>
+        <div className="dealer-kpi"><span>Today New Loan</span><strong>{data?.today?.new_loans??'—'}</strong><small>Applications received today</small></div>
+        <div className="dealer-kpi"><span>Today Approved</span><strong>{data?.today?.approved??'—'}</strong><small>Approved today</small></div>
+        <div className="dealer-kpi"><span>Today Sanctioned</span><strong>{data?.today?.sanctioned??'—'}</strong><small>Sanction date is today</small></div>
+        <div className="dealer-kpi"><span>Today Collection</span><strong>{inr(data?.today?.collection)}</strong><small>Receipts dated today</small></div>
+        <div className="dealer-kpi"><span>Cash at Field Executive</span><strong>{inr(data?.today?.cash_at_field_executive)}</strong><small>Collected, not yet handed to cashier</small></div>
+      </div>
+    </section>
     <div className="dealer-kpis">
       <div className="dealer-kpi"><span>Total Applications</span><strong>{data?.total_applications??'—'}</strong><small>All loan applications</small></div>
       <div className="dealer-kpi"><span>Approved</span><strong>{data?.approved_total??'—'}</strong><small>Currently approved</small></div>

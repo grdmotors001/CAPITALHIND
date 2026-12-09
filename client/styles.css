@@ -2008,3 +2008,96 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .sb-brand .sb-logo-icon{display:none}
 .sb.collapsed .sb-brand .sb-logo-full{display:none}
 .sb.collapsed .sb-brand .sb-logo-icon{display:block}
+
+
+/* ---- Login captcha ---- */
+.captcha-box {
+  margin-bottom: 4px;
+}
+
+.captcha-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.captcha-question {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  user-select: none;
+}
+
+.captcha-prompt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.captcha-text {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: var(--maroon);
+  font-family: 'Courier New', monospace;
+  font-style: italic;
+  background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0, 0, 0, 0.05) 6px 7px);
+}
+
+.login-card .captcha-refresh {
+  width: 44px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--maroon);
+  font-size: 20px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.login-card .captcha-refresh:hover {
+  border-color: var(--maroon);
+}
+
+.captcha-box .login-field input {
+  padding-left: 40px;
+}
+
+/* ---- Login PIN ---- */
+.pin-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.pin-sub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.login-card .pin-skip {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.login-card .pin-skip:hover {
+  border-color: var(--maroon);
+  color: var(--maroon);
+}

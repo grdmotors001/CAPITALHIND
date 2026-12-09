@@ -7,6 +7,13 @@ import { loginAppUser } from '../../utils/appUserAuth';
 import { loginStaff } from '../../utils/staffAuth';
 import { requestCustomerOtp, verifyCustomerOtp, loginCustomerWithGoogle } from '../../utils/customerAuth';
 import { setCurrentUser } from '../../utils/session';
+import Captcha from '../../components/Captcha';
+import PinGate from '../../components/PinGate';
+import { clearAdminToken } from '../../apps/admin/api';
+import { clearDealerToken } from '../../apps/dealer/api';
+import { clearAppUserToken } from '../../utils/appUserAuth';
+import { clearStaffToken } from '../../utils/staffAuth';
+import { pinSupported, pinIdentity } from '../../utils/pinLock';
 
 // Single login screen shared by all apps.
 // Admin / Dealer / Field Executive / Tele Caller / DO -> username+password,
@@ -36,8 +43,31 @@ export default function Login() {
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const googleBtnRef = useRef(null);
+  const loginCaptchaRef = useRef(null);
+  const otpCaptchaRef = useRef(null);
+  const [pinStage, setPinStage] = useState(null); // { role, user, identity } while PIN screen is shown
 
   function afterLogin(role, user) {
+    const identity = pinSupported() ? pinIdentity(role, user) : null;
+    if (identity) {
+      // Login ok -> ask for PIN (or offer Create PIN / Skip) before entering the app.
+      setPinStage({ role, user, identity });
+      return;
+    }
+    finishLogin(role, user);
+  }
+
+  function cancelPin(message) {
+    clearAdminToken();
+    clearDealerToken();
+    clearAppUserToken();
+    clearStaffToken();
+    setPinStage(null);
+    setPassword('');
+    setError(message || '');
+  }
+
+  function finishLogin(role, user) {
     setCurrentUser({
       id: user?.id,
       name: user?.full_name,
@@ -54,6 +84,11 @@ export default function Login() {
 
     if (!phone || !password) {
       setError('Phone aur password dono bharein.');
+      return;
+    }
+
+    if (!loginCaptchaRef.current?.validate()) {
+      setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
       return;
     }
 
@@ -87,6 +122,7 @@ export default function Login() {
       afterLogin(result.role, result.user);
     } catch (err) {
       setError(err.message || 'Login failed. Please try again.');
+      loginCaptchaRef.current?.refresh();
     } finally {
       setLoading(false);
     }
@@ -107,6 +143,12 @@ export default function Login() {
 
     if (!/^[6-9]\d{9}$/.test(otpPhone)) {
       setError('Valid 10-digit mobile number daalein.');
+      return;
+    }
+
+    // Captcha is shown only on the phone step; "Resend OTP" skips it.
+    if (otpStep === 'phone' && !otpCaptchaRef.current?.validate()) {
+      setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
       return;
     }
 
@@ -230,6 +272,14 @@ export default function Login() {
           </p>
           <div className="login-divider" />
 
+          {pinStage ? (
+            <PinGate
+              identity={pinStage.identity}
+              onDone={() => finishLogin(pinStage.role, pinStage.user)}
+              onCancel={cancelPin}
+            />
+          ) : (
+          <>
           <div className="login-tabs">
             <button
               type="button"
@@ -294,6 +344,8 @@ export default function Login() {
                 </button>
               </div>
 
+              <Captcha ref={loginCaptchaRef} />
+
               <div className="login-row-between">
                 <span title="Coming soon">Forgot Password?</span>
               </div>
@@ -324,6 +376,7 @@ export default function Login() {
                       autoComplete="tel"
                     />
                   </div>
+                  <Captcha ref={otpCaptchaRef} />
                   <button type="submit" disabled={loading}>
                     {loading ? 'Sending OTP…' : '→ Send OTP'}
                   </button>
@@ -375,6 +428,9 @@ export default function Login() {
                 Sirf woh mobile number ya Gmail kaam karega jo aapki loan application mein register hai.
               </p>
             </div>
+          )}
+
+          </>
           )}
 
           <p className="login-footnote">📍 Your data is safe and secure with us.</p>
