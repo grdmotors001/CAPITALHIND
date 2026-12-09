@@ -14,12 +14,17 @@ export default function MastersHome() {
         <Link to="oem" className="admin-home-card"><span>🏭</span><div><h3>OEM</h3><p>Manage vehicle manufacturers used in the vehicle model master.</p></div><b>→</b></Link>
         <Link to="hp" className="admin-home-card">
           <span>⚖</span>
-          <div><h3>HP (Hypothecation)</h3><p>Manage the entities under which vehicle RC hypothecation is registered.</p></div>
+          <div><h3>Hypothecation</h3><p>Manage the entities under which vehicle RC hypothecation is registered.</p></div>
           <b>→</b>
         </Link>
         <Link to="batteries" className="admin-home-card">
           <span>🔋</span>
           <div><h3>Battery Master</h3><p>Manage battery names used in Field Executive Vehicle Repo records.</p></div>
+          <b>→</b>
+        </Link>
+        <Link to="/app/accounting/expense-management" className="admin-home-card">
+          <span>💸</span>
+          <div><h3>Expense Master</h3><p>Manage expense heads used in vouchers and accounting entries.</p></div>
           <b>→</b>
         </Link>
       </div>

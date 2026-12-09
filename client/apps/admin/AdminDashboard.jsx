@@ -1,10 +1,8 @@
-import ProfileMenu from '../../components/ProfileMenu';
 import CollectionActivity from '../../components/CollectionActivity';
-import ThemeToggle from '../../components/ThemeToggle';
 import { useEffect, useState } from 'react';
 import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { clearCurrentUser } from '../../utils/session';
-import { getStoredSidebarCollapsed, setSidebarCollapsed } from '../../utils/theme';
+import { getPreferredTheme, getStoredSidebarCollapsed, setSidebarCollapsed, setTheme } from '../../utils/theme';
 import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable } from './api';
 import ManageAccounts from './ManageAccounts';
 import AssignApplications from './AssignApplications';
@@ -24,11 +22,31 @@ import CollectionRisk from './CollectionRisk';
 import ManualCreateLoan from './ManualCreateLoan';
 import LoanApplications from './LoanApplications';
 import PaymentReceivable from './PaymentReceivable';
+import AdminHeader from './AdminHeader';
+import ProfilePage from './ProfilePage';
+import Icon from './Icon';
+import useAdminProfile from './useAdminProfile';
 
 export default function AdminDashboard() {
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(getStoredSidebarCollapsed());
+  const path = location.pathname;
+  const is = (p) => path === p || path.startsWith(p + '/');
+  const paymentsActive = ['payment-receivable', 'payment-vouchers', 'receipts'].some((x) => is('/app/admin/' + x));
+  const mastersActive = ['masters/oem', 'masters/hp', 'masters/batteries'].some((x) => is('/app/admin/' + x)) || is('/app/accounting/expense-management');
+  const [openGroups, setOpenGroups] = useState({ payments: paymentsActive, masters: mastersActive });
+  useEffect(() => {
+    setOpenGroups((g) => ({ payments: g.payments || paymentsActive, masters: g.masters || mastersActive }));
+  }, [paymentsActive, mastersActive]);
+  const [colorId, setColorId] = useState(readSidebarColor);
+  const [colorOpen, setColorOpen] = useState(false);
+  const palette = SIDEBAR_COLORS.find((c) => c.id === colorId) || SIDEBAR_COLORS[0];
+  function pickColor(id) {
+    setColorId(id);
+    try { localStorage.setItem(SIDEBAR_COLOR_KEY, id); } catch { /* storage unavailable */ }
+  }
+  const toggleGroup = (key) => setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
 
   function toggleCollapsed() {
     setCollapsed((c) => {
@@ -48,55 +66,73 @@ export default function AdminDashboard() {
 
   return (
     <div className="admin-shell">
-      <aside className={`admin-sidebar${collapsed ? ' collapsed' : ''}`}>
-        <button
-          type="button"
-          className="sidebar-collapse-btn"
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {collapsed ? '›' : '‹'}
-        </button>
-        <div className="admin-brand"><img src="/logo.png" alt="Capital Hind Finance" /><div><strong>Capital Hind</strong><span>Finance</span></div></div>
-        <nav>
-          <Link className={location.pathname === '/app/admin' ? 'active' : ''} to="/app/admin">⌂ <span>Dashboard</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/accounts') ? 'active' : ''} to="/app/admin/accounts">♟ <span>Manage Accounts</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/assign') ? 'active' : ''} to="/app/admin/assign">➤ <span>Assign Applications</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/create-loan') ? 'active' : ''} to="/app/admin/create-loan">▣ <span>Create Loan</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/manual-create-loan') ? 'active' : ''} to="/app/admin/manual-create-loan">✚ <span>Manual Create Loan</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/payment-receivable') ? 'active' : ''} to="/app/admin/payment-receivable">₹ <span>Payment Receivable</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/payment-vouchers') ? 'active' : ''} to="/app/admin/payment-vouchers">₹ <span>Payment Vouchers</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/receipts') ? 'active' : ''} to="/app/admin/receipts">▤ <span>Receipts</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/import') ? 'active' : ''} to="/app/admin/import">⇧ <span>Data Import</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/applicants') ? 'active' : ''} to="/app/admin/applicants">◉ <span>Applicants</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/loan-applications') ? 'active' : ''} to="/app/admin/loan-applications">📋 <span>Loan Application</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/loan-cases') ? 'active' : ''} to="/app/admin/loan-cases">▤ <span>Loan Cases</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/repo-cases') ? 'active' : ''} to="/app/admin/repo-cases">🚗 <span>Repo</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/reports') ? 'active' : ''} to="/app/admin/reports">▤ <span>Reports</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/collection-risk') ? 'active' : ''} to="/app/admin/collection-risk">⚠ <span>Collection & Risk</span></Link>
-          <div className="nav-section-label"><span>Masters</span></div>
-          <Link className={location.pathname.startsWith('/app/admin/masters/oem') ? 'active' : ''} to="/app/admin/masters/oem">🏭 <span>OEM</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/masters/hp') ? 'active' : ''} to="/app/admin/masters/hp">⚖ <span>HP (Hypothecation)</span></Link>
-          <Link className={location.pathname.startsWith('/app/admin/masters/batteries') ? 'active' : ''} to="/app/admin/masters/batteries">🔋 <span>Battery Master</span></Link>
-          <Link className={location.pathname.startsWith('/app/accounting/expense-management') ? 'active' : ''} to="/app/accounting/expense-management">💸 <span>Expense Master</span></Link>
-          <Link to="/app/accounting">▦ <span>Accounting</span></Link>
-        </nav>
-        <div style={{ padding: '12px 16px' }}><ProfileMenu compact /></div>
-        <button className="admin-logout" onClick={logout}><span>↪</span><span> Logout</span></button>
-        <ThemeToggle inline />
+      <aside className={`admin-sidebar sb${collapsed ? ' collapsed' : ''}`} style={{ '--sb-a': palette.a, '--sb-b': palette.b }}>
+        <div className="sb-brand">
+          <img src="/logo.png" alt="Capital Hind Finance" />
+          <div className="sb-brand-text"><strong>Capital Hind</strong><span>Finance</span></div>
+          <button type="button" className="sb-collapse" onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
+          </button>
+        </div>
+        <div className="sb-scroll">
+          <div className="sb-label">Menu</div>
+          <div className="sb-nav">
+            <SbLink to="/app/admin" icon="dashboard" label="Dashboard" active={path === '/app/admin'} />
+            <SbLink to="/app/admin/accounts" icon="users" label="Manage Accounts" active={is('/app/admin/accounts')} />
+            <SbLink to="/app/admin/assign" icon="send" label="Assign Applications" active={is('/app/admin/assign')} />
+            <SbLink to="/app/admin/create-loan" icon="filePlus" label="Create Loan" active={is('/app/admin/create-loan')} />
+            <SbLink to="/app/admin/manual-create-loan" icon="plusCircle" label="Manual Create Loan" active={is('/app/admin/manual-create-loan')} />
+            <SbGroup icon="card" label="Payments" open={openGroups.payments} active={paymentsActive} onToggle={() => toggleGroup('payments')}>
+              <SbLink sub to="/app/admin/payment-receivable" icon="rupee" label="Payment Receivable" active={is('/app/admin/payment-receivable')} />
+              <SbLink sub to="/app/admin/payment-vouchers" icon="wallet" label="Payment Vouchers" active={is('/app/admin/payment-vouchers')} />
+              <SbLink sub to="/app/admin/receipts" icon="receipt" label="Receipts" active={is('/app/admin/receipts')} />
+            </SbGroup>
+            <SbLink to="/app/admin/import" icon="upload" label="Data Import" active={is('/app/admin/import')} />
+            <SbLink to="/app/admin/applicants" icon="userCircle" label="Applicants" active={is('/app/admin/applicants')} />
+            <SbLink to="/app/admin/loan-applications" icon="clipboard" label="Loan Application" active={is('/app/admin/loan-applications')} />
+            <SbLink to="/app/admin/loan-cases" icon="briefcase" label="Loan Cases" active={is('/app/admin/loan-cases')} />
+            <SbLink to="/app/admin/repo-cases" icon="car" label="Repo" active={is('/app/admin/repo-cases')} />
+            <SbLink to="/app/admin/reports" icon="chart" label="Reports" active={is('/app/admin/reports')} />
+            <SbLink to="/app/admin/collection-risk" icon="alert" label="Collection & Risk" active={is('/app/admin/collection-risk')} />
+            <SbGroup icon="database" label="Masters" open={openGroups.masters} active={mastersActive} onToggle={() => toggleGroup('masters')}>
+              <SbLink sub to="/app/admin/masters/oem" icon="factory" label="OEM" active={is('/app/admin/masters/oem')} />
+              <SbLink sub to="/app/admin/masters/hp" icon="scale" label="Hypothecation" active={is('/app/admin/masters/hp')} />
+              <SbLink sub to="/app/admin/masters/batteries" icon="battery" label="Battery Master" active={is('/app/admin/masters/batteries')} />
+              <SbLink sub to="/app/accounting/expense-management" icon="wallet" label="Expense Master" active={is('/app/accounting/expense-management')} />
+            </SbGroup>
+            <SbLink to="/app/accounting" icon="calculator" label="Accounting" active={false} />
+          </div>
+        </div>
+        <div className="sb-foot">
+          {colorOpen && (
+            <div className="sb-swatches" role="radiogroup" aria-label="Sidebar color">
+              {SIDEBAR_COLORS.map((c) => (
+                <button key={c.id} type="button" role="radio" aria-checked={c.id === palette.id} aria-label={c.label}
+                  className={c.id === palette.id ? 'on' : ''} style={{ background: c.a }} onClick={() => pickColor(c.id)}>
+                  {c.id === palette.id && <Icon name="check" size={20} />}
+                </button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="sb-color-btn" onClick={() => setColorOpen((v) => !v)} aria-expanded={colorOpen} title="Sidebar Color">
+            <Icon name="palette" size={19} /><span>Sidebar Color</span>
+          </button>
+          <div className="sb-divider" />
+          <SbTheme />
+          <div className="sb-divider" />
+          <SbUser onLogout={logout} />
+        </div>
       </aside>
       <nav className="admin-mobile-nav" aria-label="Admin mobile navigation">
         <Link to="/app/admin">⌂<span>Home</span></Link>
         <Link to="/app/admin/accounts">♟<span>Accounts</span></Link>
         <Link to="/app/admin/assign">➤<span>Assign</span></Link>
         <Link to="/app/admin/receipts">▤<span>Receipts</span></Link>
-        <button type="button" onClick={() => {
-          const el = document.querySelector('.profile-trigger');
-          if (el) el.click();
-        }}>◉<span>Profile</span></button>
+        <Link to="/app/admin/profile">◉<span>Profile</span></Link>
       </nav>
       <main className="admin-main">
+        <AdminHeader />
         <Routes>
           <Route index element={<AdminHome />} />
           <Route path="accounts" element={<ManageAccounts />} />
@@ -117,8 +153,73 @@ export default function AdminDashboard() {
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
+          <Route path="profile" element={<ProfilePage />} />
         </Routes>
       </main>
+    </div>
+  );
+}
+
+const SIDEBAR_COLOR_KEY = 'chfpl_sidebar_color';
+const SIDEBAR_COLORS = [
+  { id: 'purple', label: 'Purple', a: '#7c3aed', b: '#4c1d95' },
+  { id: 'blue', label: 'Blue', a: '#2563eb', b: '#1e3a8a' },
+  { id: 'green', label: 'Green', a: '#16a34a', b: '#14532d' },
+  { id: 'red', label: 'Red', a: '#dc2626', b: '#7f1d1d' },
+  { id: 'gold', label: 'Gold', a: '#ca8a04', b: '#713f12' },
+  { id: 'navy', label: 'Navy', a: '#1e293b', b: '#0b1220' },
+];
+function readSidebarColor() {
+  try { return localStorage.getItem(SIDEBAR_COLOR_KEY) || 'purple'; } catch { return 'purple'; }
+}
+
+function SbLink({ to, icon, label, active, sub }) {
+  return (
+    <Link className={`sb-link${sub ? ' sub' : ''}${active ? ' active' : ''}`} to={to} title={label}>
+      <Icon name={icon} size={sub ? 18 : 20} /><span>{label}</span>
+    </Link>
+  );
+}
+
+function SbGroup({ icon, label, open, active, onToggle, children }) {
+  return (
+    <div className={`sb-group${open ? ' open' : ''}${active ? ' has-active' : ''}`}>
+      <button type="button" className="sb-link sb-group-toggle" onClick={onToggle} aria-expanded={open} title={label}>
+        <Icon name={icon} /><span>{label}</span><em className="sb-chev"><Icon name="chevronDown" size={16} /></em>
+      </button>
+      <div className="sb-group-items">{children}</div>
+    </div>
+  );
+}
+
+function SbTheme() {
+  const [theme, setThemeState] = useState(getPreferredTheme());
+  useEffect(() => { setTheme(theme); }, [theme]);
+  const dark = theme === 'dark';
+  return (
+    <div className="sb-theme">
+      <Icon name="sun" size={16} />
+      <button type="button" className={`sb-switch${dark ? ' on' : ''}`} role="switch" aria-checked={dark}
+        aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} onClick={() => setThemeState(dark ? 'light' : 'dark')}>
+        <i />
+      </button>
+      <Icon name="moon" size={16} />
+    </div>
+  );
+}
+
+function SbUser({ onLogout }) {
+  const profile = useAdminProfile();
+  const name = profile.full_name || profile.name || 'Admin';
+  return (
+    <div className="sb-user">
+      <Link to="/app/admin/profile" className="sb-avatar" title="My profile">
+        {profile.profile_photo ? <img src={profile.profile_photo} alt="" /> : <span>{name.trim().charAt(0).toUpperCase()}</span>}
+      </Link>
+      <div className="sb-user-text">
+        <strong title={name}>{name}</strong>
+        <div><Link to="/app/admin/profile">Profile</Link><button type="button" onClick={onLogout}>Logout</button></div>
+      </div>
     </div>
   );
 }

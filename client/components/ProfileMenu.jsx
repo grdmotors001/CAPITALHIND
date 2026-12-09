@@ -5,14 +5,14 @@ import { getAppUserToken } from '../utils/appUserAuth';
 import { getStaffToken } from '../utils/staffAuth';
 import { getCurrentUser, setCurrentUser } from '../utils/session';
 
-function tokenForRole(role) {
+export function tokenForRole(role) {
   if (role === 'admin') return getAdminToken();
   if (role === 'dealer') return getDealerToken();
   if (role === 'staff' || role === 'cashier') return getStaffToken();
   return getAppUserToken();
 }
 
-function resizePhoto(file) {
+export function resizePhoto(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read photo'));
@@ -34,7 +34,7 @@ function resizePhoto(file) {
   });
 }
 
-async function profileRequest(method, token, body) {
+export async function profileRequest(method, token, body) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   if (body) headers['Content-Type'] = 'application/json';
 
@@ -55,6 +55,16 @@ async function profileRequest(method, token, body) {
     });
     data = await res.json().catch(() => ({}));
   }
+  return { res, data };
+}
+
+export async function changePasswordRequest(token, current_password, new_password) {
+  const res = await fetch('/api/users/change-password', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ current_password, new_password }),
+  });
+  const data = await res.json().catch(() => ({}));
   return { res, data };
 }
 
@@ -116,10 +126,7 @@ export default function ProfileMenu({ compact = false, onUpdated }) {
     setPasswordSaving(true);
     try {
       const token = tokenForRole(profile.role);
-      const { res, data } = await profileRequest('POST', token, {
-        current_password: passwords.current,
-        new_password: passwords.next,
-      });
+      const { res, data } = await changePasswordRequest(token, passwords.current, passwords.next);
       if (!res.ok || !data.success) throw new Error(data.error || 'Could not change password');
       setPasswords({ current: '', next: '', confirm: '' });
       setSaved('Password changed successfully.');
