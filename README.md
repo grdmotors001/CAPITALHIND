@@ -1,72 +1,53 @@
-# CAPITALHIND / CHFPL
+# CAPITALHIND / CHFPL (Next.js)
 
-CHFPL is the Capital Hind Finance portal built with React + Vite, Vercel Node functions and Supabase.
+Capital Hind Finance portal as ONE Next.js project: React UI + API routes + Supabase.
+(Previously: Vite frontend + separate Vercel functions backend.)
 
-## Project structure
+## Run locally
 
-```text
-CAPITALHIND/
-├── backend/
-│   ├── api/          # Vercel API entrypoints
-│   ├── lib/          # backend services/helpers
-│   ├── scripts/      # backend utilities
-│   ├── supabase/     # migrations
-│   ├── tests/        # backend tests
-│   └── docs/         # backend/deployment notes
-├── frontend/
-│   ├── src/          # React application
-│   ├── public/       # static frontend assets
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
-├── vercel.json
-├── .gitignore
-└── README.md
 ```
-
-The layout is intentionally organized like the GRD project while preserving the existing CHFPL API URLs such as `/api/admin/*`, `/api/dealer/*` and `/api/workflow/*`.
-
-## Local development
-
-Frontend:
-
-```powershell
-cd frontend
 npm install
-npm run dev
+copy your existing .env.local into this folder   (see .env.example for the variable names)
+npm run dev          # http://localhost:3000  (UI and /api/* together, no second server)
 ```
 
-Backend/API and Vercel routing can be tested with the Vercel CLI from the repository root:
+Production build: `npm run build` then `npm start`.
 
-```powershell
-cd ..
-vercel dev
+## Layout
+
+```
+pages/
+  [[...slug]].jsx     serves the React Router app (login + all role dashboards)
+  api/[...path].js    every /api/* request -> server/api-router.js
+  _app.jsx, _document.jsx
+client/               React app (was frontend/src): apps/, pages/, routes/, components/, utils/
+server/api-router.js  URL -> handler mapping (replaces local-api.mjs and vercel.json routes)
+backend/
+  api/                grouped dispatchers (admin.js, dealer.js, misc.js ...) - unchanged
+  lib/api/            the actual handlers + _lib helpers - unchanged
+  scripts/            seed-admin-user.js, seed-dealer-user.js   (npm run seed:admin / seed:dealer)
+  supabase/           SQL migrations
+  tests/              npm test
+  docs/               old deployment notes
+public/               icons, logos, manifest, CHF_Loan_Case_Import_Template.xlsx
 ```
 
-Backend dependencies:
+## URLs
 
-```powershell
-cd backend
-npm install
-```
+All existing URLs are unchanged: `/api/admin/*`, `/api/dealer/*`, `/api/users/*`, `/api/staff/*`,
+`/api/customer/*`, `/api/collection/*`, `/api/team-leader/*`, `/api/tele-caller/*`, `/api/do/*`,
+`/api/field-executive/*`, `/api/grd/*`, `/api/grd-submit-loan`, `/api/grd-dealer-loans`,
+`/api/workflow/{available-loans,deliveries,sales}`, plus the legacy `/admin/react-login.php`
+and `/api/admin/react-login.php`.
 
-## Tests
+All API routes run as ONE serverless function (keeps the Vercel Hobby 12-function limit safe).
 
-From `frontend/`:
+## Environment variables
 
-```powershell
-npm test
-```
+Same names as before - see `.env.example`. Only change: the browser Google client id is read from
+`NEXT_PUBLIC_GOOGLE_CLIENT_ID` (an existing `VITE_GOOGLE_CLIENT_ID` is still accepted).
 
-Individual suites:
+## Deploy (Vercel)
 
-```powershell
-npm run test:admin-login
-npm run test:export-cibil
-```
-
-## Important
-
-- `dist/` and `node_modules/` are generated locally and are not part of the source tree.
-- The reorganization does not intentionally change public API URLs.
-- Run the build after pulling structural changes before deploying.
+Framework preset must be **Next.js**, root directory = repo root, no custom build/output directory.
+Copy the same environment variables into the Vercel project.

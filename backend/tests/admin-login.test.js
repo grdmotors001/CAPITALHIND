@@ -15,7 +15,7 @@ import path from 'node:path';
 process.env.JWT_SECRET = 'test-secret-do-not-use-in-prod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const supabaseLibPath = path.join(__dirname, '../api/_lib/supabase.js');
+const supabaseLibPath = path.join(__dirname, '../lib/api/_lib/supabase.js');
 
 const DEMO_ADMIN = {
   id: 'admin-1',
@@ -78,7 +78,7 @@ beforeEach(() => {
 let importCounter = 0;
 async function importHandler() {
   importCounter += 1;
-  const mod = await import(`../api/admin/login.js?t=${importCounter}`);
+  const mod = await import(`../lib/api/admin/login.js?t=${importCounter}`);
   return mod.default;
 }
 

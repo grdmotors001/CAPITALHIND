@@ -13,7 +13,7 @@ import jwt from 'jsonwebtoken';
 process.env.JWT_SECRET = 'test-secret-do-not-use-in-prod';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const supabaseLibPath = path.join(__dirname, '../api/_lib/supabase.js');
+const supabaseLibPath = path.join(__dirname, '../lib/api/_lib/supabase.js');
 
 const ADMIN_TOKEN = jwt.sign(
   { type: 'admin_user', role: 'admin', user_id: 'admin-1' },
@@ -84,7 +84,7 @@ after(() => {
 let importCounter = 0;
 async function importHandler() {
   importCounter += 1;
-  const mod = await import(`../api/admin/export-cibil.js?t=${importCounter}`);
+  const mod = await import(`../lib/api/admin/export-cibil.js?t=${importCounter}`);
   return mod.default;
 }
 

@@ -14,7 +14,7 @@ import { setCurrentUser } from '../../utils/session';
 // Customer -> Mobile OTP (api/customer/request-otp + verify-otp) or
 // Google Sign-In (api/customer/google-login). See customerAuth.js.
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 const RESEND_SECONDS = 30;
 
 export default function Login() {
