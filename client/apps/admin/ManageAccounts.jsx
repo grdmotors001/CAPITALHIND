@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   createUser, deleteUser,
   listDealers, listUsers, updateDealer, updateUser, listStaff, createStaff, deleteStaff, updateStaffContact,
@@ -11,7 +12,7 @@ const ROLE_LABELS = {
 };
 
 export default function ManageAccounts() {
-  const [tab, setTab] = useState('users');
+  const { tab } = useParams(); // users | dealers | cashiers — switched from the header tabs
   const [users, setUsers] = useState([]);
   const [dealers, setDealers] = useState([]);
   const [staffRows, setStaffRows] = useState([]);
@@ -91,12 +92,6 @@ export default function ManageAccounts() {
     </div>
     {message && <div className="admin-alert success">✓ {message}</div>}
     {error && <div className="admin-alert error">⚠ {error}</div>}
-
-    <div className="account-tabs">
-      <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Team Users ({users.length})</button>
-      <button className={tab === 'dealers' ? 'active' : ''} onClick={() => setTab('dealers')}>Dealers ({dealers.length})</button>
-      <button className={tab === 'cashiers' ? 'active' : ''} onClick={() => setTab('cashiers')}>Cashiers ({staffRows.length})</button>
-    </div>
 
     {tab === 'users' && <AccountTable loading={loading} rows={users} kind="user" onEdit={setEditing} onRemove={remove} />}
     {tab === 'dealers' && <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} />}

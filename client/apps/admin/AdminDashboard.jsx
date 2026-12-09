@@ -29,6 +29,7 @@ import Icon from './Icon';
 import { HRAttendancePage } from './hr/HRAttendancePage';
 import { HRTabContext } from './hr/hrTabContext';
 import { HR_TAB_KEYS, HR_BASE } from './hr/hrTabs';
+import { NAV_SECTIONS, SIDEBAR_COLORS, SIDEBAR_COLOR_KEY, readSidebarColor, themeVars, sectionActive, sectionHome } from './adminNav';
 import useAdminProfile from './useAdminProfile';
 
 export default function AdminDashboard() {
@@ -37,13 +38,6 @@ export default function AdminDashboard() {
   const [collapsed, setCollapsed] = useState(getStoredSidebarCollapsed());
   const path = location.pathname;
   const is = (p) => path === p || path.startsWith(p + '/');
-  const paymentsActive = ['payment-receivable', 'payment-vouchers', 'receipts'].some((x) => is('/app/admin/' + x));
-  const mastersActive = ['masters/oem', 'masters/hp', 'masters/batteries'].some((x) => is('/app/admin/' + x)) || is('/app/accounting/expense-management');
-  const hrActive = is(HR_BASE);
-  const [openGroups, setOpenGroups] = useState({ masters: mastersActive });
-  useEffect(() => {
-    setOpenGroups((g) => ({ masters: g.masters || mastersActive }));
-  }, [mastersActive]);
   const [colorId, setColorId] = useState(readSidebarColor);
   const [colorOpen, setColorOpen] = useState(false);
   const palette = SIDEBAR_COLORS.find((c) => c.id === colorId) || SIDEBAR_COLORS[0];
@@ -51,7 +45,6 @@ export default function AdminDashboard() {
     setColorId(id);
     try { localStorage.setItem(SIDEBAR_COLOR_KEY, id); } catch { /* storage unavailable */ }
   }
-  const toggleGroup = (key) => setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
 
   function toggleCollapsed() {
     setCollapsed((c) => {
@@ -70,7 +63,7 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="admin-shell">
+    <div className="admin-shell" style={themeVars(palette)} data-accent={palette.id}>
       <aside className={`admin-sidebar sb${collapsed ? ' collapsed' : ''}`} style={{ '--sb-a': palette.a, '--sb-b': palette.b }}>
         <div className="sb-brand">
           <img src="/logo.png" alt="Capital Hind Finance" />
@@ -84,26 +77,10 @@ export default function AdminDashboard() {
           <div className="sb-label">Menu</div>
           <div className="sb-nav">
             <SbLink to="/app/admin" icon="dashboard" label="Dashboard" active={path === '/app/admin'} />
-            <SbLink to="/app/admin/accounts" icon="users" label="Manage Accounts" active={is('/app/admin/accounts')} />
-            <SbLink to="/app/admin/assign" icon="send" label="Assign Applications" active={is('/app/admin/assign')} />
-            <SbLink to="/app/admin/create-loan" icon="filePlus" label="Create Loan" active={is('/app/admin/create-loan')} />
-            <SbLink to="/app/admin/manual-create-loan" icon="plusCircle" label="Manual Create Loan" active={is('/app/admin/manual-create-loan')} />
-            {/* Payments: its 3 pages (Receivable / Vouchers / Receipts) are tabs in the top header */}
-            <SbLink to="/app/admin/payment-receivable" icon="card" label="Payments" active={paymentsActive} />
-            <SbLink to="/app/admin/import" icon="upload" label="Data Import" active={is('/app/admin/import')} />
-            <SbLink to="/app/admin/applicants" icon="userCircle" label="Applicants" active={is('/app/admin/applicants')} />
-            <SbLink to="/app/admin/loan-applications" icon="clipboard" label="Loan Application" active={is('/app/admin/loan-applications')} />
-            <SbLink to="/app/admin/loan-cases" icon="briefcase" label="Loan Cases" active={is('/app/admin/loan-cases')} />
-            <SbLink to="/app/admin/repo-cases" icon="car" label="Repo" active={is('/app/admin/repo-cases')} />
-            <SbLink to="/app/admin/reports" icon="chart" label="Reports" active={is('/app/admin/reports')} />
-            <SbLink to="/app/admin/collection-risk" icon="alert" label="Collection & Risk" active={is('/app/admin/collection-risk')} />
-            <SbGroup icon="database" label="Masters" open={openGroups.masters} active={mastersActive} onToggle={() => toggleGroup('masters')}>
-              <SbLink sub to="/app/admin/masters/oem" icon="factory" label="OEM" active={is('/app/admin/masters/oem')} />
-              <SbLink sub to="/app/admin/masters/hp" icon="scale" label="Hypothecation" active={is('/app/admin/masters/hp')} />
-              <SbLink sub to="/app/admin/masters/batteries" icon="battery" label="Battery Master" active={is('/app/admin/masters/batteries')} />
-              <SbLink sub to="/app/accounting/expense-management" icon="wallet" label="Expense Master" active={is('/app/accounting/expense-management')} />
-            </SbGroup>
-            <SbLink to={`${HR_BASE}/dashboard`} icon="users" label="HR" active={hrActive} />
+            {/* Each section's pages are tabs in the top header (see adminNav.js) */}
+            {NAV_SECTIONS.map((sec) => (
+              <SbLink key={sec.key} to={sectionHome(sec)} icon={sec.icon} label={sec.label} active={sectionActive(sec, path)} />
+            ))}
             <SbLink to="/app/admin/attendance" icon="calendar" label="My Attendance" active={is('/app/admin/attendance')} />
             <SbLink to="/app/accounting" icon="calculator" label="Accounting" active={false} />
           </div>
@@ -130,7 +107,7 @@ export default function AdminDashboard() {
       </aside>
       <nav className="admin-mobile-nav" aria-label="Admin mobile navigation">
         <Link to="/app/admin">⌂<span>Home</span></Link>
-        <Link to="/app/admin/accounts">♟<span>Accounts</span></Link>
+        <Link to="/app/admin/accounts/users">♟<span>Accounts</span></Link>
         <Link to="/app/admin/assign">➤<span>Assign</span></Link>
         <Link to="/app/admin/payment-receivable">▤<span>Payments</span></Link>
         <Link to="/app/admin/profile">◉<span>Profile</span></Link>
@@ -139,20 +116,24 @@ export default function AdminDashboard() {
         <AdminHeader />
         <Routes>
           <Route index element={<AdminHome />} />
-          <Route path="accounts" element={<ManageAccounts />} />
+          <Route path="accounts" element={<Navigate to="users" replace />} />
+          <Route path="accounts/:tab" element={<TabGuard keys={['users', 'dealers', 'cashiers']} fallback="/app/admin/accounts/users"><ManageAccounts /></TabGuard>} />
           <Route path="assign" element={<AssignApplications />} />
           <Route path="create-loan" element={<CreateLoan />} />
           <Route path="manual-create-loan" element={<ManualCreateLoan />} />
           <Route path="payment-receivable" element={<PaymentReceivable />} />
           <Route path="payment-vouchers" element={<PaymentVouchers />} />
           <Route path="receipts" element={<Receipts />} />
-          <Route path="import" element={<AdminTools />} />
+          <Route path="import" element={<Navigate to="applicant" replace />} />
+          <Route path="import/:tab" element={<TabGuard keys={['applicant', 'receipt']} fallback="/app/admin/import/applicant"><AdminTools /></TabGuard>} />
           <Route path="applicants" element={<Applicants />} />
           <Route path="loan-applications" element={<LoanApplications />} />
           <Route path="loan-cases" element={<LoanCases />} />
           <Route path="repo-cases" element={<RepoCases />} />
-          <Route path="reports" element={<Reports />} />
-          <Route path="collection-risk" element={<CollectionRisk />} />
+          <Route path="reports" element={<Navigate to="daybook" replace />} />
+          <Route path="reports/:tab" element={<TabGuard keys={['daybook', 'collections', 'expenses', 'repo', 'loan-ledger']} fallback="/app/admin/reports/daybook"><Reports /></TabGuard>} />
+          <Route path="collection-risk" element={<Navigate to="npa" replace />} />
+          <Route path="collection-risk/:tab" element={<TabGuard keys={['npa', 'requests', 'config']} fallback="/app/admin/collection-risk/npa"><CollectionRisk /></TabGuard>} />
           <Route path="masters" element={<MastersHome />} />
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />
@@ -179,17 +160,11 @@ function HRPage() {
   );
 }
 
-const SIDEBAR_COLOR_KEY = 'chfpl_sidebar_color';
-const SIDEBAR_COLORS = [
-  { id: 'purple', label: 'Purple', a: '#7c3aed', b: '#4c1d95' },
-  { id: 'blue', label: 'Blue', a: '#2563eb', b: '#1e3a8a' },
-  { id: 'green', label: 'Green', a: '#16a34a', b: '#14532d' },
-  { id: 'red', label: 'Red', a: '#dc2626', b: '#7f1d1d' },
-  { id: 'gold', label: 'Gold', a: '#ca8a04', b: '#713f12' },
-  { id: 'navy', label: 'Navy', a: '#1e293b', b: '#0b1220' },
-];
-function readSidebarColor() {
-  try { return localStorage.getItem(SIDEBAR_COLOR_KEY) || 'purple'; } catch { return 'purple'; }
+// Pages whose tabs live in the header: the tab comes from the URL, unknown tabs fall back to the first one.
+function TabGuard({ keys, fallback, children }) {
+  const { tab } = useParams();
+  if (!keys.includes(tab)) return <Navigate to={fallback} replace />;
+  return children;
 }
 
 function SbLink({ to, icon, label, active, sub }) {
@@ -197,17 +172,6 @@ function SbLink({ to, icon, label, active, sub }) {
     <Link className={`sb-link${sub ? ' sub' : ''}${active ? ' active' : ''}`} to={to} title={label}>
       <Icon name={icon} size={sub ? 18 : 20} /><span>{label}</span>
     </Link>
-  );
-}
-
-function SbGroup({ icon, label, open, active, onToggle, children }) {
-  return (
-    <div className={`sb-group${open ? ' open' : ''}${active ? ' has-active' : ''}`}>
-      <button type="button" className="sb-link sb-group-toggle" onClick={onToggle} aria-expanded={open} title={label}>
-        <Icon name={icon} /><span>{label}</span><em className="sb-chev"><Icon name="chevronDown" size={16} /></em>
-      </button>
-      <div className="sb-group-items">{children}</div>
-    </div>
   );
 }
 

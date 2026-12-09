@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import {
   listNpaAgeing, listRestructureRequests, createRestructureRequest,
   decideRestructureRequest, getRiskConfig, updateRiskConfig,
@@ -22,7 +23,7 @@ const REQUEST_TYPES = [
 ];
 
 export default function CollectionRisk() {
-  const [tab, setTab] = useState('npa');
+  const { tab } = useParams(); // npa | requests | config — switched from the header tabs
 
   return (
     <div className="admin-page">
@@ -32,12 +33,6 @@ export default function CollectionRisk() {
           <h1>Collection & Risk</h1>
           <p>NPA ageing (IRAC buckets), penal/bounce configuration aur restructure / foreclosure requests.</p>
         </div>
-      </div>
-
-      <div className="account-tabs">
-        <button className={tab === 'npa' ? 'active' : ''} onClick={() => setTab('npa')}>NPA Ageing</button>
-        <button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>Restructure Requests</button>
-        <button className={tab === 'config' ? 'active' : ''} onClick={() => setTab('config')}>Risk Config</button>
       </div>
 
       {tab === 'npa' && <NpaAgeing />}

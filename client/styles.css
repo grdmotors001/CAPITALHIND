@@ -1942,3 +1942,63 @@ body.sidebar-collapsed .admin-shell .admin-main{width:calc(100% - 104px)}
 html[data-theme="dark"] .hr-scope .error{background:#3a1a1d;color:#ffb4b4;border-color:#6b2a2f}
 html[data-theme="dark"] .hr-scope .table th{background:#282329}
 html[data-theme="dark"] .hr-scope{--th-bg:#282329}
+
+/* ===== Admin portal: theme tokens follow the selected Sidebar Color (set inline on .admin-shell, see adminNav.js) ===== */
+.admin-shell{
+  --maroon:var(--tl-accent,#5b21b6);--maroon-dark:var(--tl-heading,#3f1782);--maroon-heading:var(--tl-heading,#3f1782);
+  --orange:var(--tl-accent2,#7c3aed);--orange-dark:var(--tl-accent,#5b21b6);--orange-light:var(--tl-tint,#ede4fd);
+  --bg:var(--tl-bg,#f6f3fe);--page-bg:var(--tl-page,#f5f2fb);--line:var(--tl-line,#e6e0f5);
+  --accent-ring:color-mix(in srgb,var(--tl-accent,#5b21b6) 16%,transparent);
+  background:var(--page-bg);
+}
+html[data-theme="dark"] .admin-shell{
+  --maroon:var(--td-accent,#a78bfa);--maroon-dark:var(--td-heading,#c9a8f5);--maroon-heading:var(--td-heading,#c9a8f5);
+  --orange:var(--td-accent2,#b18cf7);--orange-dark:var(--td-accent,#a78bfa);--orange-light:var(--td-tint,#2c2050);
+  --page-bg:var(--td-page,#111013);--bg:var(--td-bg,#141116);--line:var(--td-line,#3a3035);
+  --surface:color-mix(in srgb,var(--td-accent,#a78bfa) 7%,#0f1115);
+  --accent-ring:color-mix(in srgb,var(--td-accent,#a78bfa) 28%,transparent);
+  background:var(--page-bg);
+}
+/* accent-coloured details that were hard-coded purple/red */
+.admin-shell .admin-card input:focus,.admin-shell .admin-card select:focus{border-color:var(--maroon);box-shadow:0 0 0 3px var(--accent-ring)}
+.admin-shell .dealer-kpi{border-color:var(--line)}
+.admin-shell .dealer-kpi:nth-child(1){border-top:4px solid var(--maroon)!important}
+.admin-shell .dealer-kpi:nth-child(2){border-top:4px solid color-mix(in srgb,var(--maroon) 72%,var(--page-bg))!important}
+.admin-shell .dealer-kpi:nth-child(3){border-top:4px solid color-mix(in srgb,var(--maroon) 52%,var(--page-bg))!important}
+.admin-shell .dealer-kpi:nth-child(4),.admin-shell .dealer-kpi:nth-child(5){border-top:4px solid color-mix(in srgb,var(--maroon) 36%,var(--page-bg))!important}
+.admin-shell .muted,.admin-shell .empty-cell{color:var(--ink-soft)}
+.admin-shell .account-tabs button,.admin-shell .account-create-type button{border-color:var(--line);color:var(--maroon-heading)}
+.admin-shell .account-tabs button.active,.admin-shell .account-create-type button.active{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.admin-shell .admin-subnav a.active{color:#fff}
+html[data-theme="dark"] .admin-shell .admin-subnav a.active,html[data-theme="dark"] .admin-shell .admin-btn:not(.secondary){color:#0f1115}
+.admin-shell .admin-modal,.admin-shell .admin-modal-head>button{background:var(--surface);color:var(--ink)}
+.admin-shell .report-filter-card,.admin-shell .report-search-card,.admin-shell .report-table-card{background:var(--orange-light);border-color:var(--line)}
+.admin-shell .report-table-card{background:var(--surface)}
+.admin-shell .report-filter-grid label{color:var(--maroon-heading)}
+.admin-shell .report-filter-grid input,.admin-shell .report-filter-grid select,.admin-shell .report-search-card input{background:var(--surface);border-color:var(--line);color:var(--ink)}
+.admin-shell .report-description{color:var(--ink-soft)}
+
+/* dark mode: surfaces are tinted by the chosen colour (not one fixed purple/grey) */
+html[data-theme="dark"] .admin-shell .admin-main{background:var(--page-bg)}
+html[data-theme="dark"] .admin-shell .admin-header,html[data-theme="dark"] .admin-shell .admin-topbar{background:var(--surface);border-color:var(--line)}
+html[data-theme="dark"] .admin-shell .admin-card,
+html[data-theme="dark"] .admin-shell .admin-home-card,
+html[data-theme="dark"] .admin-shell .admin-chart-card,
+html[data-theme="dark"] .admin-shell .admin-month-card,
+html[data-theme="dark"] .admin-shell .dealer-kpi,
+html[data-theme="dark"] .admin-shell .report-summary-grid>div{background:var(--surface);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .admin-shell .dealer-kpi:nth-child(n){border-color:var(--line)}
+html[data-theme="dark"] .admin-shell .admin-table th{background:color-mix(in srgb,var(--maroon) 10%,var(--surface));color:var(--maroon-heading)}
+html[data-theme="dark"] .admin-shell .admin-table td{border-color:var(--line)}
+html[data-theme="dark"] .admin-shell .admin-table tbody tr:hover{background:color-mix(in srgb,var(--maroon) 8%,var(--surface))}
+html[data-theme="dark"] .admin-shell .admin-btn.secondary{background:color-mix(in srgb,var(--maroon) 12%,var(--surface));border-color:var(--line);color:var(--maroon-heading)}
+html[data-theme="dark"] .admin-shell input,html[data-theme="dark"] .admin-shell select,html[data-theme="dark"] .admin-shell textarea{background:color-mix(in srgb,var(--maroon) 5%,#0b0d11);border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .admin-shell .admin-subnav a{background:color-mix(in srgb,var(--maroon) 8%,var(--surface));border-color:var(--line);color:var(--ink)}
+html[data-theme="dark"] .admin-shell .admin-topbar-user{background:transparent}
+html[data-theme="dark"] .admin-shell .report-filter-card,html[data-theme="dark"] .admin-shell .report-search-card{background:color-mix(in srgb,var(--maroon) 8%,var(--surface))}
+/* dark sidebar: deep shade of the selected colour fading to near-black (like the reference) */
+html[data-theme="dark"] .admin-shell .admin-sidebar.sb{
+  background:linear-gradient(180deg,color-mix(in srgb,var(--sb-b) 72%,#000) 0%,color-mix(in srgb,var(--sb-b) 14%,#000) 100%);
+  border:1px solid rgba(255,255,255,.06);
+}
+html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--maroon);border-color:var(--maroon)}

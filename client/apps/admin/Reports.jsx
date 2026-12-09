@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { downloadReportCsv, listReport } from './api';
 
 const money = (v) => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -14,18 +15,23 @@ const REPORTS = [
 ];
 
 export default function Reports() {
-  const [filters, setFilters] = useState({ from: firstOfMonth(), to: today(), report: 'daybook', vchType: 'All', username: 'All', ledger: 'All', showType: 'TYPE_1', search: '' });
+  const { tab } = useParams(); // which report — switched from the header tabs
+  const [filters, setFilters] = useState({ from: firstOfMonth(), to: today(), report: tab || 'daybook', vchType: 'All', username: 'All', ledger: 'All', showType: 'TYPE_1', search: '' });
   const [data, setData] = useState({ rows: [], users: [], ledgers: [] });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  async function load() {
+  async function load(f = filters) {
     setLoading(true); setError('');
-    try { setData(await listReport(filters)); }
+    try { setData(await listReport(f)); }
     catch (e) { setError(e.message || 'Could not load report.'); }
     finally { setLoading(false); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const next = { ...filters, report: tab };
+    setFilters(next);
+    load(next);
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -55,12 +61,11 @@ export default function Reports() {
       <div className="report-filter-grid">
         <div><label>From Date</label><input type="date" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/></div>
         <div><label>To Date</label><input type="date" value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/></div>
-        <div><label>Report</label><select value={filters.report} onChange={e=>setFilters({...filters,report:e.target.value})}>{REPORTS.map(r=><option key={r.value} value={r.value}>{r.label}</option>)}</select></div>
         <div><label>Vch Type</label><select value={filters.vchType} onChange={e=>setFilters({...filters,vchType:e.target.value})}><option>All</option><option>Receipt</option><option>Payment</option><option>Expense</option><option>NOC Charge</option><option>Repo</option></select></div>
         <div><label>Username / Staff</label><select value={filters.username} onChange={e=>setFilters({...filters,username:e.target.value})}><option>All</option>{(data.users||[]).map(u=><option key={u.id} value={u.id}>{u.full_name}</option>)}</select></div>
         <div><label>Ledger Name</label><select value={filters.ledger} onChange={e=>setFilters({...filters,ledger:e.target.value})}><option>All</option>{(data.ledgers||[]).map(l=><option key={l} value={l}>{l}</option>)}</select></div>
         <div><label>Show Type</label><select value={filters.showType} onChange={e=>setFilters({...filters,showType:e.target.value})}><option>TYPE_1</option><option>TYPE_2</option><option>ALL</option></select></div>
-        <div className="report-filter-actions"><button className="admin-btn" onClick={load} disabled={loading}>{loading?'Loading…':'↻ Load'}</button><button className="admin-btn secondary" onClick={()=>downloadReportCsv(filters)}>⇩ Download as Excel</button></div>
+        <div className="report-filter-actions"><button className="admin-btn" onClick={() => load()} disabled={loading}>{loading?'Loading…':'↻ Load'}</button><button className="admin-btn secondary" onClick={()=>downloadReportCsv(filters)}>⇩ Download as Excel</button></div>
       </div>
       <div className="report-description">{REPORTS.find(r=>r.value===filters.report)?.desc}</div>
     </section>
@@ -75,7 +80,7 @@ export default function Reports() {
     </section>
 
     <section className="admin-card report-table-card">
-      <div className="admin-card-title"><div><h2>{REPORTS.find(r=>r.value===filters.report)?.label}</h2><span>{filters.from} → {filters.to}</span></div><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div>
+      <div className="admin-card-title"><div><h2>{REPORTS.find(r=>r.value===filters.report)?.label}</h2><span>{filters.from} → {filters.to}</span></div><button className="admin-btn secondary" onClick={() => load()}>↻ Refresh</button></div>
       <div className="admin-table-wrap"><table className="admin-table report-table"><thead><tr><th>Date</th><th>Voucher / Ref</th><th>Type</th><th>Particulars</th><th>Ledger Name</th><th>Debit</th><th>Credit</th><th>Balance</th></tr></thead><tbody>
         {loading?<tr><td colSpan="8" className="empty-cell">Loading report…</td></tr>:rows.map((r,i)=><tr key={r.id||i}><td>{r.date||'—'}</td><td><strong>{r.voucher_no||r.loan||'—'}</strong></td><td>{r.type||'—'}</td><td>{r.particulars||r.customer||'—'}{r.vehicle_no&&<div className="muted">{r.vehicle_no}</div>}</td><td>{r.ledger_name||'—'}</td><td className="num">{Number(r.debit)?`₹${money(r.debit)}`:'—'}</td><td className="num">{Number(r.credit)?`₹${money(r.credit)}`:'—'}</td><td className="num">₹{money(r.balance)}</td></tr>)}
         {!loading&&!rows.length&&<tr><td colSpan="8" className="empty-cell">No report entries found for selected filters.</td></tr>}
