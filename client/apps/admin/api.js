@@ -108,6 +108,11 @@ export function createUser(payload) {
   return usersRequest('create-user', { method: 'POST', body: payload });
 }
 
+export function resetPassword(payload) {
+  // payload: { id, table: 'users' | 'staff_accounts', new_password }
+  return usersRequest('reset-password', { method: 'POST', body: payload });
+}
+
 export function updateUser(payload) {
   return usersRequest('update-user', { method: 'POST', body: payload });
 }

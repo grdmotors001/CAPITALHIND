@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   createUser, deleteUser,
-  listDealers, listUsers, updateDealer, updateUser, listStaff, createStaff, deleteStaff, updateStaffContact,
+  listDealers, listUsers, updateDealer, updateUser, listStaff, createStaff, deleteStaff, updateStaffContact, resetPassword,
 } from './api';
 
 const EMPTY = { type: 'user', full_name: '', phone: '', password: '', role: 'field_executive', email: '', dealer_name: '', dealer_code: '' };
@@ -71,6 +71,19 @@ export default function ManageAccounts() {
     finally { setSaving(false); }
   }
 
+  async function resetPw(item) {
+    clearAlerts();
+    const label = item.username || item.full_name;
+    const next = window.prompt(`"${label}" ka naya password (kam se kam 8 characters):`);
+    if (next === null) return;
+    if (next.length < 8) { setError('Password kam se kam 8 characters ka hona chahiye.'); return; }
+    if (window.prompt('Naya password dobara likhein:') !== next) { setError('Dono password match nahi hue.'); return; }
+    try {
+      const data = await resetPassword({ id: item.id, table: item.kind === 'staff' ? 'staff_accounts' : 'users', new_password: next });
+      setMessage(data.message || `${label} ka password reset ho gaya.`);
+    } catch (e) { setError(e.message || 'Password reset nahi hua.'); }
+  }
+
   async function remove(item) {
     const label = item.kind === 'dealer' ? item.dealer_name : (item.full_name || item.username);
     if (!window.confirm(`Remove "${label}"?`)) return;
@@ -93,9 +106,9 @@ export default function ManageAccounts() {
     {message && <div className="admin-alert success">✓ {message}</div>}
     {error && <div className="admin-alert error">⚠ {error}</div>}
 
-    {tab === 'users' && <AccountTable loading={loading} rows={users} kind="user" onEdit={setEditing} onRemove={remove} />}
+    {tab === 'users' && <AccountTable loading={loading} rows={users} kind="user" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
     {tab === 'dealers' && <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} />}
-    {tab === 'cashiers' && <AccountTable loading={loading} rows={staffRows} kind="staff" onEdit={setEditing} onRemove={remove} />}
+    {tab === 'cashiers' && <AccountTable loading={loading} rows={staffRows} kind="staff" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
 
     <section className="admin-card create-card">
       <div className="admin-card-title"><div><h2>+ Create New Account</h2><span>Dealer accounts are fetched from GRD and cannot be created here.</span></div><button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button></div>
@@ -122,8 +135,8 @@ export default function ManageAccounts() {
   </div>;
 }
 
-function AccountTable({ loading, rows, kind, onEdit, onRemove }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{kind === 'staff' ? 'Staff & Admin Accounts' : 'Team User Accounts'}</h2><span>Existing accounts</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><button className="admin-btn small secondary" onClick={() => onEdit({...u, kind})}>Edit</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove({...u, kind})}>Remove</button>}</td></tr>)}</tbody></table></div></section>;
+function AccountTable({ loading, rows, kind, onEdit, onRemove, onReset }) {
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{kind === 'staff' ? 'Staff & Admin Accounts' : 'Team User Accounts'}</h2><span>Existing accounts</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><button className="admin-btn small secondary" onClick={() => onEdit({...u, kind})}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset({...u, kind})}>Reset Password</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove({...u, kind})}>Remove</button>}</td></tr>)}</tbody></table></div></section>;
 }
 
 function DealerTable({ loading, rows, onEdit, onRemove }) {
