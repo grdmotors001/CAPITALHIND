@@ -1,6 +1,6 @@
 import CollectionActivity from '../../components/CollectionActivity';
 import { useEffect, useState } from 'react';
-import { Link, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { clearCurrentUser } from '../../utils/session';
 import { getPreferredTheme, getStoredSidebarCollapsed, setSidebarCollapsed, setTheme } from '../../utils/theme';
 import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable } from './api';
@@ -26,6 +26,9 @@ import AdminHeader from './AdminHeader';
 import ProfilePage from './ProfilePage';
 import AttendanceView from '../../components/AttendanceView';
 import Icon from './Icon';
+import { HRAttendancePage } from './hr/HRAttendancePage';
+import { HRTabContext } from './hr/hrTabContext';
+import { HR_TAB_KEYS, HR_BASE } from './hr/hrTabs';
 import useAdminProfile from './useAdminProfile';
 
 export default function AdminDashboard() {
@@ -36,10 +39,11 @@ export default function AdminDashboard() {
   const is = (p) => path === p || path.startsWith(p + '/');
   const paymentsActive = ['payment-receivable', 'payment-vouchers', 'receipts'].some((x) => is('/app/admin/' + x));
   const mastersActive = ['masters/oem', 'masters/hp', 'masters/batteries'].some((x) => is('/app/admin/' + x)) || is('/app/accounting/expense-management');
-  const [openGroups, setOpenGroups] = useState({ payments: paymentsActive, masters: mastersActive });
+  const hrActive = is(HR_BASE);
+  const [openGroups, setOpenGroups] = useState({ masters: mastersActive });
   useEffect(() => {
-    setOpenGroups((g) => ({ payments: g.payments || paymentsActive, masters: g.masters || mastersActive }));
-  }, [paymentsActive, mastersActive]);
+    setOpenGroups((g) => ({ masters: g.masters || mastersActive }));
+  }, [mastersActive]);
   const [colorId, setColorId] = useState(readSidebarColor);
   const [colorOpen, setColorOpen] = useState(false);
   const palette = SIDEBAR_COLORS.find((c) => c.id === colorId) || SIDEBAR_COLORS[0];
@@ -84,11 +88,8 @@ export default function AdminDashboard() {
             <SbLink to="/app/admin/assign" icon="send" label="Assign Applications" active={is('/app/admin/assign')} />
             <SbLink to="/app/admin/create-loan" icon="filePlus" label="Create Loan" active={is('/app/admin/create-loan')} />
             <SbLink to="/app/admin/manual-create-loan" icon="plusCircle" label="Manual Create Loan" active={is('/app/admin/manual-create-loan')} />
-            <SbGroup icon="card" label="Payments" open={openGroups.payments} active={paymentsActive} onToggle={() => toggleGroup('payments')}>
-              <SbLink sub to="/app/admin/payment-receivable" icon="rupee" label="Payment Receivable" active={is('/app/admin/payment-receivable')} />
-              <SbLink sub to="/app/admin/payment-vouchers" icon="wallet" label="Payment Vouchers" active={is('/app/admin/payment-vouchers')} />
-              <SbLink sub to="/app/admin/receipts" icon="receipt" label="Receipts" active={is('/app/admin/receipts')} />
-            </SbGroup>
+            {/* Payments: its 3 pages (Receivable / Vouchers / Receipts) are tabs in the top header */}
+            <SbLink to="/app/admin/payment-receivable" icon="card" label="Payments" active={paymentsActive} />
             <SbLink to="/app/admin/import" icon="upload" label="Data Import" active={is('/app/admin/import')} />
             <SbLink to="/app/admin/applicants" icon="userCircle" label="Applicants" active={is('/app/admin/applicants')} />
             <SbLink to="/app/admin/loan-applications" icon="clipboard" label="Loan Application" active={is('/app/admin/loan-applications')} />
@@ -102,6 +103,7 @@ export default function AdminDashboard() {
               <SbLink sub to="/app/admin/masters/batteries" icon="battery" label="Battery Master" active={is('/app/admin/masters/batteries')} />
               <SbLink sub to="/app/accounting/expense-management" icon="wallet" label="Expense Master" active={is('/app/accounting/expense-management')} />
             </SbGroup>
+            <SbLink to={`${HR_BASE}/dashboard`} icon="users" label="HR" active={hrActive} />
             <SbLink to="/app/admin/attendance" icon="calendar" label="My Attendance" active={is('/app/admin/attendance')} />
             <SbLink to="/app/accounting" icon="calculator" label="Accounting" active={false} />
           </div>
@@ -130,7 +132,7 @@ export default function AdminDashboard() {
         <Link to="/app/admin">⌂<span>Home</span></Link>
         <Link to="/app/admin/accounts">♟<span>Accounts</span></Link>
         <Link to="/app/admin/assign">➤<span>Assign</span></Link>
-        <Link to="/app/admin/receipts">▤<span>Receipts</span></Link>
+        <Link to="/app/admin/payment-receivable">▤<span>Payments</span></Link>
         <Link to="/app/admin/profile">◉<span>Profile</span></Link>
       </nav>
       <main className="admin-main">
@@ -156,10 +158,24 @@ export default function AdminDashboard() {
           <Route path="masters/hp" element={<ManageHP />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="hr" element={<Navigate to="dashboard" replace />} />
+          <Route path="hr/:tab" element={<HRPage />} />
           <Route path="attendance" element={<div className="admin-page"><div className="admin-page-head"><div><h1>My Attendance</h1><p>Your punch-in and punch-out record from the HR system.</p></div></div><AttendanceView /></div>} />
         </Routes>
       </main>
     </div>
+  );
+}
+
+// HR module: the tab comes from the URL and is switched from the header tab bar.
+function HRPage() {
+  const { tab } = useParams();
+  const navigate = useNavigate();
+  if (!HR_TAB_KEYS.includes(tab)) return <Navigate to={`${HR_BASE}/dashboard`} replace />;
+  return (
+    <HRTabContext.Provider value={{ tab, setTab: (t) => navigate(`${HR_BASE}/${t}`) }}>
+      <div className="admin-page hr-page"><HRAttendancePage /></div>
+    </HRTabContext.Provider>
   );
 }
 
@@ -247,6 +263,7 @@ function AdminHome() {
     ['repo-cases','🚗','Repo','Manage vehicle repossession records.'],
     ['reports','▤','Reports','Day Book, collections, expenses, NOC and loan ledger reports.'],
     ['collection-risk','⚠','Collection & Risk','Ageing, penal/bounce and collection-risk controls.'],
+    ['hr/dashboard','👥','HR','Employees, attendance, outlet punches, department timing and salary.'],
     ['attendance','🗓','My Attendance','Your daily punch-in, punch-out and monthly attendance summary.'],
     ['accounts','♟','Manage Accounts','Manage dealers, admin and operational users.'],
     ['masters','☰','Masters','OEM, HP, battery and vehicle master data.'],

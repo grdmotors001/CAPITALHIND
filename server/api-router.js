@@ -10,6 +10,7 @@ import dealerHandler from '../backend/api/dealer.js';
 import doHandler from '../backend/api/do.js';
 import fieldExecutiveHandler from '../backend/api/field-executive.js';
 import grdHandler from '../backend/api/grd.js';
+import hrHandler from '../backend/lib/api/hr/proxy.js';
 import grdSubmitLoanHandler from '../backend/api/grd-submit-loan.js';
 import grdDealerLoansHandler from '../backend/api/grd-dealer-loans.js';
 import workflowAvailableLoansHandler from '../backend/api/workflow/available-loans.js';
@@ -53,6 +54,8 @@ function resolve(segments) {
       return { handler: fieldExecutiveHandler, path: rest.join('/') };
     case 'grd':
       return { handler: grdHandler, path: rest.join('/') };
+    case 'hr':
+      return { handler: hrHandler, path: rest.join('/') };
     case 'grd-submit-loan':
       return { handler: grdSubmitLoanHandler, path: '' };
     case 'grd-dealer-loans':
