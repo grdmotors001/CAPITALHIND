@@ -143,6 +143,10 @@ export function listLoanApplicationsPaged({ page = 1, limit = 25, q = '', tab = 
   return usersRequest(`list-loan-applications?${qs.toString()}`);
 }
 
+export function importRepoCases({ rows, dryRun = false, includeReleased = false }) {
+  return usersRequest('import-repo-cases', { method: 'POST', body: { rows, dry_run: dryRun, include_released: includeReleased } });
+}
+
 export function listLoanCasesPaged({ page = 1, limit = 25, q = '' } = {}) {
   const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) qs.set('q', q);

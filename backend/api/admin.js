@@ -55,6 +55,7 @@ import route_repo_cases_41 from '../lib/api/admin/repo-cases.js';
 import route_reports_42 from '../lib/api/admin/reports.js';
 import route_masters_batteries_43 from '../lib/api/admin/masters/batteries.js';
 import route_collection_risk_44 from '../lib/api/admin/collection-risk.js';
+import route_import_repo_cases_45 from '../lib/api/admin/import-repo-cases.js';
 
 const routes = {
   '/applicants': route_applicants_38,
@@ -64,6 +65,7 @@ const routes = {
   '/reports': route_reports_42,
   '/masters/batteries': route_masters_batteries_43,
   '/collection-risk': route_collection_risk_44,
+  '/import-repo-cases': route_import_repo_cases_45,
   '/add-receipt': route_add_receipt_0,
   '/assign-fe': route_assign_fe_1,
   '/create-loan': route_create_loan_2,
