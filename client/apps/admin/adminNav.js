@@ -41,7 +41,7 @@ export const NAV_SECTIONS = [
   },
   {
     key: 'risk', label: 'Collection & Risk', icon: 'alert', base: `${A}/collection-risk`,
-    tabs: [[`${A}/collection-risk/npa`, 'NPA Ageing'], [`${A}/collection-risk/requests`, 'Restructure Requests'], [`${A}/collection-risk/config`, 'Risk Config']],
+    tabs: [[`${A}/collection-risk/fe-cash`, 'FE Cash in Hand'], [`${A}/collection-risk/npa`, 'NPA Ageing'], [`${A}/collection-risk/requests`, 'Restructure Requests'], [`${A}/collection-risk/config`, 'Risk Config']],
   },
   {
     key: 'masters', label: 'Masters', icon: 'database', base: `${A}/masters`,

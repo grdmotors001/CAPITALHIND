@@ -141,7 +141,7 @@ export default function AdminDashboard() {
           <Route path="reports" element={<Navigate to="daybook" replace />} />
           <Route path="reports/:tab" element={<TabGuard keys={['daybook', 'collections', 'expenses', 'repo', 'loan-ledger']} fallback="/app/admin/reports/daybook"><Reports /></TabGuard>} />
           <Route path="collection-risk" element={<Navigate to="npa" replace />} />
-          <Route path="collection-risk/:tab" element={<TabGuard keys={['npa', 'requests', 'config']} fallback="/app/admin/collection-risk/npa"><CollectionRisk /></TabGuard>} />
+          <Route path="collection-risk/:tab" element={<TabGuard keys={['fe-cash', 'npa', 'requests', 'config']} fallback="/app/admin/collection-risk/fe-cash"><CollectionRisk /></TabGuard>} />
           <Route path="masters" element={<MastersHome />} />
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />

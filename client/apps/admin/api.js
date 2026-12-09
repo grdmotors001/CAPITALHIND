@@ -356,6 +356,7 @@ async function collectionRiskRequest(method, params, body) {
   return data;
 }
 
+export const listFeCash = () => collectionRiskRequest('GET', { view: 'fe-cash' });
 export const listNpaAgeing = () => collectionRiskRequest('GET', { view: 'npa' });
 export const listRestructureRequests = (status = 'All') => collectionRiskRequest('GET', { view: 'requests', status });
 export const getRiskConfig = () => collectionRiskRequest('GET', { view: 'config' });

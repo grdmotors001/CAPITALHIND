@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  listNpaAgeing, listRestructureRequests, createRestructureRequest,
+  listFeCash, listNpaAgeing, listRestructureRequests, createRestructureRequest,
   decideRestructureRequest, getRiskConfig, updateRiskConfig,
 } from './api';
 
@@ -31,14 +31,102 @@ export default function CollectionRisk() {
         <div>
           <div className="admin-eyebrow">RISK & COLLECTIONS</div>
           <h1>Collection & Risk</h1>
-          <p>NPA ageing (IRAC buckets), penal/bounce configuration aur restructure / foreclosure requests.</p>
+          <p>FE ke paas cash, NPA ageing (IRAC buckets), penal/bounce configuration aur restructure / foreclosure requests.</p>
         </div>
       </div>
 
+      {tab === 'fe-cash' && <FeCashInHand />}
       {tab === 'npa' && <NpaAgeing />}
       {tab === 'requests' && <RestructureRequests />}
       {tab === 'config' && <RiskConfig />}
     </div>
+  );
+}
+
+const dmy = (v) => (v ? new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
+
+function FeCashInHand() {
+  const [data, setData] = useState({ rows: [], total_cash_in_hand: 0, total_collected: 0, fe_holding_cash: 0 });
+  const [open, setOpen] = useState(null); // expanded FE id
+  const [onlyCash, setOnlyCash] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function load() {
+    setLoading(true); setError('');
+    try { setData(await listFeCash()); }
+    catch (e) { setError(e.message || 'Could not load FE cash.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { load(); }, []);
+
+  const rows = (data.rows || []).filter((r) => !onlyCash || r.cash_in_hand > 0);
+
+  return (
+    <>
+      {error && <div className="admin-alert error">⚠ {error}</div>}
+      <div className="report-summary-grid" style={{ gridTemplateColumns: 'repeat(3,1fr)' }}>
+        <div><span>Total cash with FEs</span><strong>{money(data.total_cash_in_hand)}</strong></div>
+        <div><span>FEs holding cash</span><strong>{data.fe_holding_cash}</strong></div>
+        <div><span>Total EMI cash collected</span><strong>{money(data.total_collected)}</strong></div>
+      </div>
+
+      <section className="admin-card report-table-card">
+        <div className="admin-card-title">
+          <div><h2>FE-wise Cash in Hand</h2><span>EMI se collect kiya cash − Head Office ko handover = abhi FE ke paas</span></div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
+              <input type="checkbox" checked={onlyCash} onChange={(e) => setOnlyCash(e.target.checked)} /> Sirf jinke paas cash hai
+            </label>
+            <button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
+          </div>
+        </div>
+        <div className="admin-table-wrap">
+          <table className="admin-table report-table">
+            <thead><tr><th>Field Executive</th><th>Total Collected</th><th>Handed Over</th><th>Cash in Hand</th><th>Pending Receipts</th><th>Last Collection</th><th></th></tr></thead>
+            <tbody>
+              {loading ? <tr><td colSpan="7" className="empty-cell">Loading…</td></tr> : rows.map((r) => (
+                <FeRow key={r.id} r={r} expanded={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} />
+              ))}
+              {!loading && !rows.length && <tr><td colSpan="7" className="empty-cell">Koi FE cash record nahi mila.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function FeRow({ r, expanded, toggle }) {
+  return (
+    <>
+      <tr>
+        <td><strong>{r.full_name}</strong>{!r.is_active && <span className="muted"> (inactive)</span>}<div className="muted">{r.phone}</div></td>
+        <td className="num">{money(r.total_collected)}</td>
+        <td className="num">{money(r.total_handed_over)}</td>
+        <td className="num"><strong style={{ color: r.cash_in_hand > 0 ? '#b45309' : 'inherit' }}>{money(r.cash_in_hand)}</strong></td>
+        <td className="num">{r.pending_count}</td>
+        <td>{dmy(r.last_collection_at)}</td>
+        <td>{r.pending_count > 0 && <button className="admin-btn small secondary" onClick={toggle}>{expanded ? 'Hide' : 'Receipts'}</button>}</td>
+      </tr>
+      {expanded && (
+        <tr>
+          <td colSpan="7" style={{ background: 'rgba(0,0,0,.03)' }}>
+            <table className="admin-table report-table" style={{ margin: 0 }}>
+              <thead><tr><th>Receipt No</th><th>Date</th><th>Customer</th><th>Loan</th><th>Vehicle</th><th>Amount</th></tr></thead>
+              <tbody>
+                {r.pending_receipts.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.receipt_no}</td><td>{dmy(p.receipt_date)}</td><td>{p.customer_name || '—'}</td>
+                    <td>{p.loan_no || '—'}</td><td>{p.vehicle_no || '—'}</td><td className="num">{money(p.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      )}
+    </>
   );
 }
 
