@@ -9,6 +9,7 @@ import route_create_grd_test_approved_2c from '../lib/api/admin/create-grd-test-
 import route_create_user_3 from '../lib/api/admin/create-user.js';
 import route_dashboard_stats_4 from '../lib/api/admin/dashboard-stats.js';
 import route_documents_kyc from '../lib/api/admin/documents.js';
+import route_loan_profile from '../lib/api/admin/loan-profile.js';
 import route_dealers_5 from '../lib/api/admin/dealers.js';
 import route_delete_user_6 from '../lib/api/admin/delete-user.js';
 import route_reset_password_6b from '../lib/api/admin/reset-password.js';
@@ -72,6 +73,7 @@ const routes = {
   '/create-user': route_create_user_3,
   '/dashboard-stats': route_dashboard_stats_4,
   '/documents': route_documents_kyc,
+  '/loan-profile': route_loan_profile,
   '/dealers': route_dealers_5,
   '/delete-user': route_delete_user_6,
   '/reset-password': route_reset_password_6b,

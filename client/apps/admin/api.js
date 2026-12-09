@@ -171,6 +171,24 @@ export function createGrdTestApproved() {
   return usersRequest('create-grd-test-approved', { method: 'POST' });
 }
 
+export function getLoanProfile(id) { return usersRequest(`loan-profile?loan_application_id=${id}`); }
+export function uploadLoanProfileDocument({ loanApplicationId, party, docType, file }) {
+  const token = getAdminToken();
+  const body = new FormData();
+  body.append('loan_application_id', String(loanApplicationId));
+  body.append('party', party);
+  body.append('doc_type', docType);
+  body.append('file', file);
+  return fetch(`${AUTH_API_BASE}/upload-kyc-document`, {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    body,
+  }).then(async (response) => {
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) throw new Error(data.error || 'Upload failed');
+    return data;
+  });
+}
 export function getLoanDocuments(id) { return usersRequest(`documents?loan_application_id=${id}`); }
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }

@@ -5,6 +5,68 @@
 const BUCKET = 'kyc-documents';
 const SIGNED_URL_SECONDS = 600;
 
+// ---------------------------------------------------------------------------
+// Document catalog. Sab kuch OPTIONAL hai — REQUIRED_DOCS khali hai, isliye
+// koi bhi document na hone par loan ya status ruka nahi rehta.
+// Baad me mandatory karna ho to sirf yahan 'party:doc_type' add karo.
+// ---------------------------------------------------------------------------
+export const PARTIES = {
+  applicant: 'Applicant',
+  co_borrower: 'Co-borrower',
+  guarantor: 'Guarantor',
+  fe: 'Field investigation',
+  vehicle: 'After approval / invoice',
+};
+
+export const DOC_SLOTS = {
+  applicant: [
+    ['photo', 'Photo'], ['aadhaar_front', 'Aadhaar front'], ['aadhaar_back', 'Aadhaar back'], ['pan', 'PAN'],
+    ['voter_front', 'Voter ID front'], ['voter_back', 'Voter ID back'], ['electricity_bill', 'Electricity bill'],
+    ['address_proof', 'Address proof'], ['income_proof', 'Income proof'], ['bank_statement', 'Bank statement'],
+  ],
+  co_borrower: [
+    ['photo', 'Photo'], ['aadhaar_front', 'Aadhaar front'], ['aadhaar_back', 'Aadhaar back'], ['pan', 'PAN'],
+  ],
+  guarantor: [
+    ['photo', 'Photo'], ['aadhaar_front', 'Aadhaar front'], ['aadhaar_back', 'Aadhaar back'],
+    ['voter_front', 'Voter ID front'], ['voter_back', 'Voter ID back'], ['electricity_bill', 'Electricity bill'], ['pan', 'PAN'],
+  ],
+  fe: [['fir_form', 'Field Investigation Report'], ['fe_supporting', 'Other FE papers']],
+  vehicle: [
+    ['invoice', 'Invoice'], ['insurance', 'Insurance'], ['hsrp', 'HSRP'], ['disclaimer', 'Disclaimer'], ['rc_photo', 'RC photo'],
+  ],
+};
+
+export const REQUIRED_DOCS = []; // abhi kuch mandatory nahi
+
+const KYC_PARTIES = ['applicant', 'co_borrower', 'guarantor'];
+// Kaun kis party ke documents upload kar sakta hai.
+export const UPLOAD_RIGHTS = {
+  dealer: [...KYC_PARTIES, 'vehicle'],            // customer papers + invoice/insurance/HSRP/disclaimer/RC
+  field_executive: [...KYC_PARTIES, 'fe', 'vehicle'], // FE report + customer papers (+ repo photo)
+  admin: [...KYC_PARTIES, 'fe', 'vehicle'],
+};
+
+const LABELS = Object.fromEntries(
+  Object.values(DOC_SLOTS).flat().map(([t, l]) => [t, l]).concat([['repo_photo', 'Repo photo'], ['other', 'Other']])
+);
+export const ALL_DOC_TYPES = Object.keys(LABELS);
+
+export function defaultParty(docType) {
+  if (['fe_supporting', 'fir_form'].includes(docType)) return 'fe';
+  if (['repo_photo', 'invoice', 'insurance', 'hsrp', 'disclaimer', 'rc_photo'].includes(docType)) return 'vehicle';
+  return 'applicant';
+}
+
+// Upload se pehle doc_type + party check. Returns { party } ya { error }.
+export function resolveUpload(role, docType, partyIn) {
+  if (!ALL_DOC_TYPES.includes(docType)) return { error: 'Invalid doc_type' };
+  const party = partyIn || defaultParty(docType);
+  if (!PARTIES[party]) return { error: 'Invalid party' };
+  if (!(UPLOAD_RIGHTS[role] || []).includes(party)) return { error: 'You cannot upload this kind of document' };
+  return { party };
+}
+
 export function readLoanId(req) {
   let raw = req.query?.loan_application_id;
   if (!raw) {
@@ -29,53 +91,56 @@ export async function feCanAccessLoan(supabase, loan, session) {
   return String(loan.fi_executive_name || '').trim().toLowerCase() === String(me.full_name).trim().toLowerCase();
 }
 
-// Insert a kyc_documents row with "uploaded by" details. If migration 0037 has
-// not been run yet, fall back to the old columns so uploads keep working.
+// Insert a kyc_documents row with "uploaded by" details. If migration 0037/0038
+// has not been run yet, fall back to the old columns so old uploads keep working.
 export async function insertKycDocument(supabase, base, trace) {
   const full = { ...base, ...trace };
   let res = await supabase.from('kyc_documents').insert(full).select('id').single();
-  if (res.error && /uploaded_by_(role|name|user_id)|remarks|column/i.test(res.error.message || '')) {
+  if (res.error && /uploaded_by_(role|name|user_id)|remarks|party|column/i.test(res.error.message || '')) {
     res = await supabase.from('kyc_documents').insert(base).select('id').single();
   }
   return res;
 }
 
+const COLS_WIDE = 'id, doc_type, party, file_name, file_path, created_at, uploaded_by, uploaded_by_role, uploaded_by_name, remarks';
+const COLS_MID = 'id, doc_type, file_name, file_path, created_at, uploaded_by, uploaded_by_role, uploaded_by_name, remarks';
+const COLS_NARROW = 'id, doc_type, file_name, file_path, created_at, uploaded_by';
+
 export async function loadKycDocuments(supabase, loanApplicationId) {
-  let rows;
-  const wide = await supabase
-    .from('kyc_documents')
-    .select('id, doc_type, file_name, file_path, created_at, uploaded_by, uploaded_by_role, uploaded_by_name, remarks')
-    .eq('loan_application_id', loanApplicationId)
-    .order('created_at', { ascending: true });
-  if (wide.error) {
-    const narrow = await supabase
-      .from('kyc_documents')
-      .select('id, doc_type, file_name, file_path, created_at, uploaded_by')
-      .eq('loan_application_id', loanApplicationId)
-      .order('created_at', { ascending: true });
-    if (narrow.error) throw narrow.error;
-    rows = narrow.data || [];
-  } else {
-    rows = wide.data || [];
+  let rows = null;
+  let lastErr = null;
+  for (const cols of [COLS_WIDE, COLS_MID, COLS_NARROW]) {
+    const r = await supabase.from('kyc_documents').select(cols)
+      .eq('loan_application_id', loanApplicationId).order('created_at', { ascending: true });
+    if (!r.error) { rows = r.data || []; break; }
+    lastErr = r.error;
+  }
+  if (rows === null) throw lastErr;
+
+  // Ek hi call me saare signed links.
+  const urlByPath = {};
+  if (rows.length) {
+    const { data: signed } = await supabase.storage.from(BUCKET)
+      .createSignedUrls(rows.map((d) => d.file_path), SIGNED_URL_SECONDS);
+    (signed || []).forEach((s) => { if (s?.path) urlByPath[s.path] = s.signedUrl || null; });
   }
 
-  const docs = [];
-  for (const d of rows) {
-    const { data: signed } = await supabase.storage.from(BUCKET).createSignedUrl(d.file_path, SIGNED_URL_SECONDS);
+  return rows.map((d) => {
     const ext = String(d.file_name || d.file_path || '').split('.').pop().toLowerCase();
-    docs.push({
+    return {
       id: d.id,
       doc_type: d.doc_type,
+      doc_label: LABELS[d.doc_type] || d.doc_type,
+      party: d.party || defaultParty(d.doc_type),
       file_name: d.file_name,
       uploaded_at: d.created_at,
       uploaded_by_role: d.uploaded_by_role || (d.uploaded_by ? 'dealer' : null),
       uploaded_by_name: d.uploaded_by_name || null,
       remarks: d.remarks || null,
       is_pdf: ext === 'pdf',
-      url: signed?.signedUrl || null,
-    });
-  }
-  return docs;
+      url: urlByPath[d.file_path] || null,
+    };
+  });
 }
 
 export { BUCKET };

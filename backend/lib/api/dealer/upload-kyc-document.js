@@ -1,7 +1,8 @@
 // POST /api/dealer/upload-kyc-document  (multipart/form-data)
 //   loan_application_id  (required)
 //   customer_id           (required)
-//   doc_type               (required — one of KYC_DOC_TYPES)
+//   doc_type               (required — see DOC_SLOTS in _lib/kycDocs.js; invoice/insurance/hsrp/disclaimer/rc_photo bhi)
+//   party                  optional: applicant | co_borrower | guarantor | vehicle
 //   file                    (the uploaded file, required)
 //
 // Vercel functions have no persistent local disk, so files go to Supabase
@@ -14,16 +15,12 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { getSupabase } from '../_lib/supabase.js';
 import { requireDealerAuth, sendError, methodGuard } from '../_lib/auth.js';
-import { insertKycDocument } from '../_lib/kycDocs.js';
+import { insertKycDocument, resolveUpload } from '../_lib/kycDocs.js';
 
 export const config = {
   api: { bodyParser: false },
 };
 
-const ALLOWED_DOC_TYPES = [
-  'pan', 'aadhaar_front', 'aadhaar_back', 'photo',
-  'address_proof', 'income_proof', 'bank_statement', 'other',
-];
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const BUCKET = 'kyc-documents';
@@ -59,8 +56,9 @@ export default async function handler(req, res) {
   if (!loanApplicationId || !customerId) {
     return sendError(res, 422, 'loan_application_id and customer_id are required');
   }
-  if (!ALLOWED_DOC_TYPES.includes(docType)) {
-    return sendError(res, 422, 'Invalid doc_type');
+  const check = resolveUpload('dealer', docType, fields.party?.[0] ?? fields.party);
+  if (check.error) {
+    return sendError(res, 422, check.error);
   }
   if (!file) {
     return sendError(res, 422, 'File upload failed or missing');
@@ -104,7 +102,7 @@ export default async function handler(req, res) {
         file_name: file.originalFilename || safeName,
         uploaded_by: session.dealer_user_id,
       },
-      { uploaded_by_role: 'dealer', uploaded_by_name: dealerUser?.full_name || null }
+      { party: check.party, uploaded_by_role: 'dealer', uploaded_by_name: dealerUser?.full_name || null }
     );
     if (insertErr) throw insertErr;
 
@@ -112,6 +110,7 @@ export default async function handler(req, res) {
       success: true,
       kyc_document_id: docRow.id,
       doc_type: docType,
+      party: check.party,
     });
   } catch (e) {
     console.error('[upload-kyc-document]', e.message || e);

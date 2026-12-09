@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listLoanApplicationsAdmin, listGrdLoanApplicationsAdmin, getLoanDocuments } from './api';
+import { listLoanApplicationsAdmin, listGrdLoanApplicationsAdmin, getLoanDocuments, getLoanProfile, uploadLoanProfileDocument } from './api';
 import KycDocuments from '../../components/KycDocuments';
+import LoanProfileModal from '../../components/LoanProfileModal';
 
 const statusFor = (a) => {
   const s = String(a.application_status || '').toLowerCase();
@@ -29,6 +30,7 @@ export default function LoanApplications() {
   const [grdLoading,setGrdLoading]=useState(true);
   const [error,setError]=useState('');
   const [grdError,setGrdError]=useState('');
+  const [profileId,setProfileId]=useState(null);
 
   async function load(){
     setLoading(true);
@@ -175,7 +177,7 @@ export default function LoanApplications() {
               const st=statusFor(a);
               return <tr key={a.id}>
                 <td><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{tab!=='grd'&&a.id&&<div style={{marginTop:6}}><KycDocuments loanId={a.id} title={a.application_no} loadDocs={getLoanDocuments}/></div>}</td>
-                <td>{a.customer_name||'—'}<div className="muted">{a.customer_phone||''}</div></td>
+                <td>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></td>
                 <td>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</td>
                 <td>{a.vehicle_model||'—'}<div className="muted">₹{Number(a.loan_amount_requested||0).toLocaleString('en-IN')}</div></td>
                 <td>
@@ -197,5 +199,6 @@ export default function LoanApplications() {
         </table>
       </div>
     </section>
+    {profileId&&<LoanProfileModal loanId={profileId} loadProfile={getLoanProfile} uploadDoc={tab==='grd'?null:uploadLoanProfileDocument} onClose={()=>setProfileId(null)}/>}
   </div>;
 }

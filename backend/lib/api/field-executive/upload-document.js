@@ -1,6 +1,8 @@
 // POST /api/field-executive/upload-document  (multipart/form-data)
 //   loan_application_id (required)
-//   doc_type            'fe_supporting' (default) | 'repo_photo'
+//   doc_type            'fe_supporting' (default) | 'fir_form' | 'repo_photo' | any customer paper
+//                       (photo, aadhaar_front/back, pan, voter_front/back, electricity_bill ...)
+//   party               optional: applicant | co_borrower | guarantor | fe | vehicle
 //   remarks             optional note
 //   file                JPG / PNG / PDF, max 5 MB
 // The file is stored in the private "kyc-documents" bucket and shows up in the
@@ -10,11 +12,10 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
-import { BUCKET, feCanAccessLoan, insertKycDocument } from '../_lib/kycDocs.js';
+import { BUCKET, feCanAccessLoan, insertKycDocument, resolveUpload } from '../_lib/kycDocs.js';
 
 export const config = { api: { bodyParser: false } };
 
-const ALLOWED_DOC_TYPES = ['fe_supporting', 'repo_photo'];
 const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
@@ -38,7 +39,10 @@ export default async function handler(req, res) {
   const file = first(files.file);
 
   if (!loanId) return sendError(res, 422, 'loan_application_id is required');
-  if (!ALLOWED_DOC_TYPES.includes(docType)) return sendError(res, 422, 'Invalid doc_type');
+  const check = resolveUpload('field_executive', docType, first(fields.party));
+  if (check.error) return sendError(res, 422, check.error);
+  // FE post-approval papers (invoice/insurance/HSRP/RC...) nahi daalta, sirf repo photo.
+  if (check.party === 'vehicle' && docType !== 'repo_photo') return sendError(res, 422, 'You cannot upload this kind of document');
   if (!file) return sendError(res, 422, 'File upload failed or missing');
   if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) return sendError(res, 422, 'Only JPG, PNG, or PDF files are allowed');
 
@@ -61,13 +65,13 @@ export default async function handler(req, res) {
     const { data: row, error: insErr } = await insertKycDocument(
       supabase,
       { loan_application_id: loanId, customer_id: loan.customer_id, doc_type: docType, file_path: storagePath, file_name: file.originalFilename || storagePath.split('/').pop() },
-      { uploaded_by_role: 'field_executive', uploaded_by_name: me?.full_name || null, uploaded_by_user_id: session.user_id, remarks }
+      { party: check.party, uploaded_by_role: 'field_executive', uploaded_by_name: me?.full_name || null, uploaded_by_user_id: session.user_id, remarks }
     );
     if (insErr) {
       await supabase.storage.from(BUCKET).remove([storagePath]);
       throw insErr;
     }
-    return res.status(200).json({ success: true, kyc_document_id: row.id, doc_type: docType });
+    return res.status(200).json({ success: true, kyc_document_id: row.id, doc_type: docType, party: check.party });
   } catch (e) {
     console.error('[field-executive/upload-document]', e.message || e);
     return sendError(res, 500, 'Could not upload document');

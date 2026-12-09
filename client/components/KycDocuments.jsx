@@ -19,6 +19,15 @@ const LABELS = {
   other: 'Other',
   fe_supporting: 'Supporting Document',
   repo_photo: 'Repo Photo',
+  voter_front: 'Voter ID (Front)',
+  voter_back: 'Voter ID (Back)',
+  electricity_bill: 'Electricity Bill',
+  fir_form: 'Field Investigation Report',
+  invoice: 'Invoice',
+  insurance: 'Insurance',
+  hsrp: 'HSRP',
+  disclaimer: 'Disclaimer',
+  rc_photo: 'RC Photo',
 };
 const ROLE_LABELS = { dealer: 'Dealer', admin: 'Admin', field_executive: 'Field Executive' };
 
