@@ -1,5 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
-import './DataTable.css';
+
+// Styles are embedded (Next.js does not allow importing global .css from components).
+const DT_CSS = `
+.dt-toolbar{display:flex;justify-content:flex-end;padding:0 0 10px}
+.dt-colwrap{position:relative}
+.dt-colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:230px;max-height:360px;overflow:auto;padding:12px;display:grid;gap:8px;background:var(--surface,#1a160a);border:1px solid var(--line,#4a3f1c);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
+.dt-colmenu label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+.dt-colmenu label.locked{opacity:.55;cursor:default}
+.dt-colactions{display:flex;gap:6px;position:sticky;bottom:-12px;padding:8px 0 2px;background:var(--surface,#1a160a)}
+.dt .admin-table th,.dt .admin-table td{white-space:nowrap}
+.dt-dim{opacity:.55;transition:opacity .15s}
+.dt-pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;padding:14px 0 2px}
+.dt-pager .admin-btn[disabled]{opacity:.4;cursor:not-allowed}
+.dt-info{margin-right:auto;font-size:13px}
+.dt-dots{padding:0 4px;opacity:.6}
+.dt-select{border:1px solid var(--line,#4a3f1c);background:var(--surface,#1a160a);color:inherit;border-radius:8px;padding:6px 8px}
+`;
 
 // columns: [{ key, label, render?(row), locked?, defaultHidden? }]
 // Hidden columns are remembered per `storageKey` in localStorage.
@@ -36,6 +52,7 @@ export default function DataTable({
 
   return (
     <div className="dt">
+      <style>{DT_CSS}</style>
       <div className="dt-toolbar">
         <div className="dt-colwrap" ref={menuRef}>
           <button type="button" className="admin-btn small secondary" onClick={() => setOpen((o) => !o)}>
