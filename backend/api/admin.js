@@ -8,6 +8,7 @@ import route_upload_kyc_document_2e from '../lib/api/admin/upload-kyc-document.j
 import route_create_grd_test_approved_2c from '../lib/api/admin/create-grd-test-approved.js';
 import route_create_user_3 from '../lib/api/admin/create-user.js';
 import route_dashboard_stats_4 from '../lib/api/admin/dashboard-stats.js';
+import route_documents_kyc from '../lib/api/admin/documents.js';
 import route_dealers_5 from '../lib/api/admin/dealers.js';
 import route_delete_user_6 from '../lib/api/admin/delete-user.js';
 import route_reset_password_6b from '../lib/api/admin/reset-password.js';
@@ -70,6 +71,7 @@ const routes = {
   '/create-grd-test-approved': route_create_grd_test_approved_2c,
   '/create-user': route_create_user_3,
   '/dashboard-stats': route_dashboard_stats_4,
+  '/documents': route_documents_kyc,
   '/dealers': route_dealers_5,
   '/delete-user': route_delete_user_6,
   '/reset-password': route_reset_password_6b,

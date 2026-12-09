@@ -6,6 +6,7 @@ import route_list_tvr_3 from '../lib/api/field-executive/list-tvr.js';
 import route_submit_tvr_4 from '../lib/api/field-executive/submit-tvr.js';
 import route_collection_history_5 from '../lib/api/field-executive/collection-history.js';
 import route_repossession_6 from '../lib/api/field-executive/repossession.js';
+import route_documents_7 from '../lib/api/field-executive/documents.js';
 
 const routes = {
   '/collect-cash': route_collect_cash_0,
@@ -15,6 +16,7 @@ const routes = {
   '/submit-tvr': route_submit_tvr_4,
   '/collection-history': route_collection_history_5,
   '/repossession': route_repossession_6,
+  '/documents': route_documents_7,
 };
 
 export default async function handler(req, res) {

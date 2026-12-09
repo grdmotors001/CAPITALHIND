@@ -3,7 +3,8 @@ import RoleNavigation from '../../components/RoleNavigation';
 import CollectionActivity from '../../components/CollectionActivity';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { decideApplication, listPendingDecisions } from './api';
+import { decideApplication, listPendingDecisions, getLoanDocuments } from './api';
+import KycDocuments from '../../components/KycDocuments';
 import TVRReview from './TVRReview';
 import { clearAppUserToken } from '../../utils/appUserAuth';
 import { clearCurrentUser, getCurrentUser } from '../../utils/session';
@@ -88,7 +89,7 @@ export default function DODashboard() {
                   <tr><td colSpan="5" className="empty-cell">Nothing pending decision.</td></tr>
                 ) : pending.map((app) => (
                   <tr key={app.id}>
-                    <td><strong>{app.application_no}</strong><div className="muted">{app.dealer_name}</div></td>
+                    <td><strong>{app.application_no}</strong><div className="muted">{app.dealer_name}</div><div style={{marginTop:6}}><KycDocuments loanId={app.id} title={app.application_no} loadDocs={getLoanDocuments}/></div></td>
                     <td className="contact-text"><div>{app.customer_name}</div><div className="muted">{app.customer_phone}</div><div className="muted">{app.customer_address}</div></td>
                     <td>₹{app.loan_amount_requested} / {app.tenure_months}mo<div className="muted">{app.vehicle_model}</div></td>
                     <td className="contact-text">

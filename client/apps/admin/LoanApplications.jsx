@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listLoanApplicationsAdmin, listGrdLoanApplicationsAdmin } from './api';
+import { listLoanApplicationsAdmin, listGrdLoanApplicationsAdmin, getLoanDocuments } from './api';
+import KycDocuments from '../../components/KycDocuments';
 
 const statusFor = (a) => {
   const s = String(a.application_status || '').toLowerCase();
@@ -173,7 +174,7 @@ export default function LoanApplications() {
             ) : filtered.map(a=>{
               const st=statusFor(a);
               return <tr key={a.id}>
-                <td><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div></td>
+                <td><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{tab!=='grd'&&a.id&&<div style={{marginTop:6}}><KycDocuments loanId={a.id} title={a.application_no} loadDocs={getLoanDocuments}/></div>}</td>
                 <td>{a.customer_name||'—'}<div className="muted">{a.customer_phone||''}</div></td>
                 <td>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</td>
                 <td>{a.vehicle_model||'—'}<div className="muted">₹{Number(a.loan_amount_requested||0).toLocaleString('en-IN')}</div></td>

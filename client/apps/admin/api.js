@@ -171,6 +171,7 @@ export function createGrdTestApproved() {
   return usersRequest('create-grd-test-approved', { method: 'POST' });
 }
 
+export function getLoanDocuments(id) { return usersRequest(`documents?loan_application_id=${id}`); }
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }
 export function listReceiptLoans() { return usersRequest('receipt-loans'); }

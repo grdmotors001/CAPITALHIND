@@ -9,5 +9,7 @@ export function getCollectionHistory() { return apiGet(BASE, 'collection-history
 export function getRepoOptions() { return apiGet(BASE, 'repossession'); }
 export function recordRepo(payload) { return apiPost(BASE, 'repossession', payload); }
 
+export function getLoanDocuments(id) { return apiGet(BASE, `documents?loan_application_id=${id}`); }
+
 export function listTVR() { return apiGet('/api/field-executive', 'list-tvr'); }
 export function submitTVR(payload) { return apiPost('/api/field-executive', 'submit-tvr', payload); }
