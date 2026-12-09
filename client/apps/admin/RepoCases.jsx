@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getAdminToken } from './api';
+import { getAdminToken, getLoanDocuments } from './api';
+import KycDocuments from '../../components/KycDocuments';
 
 const fmt=v=>v?String(v).slice(0,10):'—';
 const norm=v=>String(v||'').trim().toLowerCase();
@@ -119,7 +120,7 @@ export default function RepoCases(){
        const isAvailable=String(r.resale_status||'SEIZED').toUpperCase()==='AVAILABLE_FOR_SALE';
        return <tr key={r.id}>
         <td>{fmt(r.repo_date)}<div className="muted">{String(r.repo_time||'').slice(0,5)}</div></td>
-        <td><strong>{r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—'}</strong><div className="muted">{r.loan_applications?.application_no||''}</div></td>
+        <td><strong>{r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—'}</strong><div className="muted">{r.loan_applications?.application_no||''}</div>{r.loan_application_id&&<div style={{marginTop:6}}><KycDocuments loanId={r.loan_application_id} title={r.vehicle_no||'Repo'} loadDocs={getLoanDocuments} label="📷 Photos / Docs"/></div>}</td>
         <td>{r.loan_applications?.customer_profiles?.full_name||'—'}<div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></td>
         <td>{r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'}</td>
         <td><strong>{r.vehicle_no||'—'}</strong><div className="muted">{r.model_name||'—'}</div></td>

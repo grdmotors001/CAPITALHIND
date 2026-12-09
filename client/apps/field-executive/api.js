@@ -1,4 +1,5 @@
-import { apiGet, apiPost } from '../../utils/appUserAuth';
+import { apiGet, apiPost, authHeaders } from '../../utils/appUserAuth';
+import { compressImage } from '../../utils/imageCompress';
 
 const BASE = '/api/field-executive';
 
@@ -10,6 +11,20 @@ export function getRepoOptions() { return apiGet(BASE, 'repossession'); }
 export function recordRepo(payload) { return apiPost(BASE, 'repossession', payload); }
 
 export function getLoanDocuments(id) { return apiGet(BASE, `documents?loan_application_id=${id}`); }
+
+// docType: 'fe_supporting' | 'repo_photo'
+export async function uploadLoanDocument(loanId, file, { docType = 'fe_supporting', remarks = '' } = {}) {
+  const small = await compressImage(file);
+  const fd = new FormData();
+  fd.append('loan_application_id', String(loanId));
+  fd.append('doc_type', docType);
+  if (remarks) fd.append('remarks', remarks);
+  fd.append('file', small, small.name);
+  const res = await fetch(`${BASE}/upload-document`, { method: 'POST', headers: { ...authHeaders() }, body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) throw new Error(data.error || 'Upload failed');
+  return data;
+}
 
 export function listTVR() { return apiGet('/api/field-executive', 'list-tvr'); }
 export function submitTVR(payload) { return apiPost('/api/field-executive', 'submit-tvr', payload); }

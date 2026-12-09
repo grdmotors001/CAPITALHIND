@@ -1,8 +1,8 @@
 // GET /api/field-executive/documents?loan_application_id=ID
-// Documents of a loan assigned to the logged-in Field Executive. FE-only.
+// Documents of a loan the logged-in Field Executive can access. FE-only.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
-import { readLoanId, loadKycDocuments } from '../_lib/kycDocs.js';
+import { readLoanId, loadKycDocuments, feCanAccessLoan } from '../_lib/kycDocs.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -13,10 +13,9 @@ export default async function handler(req, res) {
   try {
     const supabase = getSupabase();
     const { data: loan, error } = await supabase
-      .from('loan_applications').select('id')
-      .eq('id', loanId).eq('assigned_fe_id', session.user_id).maybeSingle();
+      .from('loan_applications').select('id, assigned_fe_id, fi_executive_name').eq('id', loanId).maybeSingle();
     if (error) throw error;
-    if (!loan) return sendError(res, 404, 'Loan not found or not assigned to you');
+    if (!(await feCanAccessLoan(supabase, loan, session))) return sendError(res, 404, 'Loan not found or not assigned to you');
     const documents = await loadKycDocuments(supabase, loanId);
     return res.status(200).json({ success: true, documents });
   } catch (e) {

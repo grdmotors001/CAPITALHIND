@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { insertKycDocument } from '../_lib/kycDocs.js';
 export const config = { api: { bodyParser: false } };
 const ALLOWED_DOC_TYPES = ['pan','aadhaar_front','aadhaar_back','photo','address_proof','income_proof','bank_statement','other'];
 const ALLOWED_MIME_TYPES = ['image/jpeg','image/png','application/pdf'];
@@ -34,7 +35,8 @@ export default async function handler(req,res) {
     const fileBuffer=fs.readFileSync(file.filepath);
     const {error:uploadErr}=await supabase.storage.from(BUCKET).upload(storagePath,fileBuffer,{contentType:file.mimetype,upsert:false});
     if (uploadErr) throw uploadErr;
-    const {data:docRow,error:insertErr}=await supabase.from('kyc_documents').insert({loan_application_id:loanApplicationId,customer_id:customerId,doc_type:docType,file_path:storagePath,file_name:file.originalFilename||safeName,uploaded_by:null}).select('id').single();
+    const {data:adminUser}=await supabase.from('users').select('full_name').eq('id',session.user_id).maybeSingle();
+    const {data:docRow,error:insertErr}=await insertKycDocument(supabase,{loan_application_id:loanApplicationId,customer_id:customerId,doc_type:docType,file_path:storagePath,file_name:file.originalFilename||safeName,uploaded_by:null},{uploaded_by_role:'admin',uploaded_by_name:adminUser?.full_name||null,uploaded_by_user_id:session.user_id});
     if (insertErr) throw insertErr;
     return res.status(200).json({success:true,kyc_document_id:docRow.id,doc_type:docType});
   } catch(e) { console.error('[admin/upload-kyc-document]',e.message||e); return sendError(res,500,'Could not process document upload'); }
