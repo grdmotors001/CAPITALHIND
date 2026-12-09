@@ -45,5 +45,5 @@ export function usePagedList(fetchPage, { initialLimit = 25, deps = [], refreshM
   const totalPages = Math.max(1, Math.ceil(total / limit));
   useEffect(() => { if (page > totalPages) setPage(totalPages); }, [totalPages, page]);
 
-  return { rows, total, extra, page, setPage, limit, setLimit, q, setQ, loading, error, reload: () => load(), totalPages };
+  return { rows, setRows, total, extra, page, setPage, limit, setLimit, q, setQ, loading, error, reload: () => load(), totalPages };
 }

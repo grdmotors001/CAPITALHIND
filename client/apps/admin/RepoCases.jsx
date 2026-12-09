@@ -1,12 +1,39 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getAdminToken, getLoanDocuments } from './api';
 import KycDocuments from '../../components/KycDocuments';
+import DataTable from '../../components/DataTable';
+import { usePagedList } from '../../components/usePagedList';
+import RepoImport from './RepoImport';
 
 const fmt=v=>v?String(v).slice(0,10):'—';
 const norm=v=>String(v||'').trim().toLowerCase();
+const inr=v=>`₹${Number(v||0).toLocaleString('en-IN')}`;
+const authHeaders=()=>({Authorization:`Bearer ${getAdminToken()}`});
 
 export default function RepoCases(){
- const [rows,setRows]=useState([]),[dealers,setDealers]=useState([]),[search,setSearch]=useState(''),[statusTab,setStatusTab]=useState('ALL'),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [dealers,setDealers]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
+
+ // Server-side pagination + search + status tab
+ const list=usePagedList(async({page,limit,q})=>{
+   const qs=new URLSearchParams({page:String(page),limit:String(limit),status:statusTab});
+   if(q)qs.set('q',q);
+   const r=await fetch(`/api/admin/repo-cases?${qs.toString()}`,{headers:authHeaders()});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.success)throw new Error(d.error||'Could not load Repo register');
+   return {rows:d.repossessions||[],total:d.total||0,extra:d.counts||null};
+ },{initialLimit:25,deps:[statusTab]});
+ const {rows,setRows,loading}=list;
+ const counts=list.extra||{};
+
+ useEffect(()=>{
+   (async()=>{
+     try{
+       const r=await fetch('/api/admin/dealers',{headers:authHeaders()});
+       const d=await r.json().catch(()=>({}));
+       if(r.ok&&d.success)setDealers(d.dealers||[]);
+     }catch{/* dealer list is optional */}
+   })();
+ },[]);
 
  function dealerForRow(row){
    const parked=row.dealer_master||{};
@@ -17,17 +44,14 @@ export default function RepoCases(){
      ? dealers.find(d=>String(d.grd_dealer_id||'')===String(parked.grd_dealer_id))
      : null;
    if(byGrdId)return byGrdId;
-
    const byCode = parked.dealer_code
      ? dealers.find(d=>norm(d.dealer_code)===norm(parked.dealer_code))
      : null;
    if(byCode)return byCode;
-
    const byName = parked.dealer_name
      ? dealers.find(d=>norm(d.dealer_name)===norm(parked.dealer_name))
      : null;
    if(byName)return byName;
-
    return null;
  }
 
@@ -36,7 +60,7 @@ export default function RepoCases(){
    try{
      const r=await fetch('/api/admin/repo-cases',{
        method:'POST',
-       headers:{Authorization:`Bearer ${getAdminToken()}`,'Content-Type':'application/json'},
+       headers:{...authHeaders(),'Content-Type':'application/json'},
        body:JSON.stringify({id,...patch})
      });
      const d=await r.json().catch(()=>({}));
@@ -61,104 +85,90 @@ export default function RepoCases(){
    }catch(e){setError(e.message)}
  }
 
- async function load(){
-   setLoading(true);setError('');
-   try{
-     const [rr,dr]=await Promise.all([
-       fetch('/api/admin/repo-cases',{headers:{Authorization:`Bearer ${getAdminToken()}`}}),
-       fetch('/api/admin/dealers',{headers:{Authorization:`Bearer ${getAdminToken()}`}})
-     ]);
-     const d=await rr.json().catch(()=>({}));
-     const dm=await dr.json().catch(()=>({}));
-     if(!rr.ok||!d.success)throw new Error(d.error||'Could not load Repo register');
-     setRows(d.repossessions||[]);
-     if(dr.ok&&dm.success)setDealers(dm.dealers||[]);
-   }catch(e){setError(e.message)}
-   finally{setLoading(false)}
- }
+ const statusOf=r=>String(r.resale_status||'SEIZED').toUpperCase();
 
- useEffect(()=>{load()},[]);
-
- const filtered=useMemo(()=>{
-   const q=search.trim().toLowerCase();
-   const byStatus=statusTab==='ALL'?rows:rows.filter(r=>String(r.resale_status||'SEIZED').toUpperCase()===statusTab);
-   if(!q)return byStatus;
-   return byStatus.filter(r=>[
-     r.vehicle_no,r.loan_applications?.application_no,r.loan_applications?.loan_account_no,
-     r.loan_applications?.customer_profiles?.full_name,r.loan_applications?.customer_profiles?.phone,
-     r.dealer_master?.dealer_name,r.field_executive?.full_name,r.battery_master?.battery_name
-     ].some(v=>String(v||'').toLowerCase().includes(q)));
- },[rows,search,statusTab]);
+ const columns=[
+  {key:'date',label:'Date / Time',locked:true,render:r=><>{fmt(r.repo_date)}<div className="muted">{String(r.repo_time||'').slice(0,5)}</div></>},
+  {key:'loan',label:'Loan',locked:true,render:r=><><strong>{r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—'}</strong><div className="muted">{r.loan_applications?.application_no||''}</div>{r.loan_application_id&&<div style={{marginTop:6}}><KycDocuments loanId={r.loan_application_id} title={r.vehicle_no||'Repo'} loadDocs={getLoanDocuments} label="📷 Photos / Docs"/></div>}</>},
+  {key:'customer',label:'Customer',render:r=><>{r.loan_applications?.customer_profiles?.full_name||'—'}<div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></>},
+  {key:'dealer',label:'Dealer',render:r=>r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'},
+  {key:'vehicle',label:'Vehicle / Model',render:r=><><strong>{r.vehicle_no||'—'}</strong><div className="muted">{r.model_name||'—'}</div></>},
+  {key:'colour',label:'Colour',render:r=>r.colour||'—'},
+  {key:'toolkit',label:'Toolkit',render:r=>r.toolkit||'—'},
+  {key:'ledger_no',label:'Ledger No.',defaultHidden:true,render:r=>r.loan_applications?.ledger_no||r.sold_ledger_no||'—'},
+  {key:'status',label:'Status',render:r=>statusOf(r)==='SOLD'
+    ? <div><strong style={{color:'#1f7a45'}}>Sold</strong>
+        <div className="muted" style={{fontSize:10,lineHeight:1.5}}>
+          {r.sold_customer_name||'—'} · {fmt(r.sold_date)}<br/>
+          Sale {inr(r.sold_amount)} · Loan {inr(r.sold_loan_amount)} · Bal {inr(r.sold_balance_amount)}<br/>
+          {Number(r.sold_loan_amount||0)>0?('Ledger: '+(r.sold_ledger_no||'—')+' · '):''}DO: {r.sold_do_no||'—'}
+        </div></div>
+    : <select className="repo-status-select" value={r.resale_status||'SEIZED'} onChange={e=>updateRepo(r.id,{resale_status:e.target.value})}>
+       <option value="SEIZED">HOLD</option>
+       <option value="AVAILABLE_FOR_SALE" disabled={norm(r.dealer_master?.dealer_code)==='grd-factory'}>Available for Sale</option>
+      </select>},
+  {key:'fi',label:'FI',render:r=>r.field_executive?.full_name||'—'},
+  {key:'battery',label:'Battery',render:r=>r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'},
+  {key:'rc',label:'RC',render:r=>r.rc_available?'Yes':'No'},
+  {key:'charger',label:'Charger',render:r=>r.charger_available?'Yes':'No'},
+  {key:'park',label:'Park At / Showroom',render:r=>{
+    const selectedDealer=dealerForRow(r);
+    const isFactory=norm(r.dealer_master?.dealer_code)==='grd-factory';
+    const isAvailable=statusOf(r)==='AVAILABLE_FOR_SALE';
+    return <>
+      <select
+        value={selectedDealer?.id|| (isFactory?'factory':'')}
+        onChange={e=>updateRepo(r.id,{parked_dealer_id:e.target.value||'factory'})}
+        title="Change parked dealer"
+        className="repo-park-select"
+      >
+        {isAvailable&&isFactory&&<option value="" disabled>Select showroom / dealer</option>}
+        {(!isAvailable||isFactory)&&<option value="factory" disabled={isAvailable}>GRD Factory</option>}
+        {dealers.map(d=><option key={d.id} value={d.id}>{d.dealer_name||'Unnamed Dealer'}</option>)}
+      </select>
+      {isFactory&&statusOf(r)==='SEIZED'&&<div className="muted" style={{marginTop:4,fontSize:10}}>Factory par vehicle HOLD rahega. Available karne se pehle showroom/dealer select karein.</div>}
+    </>;
+  }},
+  {key:'remarks',label:'Remarks',defaultHidden:true,render:r=><span style={{whiteSpace:'normal',display:'block',minWidth:260}}>{r.remarks||'—'}</span>},
+  {key:'created_at',label:'Created',defaultHidden:true,render:r=>fmt(r.created_at)},
+ ];
 
  return <div className="admin-page">
   <div className="admin-page-head">
    <div><div className="admin-eyebrow">RECOVERY / ASSET CONTROL</div><h1>Vehicle Repo</h1><p>Repossessed vehicle register — search by vehicle, customer, loan, FI or parked dealer.</p></div>
-   <div className="admin-count">{rows.length} repo{rows.length===1?'':'s'}</div>
+   <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+    <RepoImport onDone={list.reload}/>
+    <div className="admin-count">{counts.ALL??list.total} repo{(counts.ALL??list.total)===1?'':'s'}</div>
+   </div>
   </div>
-  {error&&<div className="admin-alert error">⚠ {error}</div>}
+  {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}
   <section className="admin-card staff-list-card">
-   <div className="admin-card-title"><div><h2>Repo Register</h2><span>Complete vehicle repossession history</span></div><button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button></div>
-   <div style={{padding:'14px 0 10px'}}><input className="admin-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer" /></div>
+   <div className="admin-card-title"><div><h2>Repo Register</h2><span>Complete vehicle repossession history</span></div><button className="admin-btn secondary" onClick={list.reload} disabled={loading}>↻ Refresh</button></div>
+   <div style={{padding:'14px 0 10px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer" /></div>
    <div style={{display:'flex',gap:8,flexWrap:'wrap',padding:'0 0 14px'}}>
     {[
       ['ALL','All'],['SEIZED','Hold'],['AVAILABLE_FOR_SALE','Available for Sale'],['SOLD','Sold']
-    ].map(([key,label])=>{
-      const count=key==='ALL'?rows.length:rows.filter(r=>String(r.resale_status||'SEIZED').toUpperCase()===key).length;
-      return <button key={key} type="button" onClick={()=>setStatusTab(key)} className="admin-btn secondary" style={{
+    ].map(([key,label])=>
+      <button key={key} type="button" onClick={()=>setStatusTab(key)} className="admin-btn secondary" style={{
         borderColor:statusTab===key?'#5b21b6':'#e5dcf5',
         background:statusTab===key?'#f0e7ff':'#fff',
         fontWeight:statusTab===key?800:600
-      }}>{label} <span style={{marginLeft:4,opacity:.75}}>{count}</span></button>
-    })}
+      }}>{label} <span style={{marginLeft:4,opacity:.75}}>{counts[key]??'…'}</span></button>
+    )}
    </div>
-   <div className="admin-table-wrap"><table className="admin-table">
-    <thead><tr><th>Date / Time</th><th>Loan</th><th>Customer</th><th>Dealer</th><th>Vehicle / Model</th><th>Colour</th><th>Toolkit</th><th>Status</th><th>FI</th><th>Battery</th><th>RC</th><th>Charger</th><th>Park At / Showroom</th></tr></thead>
-    <tbody>
-     {loading?<tr><td colSpan="13" className="empty-cell">Loading Repo register…</td></tr>:filtered.length===0?<tr><td colSpan="13" className="empty-cell">No Repo records found.</td></tr>:filtered.map(r=>{
-       const selectedDealer=dealerForRow(r);
-       const isFactory=norm(r.dealer_master?.dealer_code)==='grd-factory';
-       const isAvailable=String(r.resale_status||'SEIZED').toUpperCase()==='AVAILABLE_FOR_SALE';
-       return <tr key={r.id}>
-        <td>{fmt(r.repo_date)}<div className="muted">{String(r.repo_time||'').slice(0,5)}</div></td>
-        <td><strong>{r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—'}</strong><div className="muted">{r.loan_applications?.application_no||''}</div>{r.loan_application_id&&<div style={{marginTop:6}}><KycDocuments loanId={r.loan_application_id} title={r.vehicle_no||'Repo'} loadDocs={getLoanDocuments} label="📷 Photos / Docs"/></div>}</td>
-        <td>{r.loan_applications?.customer_profiles?.full_name||'—'}<div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></td>
-        <td>{r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'}</td>
-        <td><strong>{r.vehicle_no||'—'}</strong><div className="muted">{r.model_name||'—'}</div></td>
-        <td>{r.colour||'—'}</td>
-        <td>{r.toolkit||'—'}</td>
-        <td>{String(r.resale_status||'SEIZED').toUpperCase()==='SOLD'
-          ? <div><strong style={{color:'#1f7a45'}}>Sold</strong>
-              <div className="muted" style={{fontSize:10,lineHeight:1.5}}>
-                {r.sold_customer_name||'—'} · {fmt(r.sold_date)}<br/>
-                Sale ₹{Number(r.sold_amount||0).toLocaleString('en-IN')} · Loan ₹{Number(r.sold_loan_amount||0).toLocaleString('en-IN')} · Bal ₹{Number(r.sold_balance_amount||0).toLocaleString('en-IN')}<br/>
-                {Number(r.sold_loan_amount||0)>0?('Ledger: '+(r.sold_ledger_no||'—')+' · '):''}DO: {r.sold_do_no||'—'}
-              </div></div>
-          : <select className="repo-status-select" value={r.resale_status||'SEIZED'} onChange={e=>updateRepo(r.id,{resale_status:e.target.value})}>
-             <option value="SEIZED">HOLD</option>
-             <option value="AVAILABLE_FOR_SALE" disabled={isFactory}>Available for Sale</option>
-            </select>}
-        </td>
-        <td>{r.field_executive?.full_name||'—'}</td>
-        <td>{r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'}</td>
-        <td>{r.rc_available?'Yes':'No'}</td>
-        <td>{r.charger_available?'Yes':'No'}</td>
-        <td>
-         <select
-          value={selectedDealer?.id|| (isFactory?'factory':'')}
-          onChange={e=>updateRepo(r.id,{parked_dealer_id:e.target.value||'factory'})}
-          title="Change parked dealer"
-          className="repo-park-select"
-         >
-          {isAvailable&&isFactory&&<option value="" disabled>Select showroom / dealer</option>}
-          {(!isAvailable||isFactory)&&<option value="factory" disabled={isAvailable}>GRD Factory</option>}
-          {dealers.map(d=><option key={d.id} value={d.id}>{d.dealer_name||'Unnamed Dealer'}</option>)}
-         </select>
-         {isFactory&&String(r.resale_status||'SEIZED').toUpperCase()==='SEIZED'&&<div className="muted" style={{marginTop:4,fontSize:10}}>Factory par vehicle HOLD rahega. Available karne se pehle showroom/dealer select karein.</div>}
-        </td>
-       </tr>
-     })}
-    </tbody>
-   </table></div>
+   <DataTable
+    storageKey="chfpl:cols:repo-cases"
+    columns={columns}
+    rows={rows}
+    loading={loading}
+    page={list.page}
+    totalPages={list.totalPages}
+    total={list.total}
+    limit={list.limit}
+    setPage={list.setPage}
+    setLimit={list.setLimit}
+    emptyText="No Repo records found."
+   />
   </section>
  </div>
 }

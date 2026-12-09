@@ -3,6 +3,7 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { resolveParkedDealer } from '../_lib/grd.js';
 import { fetchGrdMasters, sendRepoVehicleWebhook } from '../_lib/grd.js';
+import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
 
 const norm = (v) => String(v || '').trim().toLowerCase();
 
@@ -105,14 +106,49 @@ export default async function handler(req,res){
       return res.status(200).json({success:true,repo:data,webhook});
     }
 
-    const {data,error}=await s.from('vehicle_repossessions').select(`
+    // ?page=1&limit=25&q=text&status=ALL|SEIZED|AVAILABLE_FOR_SALE|SOLD  (no `page` => old behaviour, first 500)
+    const pg=parsePaging(req.query,{defaultLimit:25,maxLimit:200});
+    const q=cleanSearch(req.query?.q);
+    const statusParam=String(req.query?.status||'ALL').toUpperCase();
+    const statusSets={SEIZED:['SEIZED','ALLOCATED_TO_GRD'],AVAILABLE_FOR_SALE:['AVAILABLE_FOR_SALE'],SOLD:['SOLD']};
+
+    let query=s.from('vehicle_repossessions').select(`
       id, loan_application_id, repo_date, repo_time, seized_by_fe_id, vehicle_no, resale_status,
+      model_name, colour, toolkit,
       sold_customer_name, sold_date, sold_amount, sold_loan_amount, sold_balance_amount, sold_ledger_no, sold_do_no,
       battery_available, battery_no, battery_master_id, rc_available, charger_available,
       parked_dealer_id, remarks, created_at,
-      loan_applications(application_no,loan_account_no,application_status,case_status,dealer_id,customer_profiles(full_name,phone)),
+      loan_applications(application_no,loan_account_no,application_status,case_status,dealer_id,ledger_no,customer_profiles(full_name,phone)),
       battery_master(battery_name), dealer_master(dealer_name,dealer_code,grd_dealer_id)
-    `).order('repo_date',{ascending:false}).order('repo_time',{ascending:false}).limit(500);
+    `,{count:'exact'});
+
+    if(statusSets[statusParam])query=query.in('resale_status',statusSets[statusParam]);
+
+    if(q){
+      const custIds=await customerIdsMatching(s,q);
+      const [loanRes,dealerRes,feRes]=await Promise.all([
+        s.from('loan_applications').select('id').or([`loan_account_no.ilike.%${q}%`,`application_no.ilike.%${q}%`,custIds.length?`customer_id.in.(${custIds.join(',')})`:null].filter(Boolean).join(',')).limit(500),
+        s.from('dealer_master').select('id').ilike('dealer_name',`%${q}%`).limit(200),
+        s.from('users').select('id').ilike('full_name',`%${q}%`).limit(200),
+      ]);
+      const parts=[`vehicle_no.ilike.%${q}%`];
+      const loanIds=(loanRes.data||[]).map(r=>r.id);if(loanIds.length)parts.push(`loan_application_id.in.(${loanIds.join(',')})`);
+      const dIds=(dealerRes.data||[]).map(r=>r.id);if(dIds.length)parts.push(`parked_dealer_id.in.(${dIds.join(',')})`);
+      const fIds=(feRes.data||[]).map(r=>r.id);if(fIds.length)parts.push(`seized_by_fe_id.in.(${fIds.join(',')})`);
+      query=query.or(parts.join(','));
+    }
+
+    query=query.order('repo_date',{ascending:false}).order('repo_time',{ascending:false}).order('created_at',{ascending:false});
+    query=pg.hasPage?query.range(pg.from,pg.to):query.limit(500);
+    const {data,count,error}=await query;
+
+    // tab badge counts (head-only), only for paginated calls
+    let counts=null;
+    if(pg.hasPage){
+      const head=()=>s.from('vehicle_repossessions').select('id',{count:'exact',head:true});
+      const [all,hold,avail,sold]=await Promise.all([head(),head().in('resale_status',statusSets.SEIZED),head().eq('resale_status','AVAILABLE_FOR_SALE'),head().eq('resale_status','SOLD')]);
+      counts={ALL:all.count||0,SEIZED:hold.count||0,AVAILABLE_FOR_SALE:avail.count||0,SOLD:sold.count||0};
+    }
 
     if(error){console.error('[admin/repo-cases]',error.message);return sendError(res,500,'Could not load Repo register.');}
 
@@ -132,6 +168,7 @@ export default async function handler(req,res){
 
     return res.status(200).json({
       success:true,
+      total:count??(data||[]).length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length,counts,
       repossessions:(data||[]).map(r=>({...r,resale_status:String(r.resale_status||'SEIZED').toUpperCase()==='ALLOCATED_TO_GRD'?'SEIZED':(r.resale_status||'SEIZED'),field_executive:feMap[r.seized_by_fe_id]||null,loan_applications:r.loan_applications?{...r.loan_applications,dealer_master:loanDealerMap[String(r.loan_applications.dealer_id)]||null,dealer_name:loanDealerMap[String(r.loan_applications.dealer_id)]?.dealer_name||null}:r.loan_applications}))
     });
   }catch(e){
