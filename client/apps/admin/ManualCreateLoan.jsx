@@ -130,15 +130,24 @@ export default function ManualCreateLoan() {
   const [submitted, setSubmitted] = useState(null);
   const [error, setError] = useState('');
 
+  // Step 1 needs only the dealers - load just those.
   useEffect(() => {
-    Promise.all([listDealers(), listVehicleModelsAdmin()])
-      .then(([dealerData, modelData]) => {
-        setDealers(dealerData.dealers || []);
-        setModels(modelData.items || []);
-      })
-      .catch((e) => setError(e.message || 'Dealer / vehicle master load nahi hua.'))
+    listDealers()
+      .then((d) => setDealers(d.dealers || []))
+      .catch((e) => setError(e.message || 'Dealer list load nahi hua.'))
       .finally(() => setLoadingMasters(false));
   }, []);
+
+  // Vehicle models (from GRD) are fetched only when the Vehicle step is opened, so a GRD
+  // model problem can never block dealer selection.
+  const [modelsError, setModelsError] = useState('');
+  useEffect(() => {
+    if (step < 3 || models.length) return;
+    setModelsError('');
+    listVehicleModelsAdmin()
+      .then((m) => setModels(m.items || []))
+      .catch((e) => setModelsError(e.message || 'Vehicle models load nahi hue.'));
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function validateCurrentStep() {
     let next = {};
@@ -282,6 +291,7 @@ export default function ManualCreateLoan() {
         {step === 3 && (
           <div className="form-step">
             <h3>Vehicle and loan details</h3>
+            {modelsError && <div className="admin-alert error">⚠ {modelsError}</div>}
             <div className="form-grid">
               <div className="form-field form-field-full">
                 <label>Vehicle model *</label>

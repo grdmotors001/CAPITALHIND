@@ -19,4 +19,6 @@ POST hr/employees, hr/employees/update, hr/employees/profile, hr/employees/login
 
 Answered inside CHFPL (not forwarded): `auth/me`, `users`.
 
-Files still to copy from GRD: `client/apps/admin/hr/hrImport.js` (Smart Office .xls parser, currently a stub).
+GRD side (done in the GRD repo): `frontend/lib/server/chfpl-bridge.ts` + small edits in
+`frontend/app/api/[...path]/route.ts` - `integration/hr/<x>` is mapped to the normal `hr/<x>` handlers with an
+admin identity, only when the bridge secret matches; `integration/employee-attendance` serves CHFPL My Attendance.
