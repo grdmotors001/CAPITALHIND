@@ -28,6 +28,7 @@ const LABELS = {
   hsrp: 'HSRP',
   disclaimer: 'Disclaimer',
   rc_photo: 'RC Photo',
+  house_photo: 'House Photo',
 };
 const ROLE_LABELS = { dealer: 'Dealer', admin: 'Admin', field_executive: 'Field Executive' };
 

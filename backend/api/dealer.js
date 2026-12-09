@@ -6,6 +6,7 @@ import route_login_3 from '../lib/api/dealer/login.js';
 import route_profile_4 from '../lib/api/dealer/profile.js';
 import route_upload_kyc_document_5 from '../lib/api/dealer/upload-kyc-document.js';
 import route_grd_submit_loan_6 from '../lib/api/dealer/grd-submit-loan.js';
+import route_grd_upload_kyc_document_7 from '../lib/api/dealer/grd-upload-kyc-document.js';
 
 const routes = {
   '/create-loan-application': route_create_loan_application_0,
@@ -15,6 +16,7 @@ const routes = {
   '/profile': route_profile_4,
   '/upload-kyc-document': route_upload_kyc_document_5,
   '/grd-submit-loan': route_grd_submit_loan_6,
+  '/grd-upload-kyc-document': route_grd_upload_kyc_document_7,
 };
 
 export default async function handler(req, res) {
