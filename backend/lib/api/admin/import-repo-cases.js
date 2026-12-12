@@ -6,10 +6,15 @@
 // - Each row is matched to an existing loan by Loan No (CHFxxxx), then by Ledger No.
 // - Rows that cannot be matched, already have a repo, or are duplicates are skipped/failed with a reason.
 // - Loan case_status is NOT changed. No GRD webhook is fired.
+// - REPO FE: matched to a Field Executive by canonical name; a name that does not exist yet is CREATED (inactive FE account).
+// - BRANCH: matched to a dealer (dealer master / merge alias / GRD dealer with the same name); otherwise a local dealer is created
+//   (code IMP-...) which admin can later merge into the real GRD dealer (Merge Dealers).
+// - Sheet fields are stored as columns: sheet_status, repo_fe_name, factory_slip_no, branch_name.
+// - CASH SALE / REFINANCE / SCRAP rows are SOLD. REFINANCE keeps refinance_ledger_no (new ledger) for admin to fill.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
-import { resolveParkedDealer } from '../_lib/grd.js';
-import { canonicalFeName } from '../_lib/repoFe.js';
+import { resolveParkedDealer, fetchGrdMasters, resolveGrdDealer } from '../_lib/grd.js';
+import { canonicalFeName, createInactiveFe, titleCase } from '../_lib/repoFe.js';
 
 const MAX_ROWS = 150;
 const BLANKS = new Set(['', 'NA', 'N/A', 'NO', 'NIL', '-', '/', 'WITHOUT', 'WITHOUT BILLING', '#N/A', 'NONE']);
@@ -17,6 +22,8 @@ const BATTERY_TYPES = new Set(['LITHIUM', 'LEAD ACID', 'SMART', 'LOCAL']);
 const NOT_A_DEALER = new Set(['FACTORY', 'CASH SALE', 'REFINANCE', 'RELEASE', 'SCRAP', 'CLOSED']);
 
 const clean = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+const normName = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+const slug = (v) => normName(v).replace(/ /g, '-').slice(0, 40);
 const upper = (v) => clean(v).toUpperCase();
 const isBlank = (v) => BLANKS.has(upper(v));
 
@@ -62,7 +69,7 @@ export function parseRepoRow(raw) {
     batteryName, batteryType, batteryCompany,
     rc: /\bRC\b/.test(rcc) && !/DEALER KE PASS/.test(rcc),
     charger: /CHARGER/.test(rcc),
-    fe: upper(raw.repo_fe), branch: upper(raw.branch),
+    fe: upper(raw.repo_fe), feCanon: canonicalFeName(raw.repo_fe), branch: isBlank(raw.branch) ? '' : upper(raw.branch),
     slip: clean(raw.slip_no), customer: clean(raw.customer_name),
     loanAmt: num(raw.loan_amt), resaleDate: parseDate(raw.resale_date), resaleAmt: num(raw.resale_amt),
   };
@@ -122,7 +129,40 @@ export default async function handler(req, res) {
       s.from('dealer_master').select('id,dealer_name').limit(5000),
       s.from('battery_master').select('id,battery_name'),
     ]);
-    const dealerByName = new Map((dealers || []).map((d) => [upper(d.dealer_name), d.id]));
+    const dealerByName = new Map((dealers || []).map((d) => [normName(d.dealer_name), d.id]));
+    const { data: aliasRows } = await s.from('dealer_name_alias').select('alias,dealer_id');   // table missing => ignored
+    const aliasByName = new Map((aliasRows || []).map((a) => [a.alias, a.dealer_id]));
+    let grdMasters = null;
+    try { grdMasters = await fetchGrdMasters(); } catch { /* GRD bridge down: fall back to local dealers only */ }
+    const grdByName = new Map(((grdMasters?.dealers) || []).map((d) => [normName(d.name), d]));
+    const feByCanon = new Map();
+    for (const u of feUsers || []) { const k = upper(u.full_name); if (k && !feByCanon.has(k)) feByCanon.set(k, u); }
+    const created = { fes: new Set(), dealers: new Set(), grdLinked: new Set() };
+    const dealerCache = new Map();
+    async function resolveBranchDealer(branch) {
+      const n = normName(branch);
+      if (dealerCache.has(n)) return dealerCache.get(n);
+      let id = aliasByName.get(n) || dealerByName.get(n) || null;
+      if (!id) {
+        const g = grdByName.get(n);
+        if (g) {
+          created.grdLinked.add(n);
+          if (!dryRun) { const row = await resolveGrdDealer(s, g.id, grdMasters); id = row?.id || null; }
+        }
+      }
+      if (!id) {
+        created.dealers.add(titleCase(branch));
+        if (!dryRun) {
+          const rec = { dealer_name: titleCase(branch), dealer_code: `IMP-${slug(branch)}`, is_active: true };
+          const { data: nd, error: ne } = await s.from('dealer_master').insert(rec).select('id').maybeSingle();
+          if (ne) { const { data: again } = await s.from('dealer_master').select('id').eq('dealer_code', rec.dealer_code).maybeSingle(); id = again?.id || null; }
+          else id = nd?.id || null;
+        }
+      }
+      if (id) { dealerByName.set(n, id); dealerCache.set(n, id); }
+      else if (!dryRun) dealerCache.set(n, null);
+      return id;
+    }
     const batteryByName = new Map((batteries || []).map((b) => [upper(b.battery_name), b.id]));
     const factory = await resolveParkedDealer(s, 'factory');
 
@@ -140,8 +180,12 @@ export default async function handler(req, res) {
       if (!repoDate) { fail('error', 'Repo date missing/invalid'); continue; }
       seen.add(loan.id);
 
-      const fe = matchFe(p.fe, feUsers || []);
-      const branchDealerId = p.branch && !NOT_A_DEALER.has(p.branch) ? dealerByName.get(p.branch) : null;
+      let fe = p.feCanon ? feByCanon.get(p.feCanon) : null;
+      if (!fe && p.feCanon) {
+        created.fes.add(titleCase(p.feCanon));
+        if (!dryRun) { fe = await createInactiveFe(s, p.feCanon); feByCanon.set(p.feCanon, fe); }
+      }
+      const branchDealerId = p.branch && !NOT_A_DEALER.has(p.branch) ? await resolveBranchDealer(p.branch) : null;
       let batteryId = null;
       if (p.batteryName) {
         batteryId = batteryByName.get(p.batteryCompany) || batteryByName.get(p.batteryName) || null;
@@ -154,9 +198,9 @@ export default async function handler(req, res) {
       }
       const batteryOn = !!p.batteryName && (dryRun || !!batteryId);
       const remarks = [
-        'Imported from REPO sheet 2023-24', `Sheet status: ${p.status}`, p.slip && `Factory slip: ${p.slip}`,
-        p.fe && `Repo FE: ${p.fe}${fe ? '' : ' (not matched, set to importing admin)'}`,
-        p.branch && `Branch: ${p.branch}`, (p.batteryCompany || p.batteryType) && `Battery (sheet): ${[p.batteryCompany, p.batteryType].filter(Boolean).join(' / ')}`,
+        'Imported from REPO sheet 2023-24', `Sheet status: ${p.status}`,
+        !p.feCanon && `Repo FE "${p.fe || '-'}" is not a person — set to importing admin`,
+        (p.batteryCompany || p.batteryType) && `Battery (sheet): ${[p.batteryCompany, p.batteryType].filter(Boolean).join(' / ')}`,
         !p.repoDate && 'Repo date taken from sheet month',
       ].filter(Boolean).join(' · ').slice(0, 480);
 
@@ -168,7 +212,8 @@ export default async function handler(req, res) {
         rc_available: p.rc, charger_available: p.charger,
         parked_dealer_id: branchDealerId || factory.id, remarks,
         resale_status: st.resale, model_name: p.model, colour: p.colour,
-        ...(st.resale === 'SOLD' ? { sold_date: p.resaleDate, sold_amount: p.resaleAmt, sold_loan_amount: p.loanAmt, sold_ledger_no: p.ledger || null, sold_customer_name: p.customer || null } : {}),
+        sheet_status: p.status, repo_fe_name: p.fe || null, factory_slip_no: p.slip || null, branch_name: p.branch || null,
+        ...(st.resale === 'SOLD' ? { sold_date: p.resaleDate, sold_amount: p.resaleAmt, sold_loan_amount: p.loanAmt, sold_ledger_no: p.status === 'REFINANCE' ? null : (p.ledger || null), sold_customer_name: p.customer || null } : {}),
       } });
     }
 
@@ -185,7 +230,8 @@ export default async function handler(req, res) {
 
     results.sort((a, b) => a.row - b.row);
     const count = (k) => results.filter((r) => r.status === k).length;
-    return res.status(200).json({ success: true, dry_run: dryRun, summary: { total: results.length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results });
+    return res.status(200).json({ success: true, dry_run: dryRun, summary: { total: results.length, ok: count('ok'), skipped: count('skipped'), failed: count('error') },
+      created_fes: [...created.fes], created_dealers: [...created.dealers], linked_grd_dealers: [...created.grdLinked], results });
   } catch (err) {
     console.error('[admin/import-repo-cases]', err);
     return sendError(res, 500, err.message || 'Repo import failed.');

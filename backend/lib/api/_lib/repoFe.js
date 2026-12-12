@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+
 // Shared helper: turns the free-text "REPO FE" column of the REPO sheet into one canonical
 // Field Executive name (or null when the cell is not a person: SELF, CUSTOMER, DEALER, "-" ...).
 // Used by import-repo-cases.js (future imports) and repo-fe-sync.js (fix for rows already imported).
@@ -53,3 +56,19 @@ export function canonicalFeName(raw) {
 }
 
 export const titleCase = (s) => String(s).toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+
+// Creates a Field Executive account for a name that exists only in the sheet.
+// INACTIVE + placeholder phone + unusable password: it can be shown/assigned in the Repo register,
+// but cannot log in or receive loan assignments until admin sets a real phone/password and activates it.
+export async function createInactiveFe(supabase, canonName) {
+  const password_hash = await bcrypt.hash(crypto.randomBytes(18).toString('hex'), 10);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const phone = `0000${String(crypto.randomInt(0, 1000000)).padStart(6, '0')}`;
+    const { data, error } = await supabase.from('users')
+      .insert({ full_name: titleCase(canonName), phone, password_hash, role: 'field_executive', is_active: false })
+      .select('id,full_name,is_active').single();
+    if (!error) return data;
+    if (error.code !== '23505') throw new Error(error.message);
+  }
+  throw new Error(`Could not create Field Executive ${canonName}`);
+}

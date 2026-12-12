@@ -57,6 +57,7 @@ import route_masters_batteries_43 from '../lib/api/admin/masters/batteries.js';
 import route_collection_risk_44 from '../lib/api/admin/collection-risk.js';
 import route_import_repo_cases_45 from '../lib/api/admin/import-repo-cases.js';
 import route_repo_fe_sync_46 from '../lib/api/admin/repo-fe-sync.js';
+import route_dealer_merge_47 from '../lib/api/admin/dealer-merge.js';
 
 const routes = {
   '/applicants': route_applicants_38,
@@ -68,6 +69,7 @@ const routes = {
   '/collection-risk': route_collection_risk_44,
   '/import-repo-cases': route_import_repo_cases_45,
   '/repo-fe-sync': route_repo_fe_sync_46,
+  '/dealer-merge': route_dealer_merge_47,
   '/add-receipt': route_add_receipt_0,
   '/assign-fe': route_assign_fe_1,
   '/create-loan': route_create_loan_2,

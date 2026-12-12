@@ -47,6 +47,11 @@ export default async function handler(req,res){
         if(!feRow || feRow.role!=='field_executive') return sendError(res,404,'Field Executive not found.');
         patch.seized_by_fe_id=feId;
       }
+      if(req.body && Object.prototype.hasOwnProperty.call(req.body,'refinance_ledger_no')){
+        const led=String(req.body.refinance_ledger_no||'').replace(/\s+/g,' ').trim().toUpperCase();
+        if(led.length>40) return sendError(res,400,'Ledger no. too long.');
+        patch.refinance_ledger_no=led||null;
+      }
       if(!Object.keys(patch).length) return sendError(res,400,'No Repo changes supplied.');
       const touchesStockState=Object.prototype.hasOwnProperty.call(patch,'resale_status') || Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id');
 
@@ -68,7 +73,7 @@ export default async function handler(req,res){
 
       const {data,error}=await s.from('vehicle_repossessions')
         .update(patch).eq('id',id)
-        .select('id,resale_status,parked_dealer_id,seized_by_fe_id')
+        .select('id,resale_status,parked_dealer_id,seized_by_fe_id,refinance_ledger_no')
         .single();
 
       if(error){
@@ -123,6 +128,7 @@ export default async function handler(req,res){
 
     let query=s.from('vehicle_repossessions').select(`
       id, loan_application_id, repo_date, repo_time, seized_by_fe_id, vehicle_no, resale_status,
+      sheet_status, repo_fe_name, factory_slip_no, branch_name, refinance_ledger_no,
       model_name, colour, toolkit,
       sold_customer_name, sold_date, sold_amount, sold_loan_amount, sold_balance_amount, sold_ledger_no, sold_do_no,
       battery_available, battery_no, battery_master_id, rc_available, charger_available,
@@ -140,7 +146,7 @@ export default async function handler(req,res){
         s.from('dealer_master').select('id').ilike('dealer_name',`%${q}%`).limit(200),
         s.from('users').select('id').ilike('full_name',`%${q}%`).limit(200),
       ]);
-      const parts=[`vehicle_no.ilike.%${q}%`];
+      const parts=[`vehicle_no.ilike.%${q}%`,`factory_slip_no.ilike.%${q}%`,`repo_fe_name.ilike.%${q}%`,`branch_name.ilike.%${q}%`];
       const loanIds=(loanRes.data||[]).map(r=>r.id);if(loanIds.length)parts.push(`loan_application_id.in.(${loanIds.join(',')})`);
       const dIds=(dealerRes.data||[]).map(r=>r.id);if(dIds.length)parts.push(`parked_dealer_id.in.(${dIds.join(',')})`);
       const fIds=(feRes.data||[]).map(r=>r.id);if(fIds.length)parts.push(`seized_by_fe_id.in.(${fIds.join(',')})`);

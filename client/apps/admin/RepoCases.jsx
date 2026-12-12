@@ -4,6 +4,7 @@ import KycDocuments from '../../components/KycDocuments';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import RepoImport from './RepoImport';
+import DealerMerge from './DealerMerge';
 
 const fmt=v=>v?String(v).slice(0,10):'—';
 const norm=v=>String(v||'').trim().toLowerCase();
@@ -11,7 +12,7 @@ const inr=v=>`₹${Number(v||0).toLocaleString('en-IN')}`;
 const authHeaders=()=>({Authorization:`Bearer ${getAdminToken()}`});
 
 export default function RepoCases(){
- const [dealers,setDealers]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
+ const [dealers,setDealers]=useState([]),[fes,setFes]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
 
  // Server-side pagination + search + status tab
  const list=usePagedList(async({page,limit,q})=>{
@@ -20,6 +21,7 @@ export default function RepoCases(){
    const r=await fetch(`/api/admin/repo-cases?${qs.toString()}`,{headers:authHeaders()});
    const d=await r.json().catch(()=>({}));
    if(!r.ok||!d.success)throw new Error(d.error||'Could not load Repo register');
+   if(Array.isArray(d.field_executives))setFes(d.field_executives);
    return {rows:d.repossessions||[],total:d.total||0,extra:d.counts||null};
  },{initialLimit:25,deps:[statusTab]});
  const {rows,setRows,loading}=list;
@@ -70,6 +72,10 @@ export default function RepoCases(){
      setRows(x=>x.map(row=>{
        if(row.id!==id)return row;
        const next={...row,...patch};
+       if(Object.prototype.hasOwnProperty.call(patch,'seized_by_fe_id')){
+         const f=fes.find(v=>v.id===patch.seized_by_fe_id);
+         next.field_executive=f?{id:f.id,full_name:f.full_name}:row.field_executive;
+       }
        if(Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id')){
          const selected=dealers.find(v=>String(v.id)===String(patch.parked_dealer_id||''));
          next.dealer_master=patch.parked_dealer_id==='factory'?{
@@ -107,7 +113,25 @@ export default function RepoCases(){
        <option value="SEIZED">HOLD</option>
        <option value="AVAILABLE_FOR_SALE" disabled={norm(r.dealer_master?.dealer_code)==='grd-factory'}>Available for Sale</option>
       </select>},
-  {key:'fi',label:'FI',render:r=>r.field_executive?.full_name||'—'},
+  {key:'sale_type',label:'Sale Type',render:r=>{
+    const ss=String(r.sheet_status||'').toUpperCase();
+    if(!ss)return '—';
+    if(ss==='REFINANCE')return <div><strong style={{color:'#1f7a45'}}>Refinance</strong><div className="muted" style={{fontSize:10}}>Sold · new ledger no.</div>
+      <input className="admin-search" style={{width:130,padding:'4px 8px',fontSize:12,marginTop:4}} defaultValue={r.refinance_ledger_no||''} placeholder="New ledger no."
+        key={r.id+':'+(r.refinance_ledger_no||'')}
+        onBlur={e=>{const v=e.target.value.trim().toUpperCase();if(v!==String(r.refinance_ledger_no||''))updateRepo(r.id,{refinance_ledger_no:v});}}/></div>;
+    if(ss==='CASH SALE')return <div><strong style={{color:'#1f7a45'}}>Cash Sale</strong><div className="muted" style={{fontSize:10}}>Sold</div></div>;
+    if(ss==='SCRAP')return <div><strong>Scrap</strong><div className="muted" style={{fontSize:10}}>Sold</div></div>;
+    if(ss==='REPO')return <strong>Repo</strong>;
+    return <strong>{ss.charAt(0)+ss.slice(1).toLowerCase()}</strong>;
+  }},
+  {key:'fi',label:'FI',render:r=><select className="repo-park-select" value={r.seized_by_fe_id||''} onChange={e=>e.target.value&&updateRepo(r.id,{seized_by_fe_id:e.target.value})} title="Change Field Executive">
+    {!fes.some(f=>f.id===r.seized_by_fe_id)&&<option value={r.seized_by_fe_id||''}>{r.field_executive?.full_name||'—'}</option>}
+    {fes.map(f=><option key={f.id} value={f.id}>{f.full_name}{f.is_active?'':' (inactive)'}</option>)}
+  </select>},
+  {key:'repo_fe',label:'Repo FE (Sheet)',render:r=>r.repo_fe_name||'—'},
+  {key:'slip',label:'Factory Slip',render:r=>r.factory_slip_no||'—'},
+  {key:'branch',label:'Branch (Sheet)',render:r=>r.branch_name||'—'},
   {key:'battery',label:'Battery',render:r=>r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'},
   {key:'rc',label:'RC',render:r=>r.rc_available?'Yes':'No'},
   {key:'charger',label:'Charger',render:r=>r.charger_available?'Yes':'No'},
@@ -137,6 +161,7 @@ export default function RepoCases(){
   <div className="admin-page-head">
    <div><div className="admin-eyebrow">RECOVERY / ASSET CONTROL</div><h1>Vehicle Repo</h1><p>Repossessed vehicle register — search by vehicle, customer, loan, FI or parked dealer.</p></div>
    <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+    <DealerMerge onDone={list.reload}/>
     <RepoImport onDone={list.reload}/>
     <div className="admin-count">{counts.ALL??list.total} repo{(counts.ALL??list.total)===1?'':'s'}</div>
    </div>
@@ -144,7 +169,7 @@ export default function RepoCases(){
   {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}
   <section className="admin-card staff-list-card">
    <div className="admin-card-title"><div><h2>Repo Register</h2><span>Complete vehicle repossession history</span></div><button className="admin-btn secondary" onClick={list.reload} disabled={loading}>↻ Refresh</button></div>
-   <div style={{padding:'14px 0 10px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer" /></div>
+   <div style={{padding:'14px 0 10px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer / slip / branch" /></div>
    <div style={{display:'flex',gap:8,flexWrap:'wrap',padding:'0 0 14px'}}>
     {[
       ['ALL','All'],['SEIZED','Hold'],['AVAILABLE_FOR_SALE','Available for Sale'],['SOLD','Sold']
@@ -157,7 +182,7 @@ export default function RepoCases(){
     )}
    </div>
    <DataTable
-    storageKey="chfpl:cols:repo-cases"
+    storageKey="chfpl:cols:repo-cases:v2"
     columns={columns}
     rows={rows}
     loading={loading}

@@ -65,11 +65,12 @@ export default function RepoImport({ onDone }) {
 
   async function run(dryRun) {
     setError(''); setReport(null); setBusy(dryRun ? 'preview' : 'import'); setProgress(0);
-    const results = [];
+    const results = []; const feNew = new Set(); const dealerNew = new Set(); const dealerGrd = new Set();
     try {
       for (let i = 0; i < rows.length; i += CHUNK) {
         const d = await importRepoCases({ rows: rows.slice(i, i + CHUNK), dryRun, includeReleased });
         results.push(...d.results);
+        (d.created_fes || []).forEach((x) => feNew.add(x)); (d.created_dealers || []).forEach((x) => dealerNew.add(x)); (d.linked_grd_dealers || []).forEach((x) => dealerGrd.add(x));
         setProgress(Math.min(100, Math.round(((i + CHUNK) / rows.length) * 100)));
       }
       // sheet-wide duplicates: a loan can have only one repo record, keep the first row
@@ -79,7 +80,7 @@ export default function RepoImport({ onDone }) {
         if (seenLoan.has(r.loan_no)) { r.status = 'skipped'; r.reason = 'Loan repeated in sheet — first entry used'; } else seenLoan.add(r.loan_no);
       }
       const count = (k) => results.filter((r) => r.status === k).length;
-      setReport({ dry: dryRun, summary: { total: results.length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results });
+      setReport({ dry: dryRun, summary: { total: results.length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results, feNew: [...feNew], dealerNew: [...dealerNew], dealerGrd: [...dealerGrd] });
       if (!dryRun) onDone?.();
     } catch (err) { setError(err.message || 'Import failed'); }
     finally { setBusy(''); }
@@ -134,6 +135,11 @@ export default function RepoImport({ onDone }) {
               {report.dry ? 'Preview: ' : '✓ Import complete: '}
               <b>{report.summary.ok}</b> {report.dry ? 'import honge' : 'imported'} · <b>{report.summary.skipped}</b> skipped · <b>{report.summary.failed}</b> failed (of {report.summary.total})
             </div>
+            {(report.feNew.length > 0 || report.dealerNew.length > 0 || report.dealerGrd.length > 0) && <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
+              {report.feNew.length > 0 && <div>👤 {report.dry ? 'Naye FE bante' : 'Naye FE bane'} (inactive): <b>{report.feNew.length}</b> — {report.feNew.slice(0, 30).join(', ')}{report.feNew.length > 30 ? '…' : ''}</div>}
+              {report.dealerGrd.length > 0 && <div>🔗 GRD dealer se auto-link: <b>{report.dealerGrd.length}</b></div>}
+              {report.dealerNew.length > 0 && <div>🏬 {report.dry ? 'Naye dealer bante' : 'Naye dealer bane'} (GRD se match nahi): <b>{report.dealerNew.length}</b> — baad me “Merge Dealers” se GRD dealer me merge karein.</div>}
+            </div>}
             {issues.length > 0 && <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 6px' }}>
                 <strong>Skipped / failed rows</strong><button type="button" className="admin-btn small secondary" onClick={downloadIssues}>⬇ CSV</button>
