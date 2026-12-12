@@ -42,18 +42,21 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const { data: local, error } = await s.from('dealer_master')
-        .select('id,dealer_name,dealer_code,created_at').is('grd_dealer_id', null).neq('dealer_code', 'GRD-FACTORY')
+        .select('id,dealer_name,dealer_code,grd_dealer_id,created_at').neq('dealer_code', 'GRD-FACTORY')
         .order('dealer_name', { ascending: true }).limit(2000);
       if (error) throw new Error(error.message);
       let grd = []; let warning = null;
       try { grd = mapGrdDealers(await fetchGrdMasters()); } catch (e) { warning = 'GRD dealer list could not be loaded: ' + (e.message || e); }
-      const ids = (local || []).map((d) => d.id);
+      const live = new Set(grd.map((d) => String(d.grd_dealer_id)));
+      // unlinked dealers + dealers whose GRD record is gone (only when the GRD list actually loaded)
+      const orphan = (local || []).filter((d) => !d.grd_dealer_id || (live.size && !live.has(String(d.grd_dealer_id))));
+      const ids = orphan.map((d) => d.id);
       const repoCount = ids.length ? await countBy(s, 'vehicle_repossessions', 'parked_dealer_id', ids) : new Map();
       const loanCount = ids.length ? await countBy(s, 'loan_applications', 'dealer_id', ids) : new Map();
       return res.status(200).json({
         success: true, warning,
         grd_dealers: grd.map((d) => ({ grd_dealer_id: d.grd_dealer_id, dealer_name: d.dealer_name, dealer_code: d.dealer_code })),
-        local_dealers: (local || []).map((d) => ({
+        local_dealers: orphan.map((d) => ({
           id: d.id, dealer_name: d.dealer_name, dealer_code: d.dealer_code,
           repo_count: repoCount.get(String(d.id)) || 0, loan_count: loanCount.get(String(d.id)) || 0,
           suggested: bestMatch(d.dealer_name, grd),
@@ -65,7 +68,10 @@ export default async function handler(req, res) {
     if (!Number.isInteger(sourceId)) return sendError(res, 422, 'source_id is required.');
     const { data: src } = await s.from('dealer_master').select('id,dealer_name,dealer_code,grd_dealer_id').eq('id', sourceId).maybeSingle();
     if (!src) return sendError(res, 404, 'Source dealer not found.');
-    if (src.grd_dealer_id) return sendError(res, 409, 'Source dealer is already linked to GRD — only local dealers can be merged.');
+    if (src.grd_dealer_id) {
+      const live = mapGrdDealers(await fetchGrdMasters()).map((d) => String(d.grd_dealer_id));
+      if (!live.length || live.includes(String(src.grd_dealer_id))) return sendError(res, 409, 'Ye dealer GRD me abhi maujood hai — pehle GRD me merge karein.');
+    }
     if (String(src.dealer_code || '').toUpperCase() === 'GRD-FACTORY') return sendError(res, 409, 'GRD Factory cannot be merged.');
 
     let target = null;
