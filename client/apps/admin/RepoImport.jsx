@@ -5,12 +5,13 @@ import { importRepoCases } from './api';
 // Drop-in button + modal for the Repo page:   <RepoImport onDone={reloadRepoList} />
 // Reads the "REPO NEW" sheet of REPO_SHEET-2023-2024.xlsx, previews (dry run), then imports in chunks.
 
-const CHUNK = 100;
+const CHUNK = 50;
 const HEADER_MAP = {
   month: 'month', factoryslipno: 'slip_no', repodate: 'repo_date', dealer: 'dealer', modal: 'model', colour: 'colour',
   batterycompany: 'battery_company', batteryname: 'battery_name', rcorcharger: 'rc_charger', vehicleno: 'vehicle_no',
   chassisno: 'chassis_no', ledgerno: 'ledger_no', loanamt: 'loan_amt', customername: 'customer_name', repofe: 'repo_fe',
   branch: 'branch', status: 'status', loanno: 'loan_no', resaledate: 'resale_date', resalesaleamt: 'resale_amt',
+  salecustomername: 'sale_customer', newloanamt: 'new_loan_amt', newledgerno: 'new_ledger', dono: 'do_no', salenote: 'sale_note',
 };
 const norm = (h) => String(h ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -65,11 +66,12 @@ export default function RepoImport({ onDone }) {
 
   async function run(dryRun) {
     setError(''); setReport(null); setBusy(dryRun ? 'preview' : 'import'); setProgress(0);
-    const results = []; const feNew = new Set(); const dealerNew = new Set(); const dealerGrd = new Set();
+    const grd = { pending: 0, ok: 0, failed: 0, error: '' }; const results = []; const feNew = new Set(); const dealerNew = new Set(); const dealerGrd = new Set();
     try {
       for (let i = 0; i < rows.length; i += CHUNK) {
         const d = await importRepoCases({ rows: rows.slice(i, i + CHUNK), dryRun, includeReleased });
         results.push(...d.results);
+        if (d.grd) { grd.pending += d.grd.pending; grd.ok += d.grd.ok; grd.failed += d.grd.failed; grd.error = grd.error || d.grd.error; }
         (d.created_fes || []).forEach((x) => feNew.add(x)); (d.created_dealers || []).forEach((x) => dealerNew.add(x)); (d.linked_grd_dealers || []).forEach((x) => dealerGrd.add(x));
         setProgress(Math.min(100, Math.round(((i + CHUNK) / rows.length) * 100)));
       }
@@ -80,7 +82,7 @@ export default function RepoImport({ onDone }) {
         if (seenLoan.has(r.loan_no)) { r.status = 'skipped'; r.reason = 'Loan repeated in sheet — first entry used'; } else seenLoan.add(r.loan_no);
       }
       const count = (k) => results.filter((r) => r.status === k).length;
-      setReport({ dry: dryRun, summary: { total: results.length, updates: results.filter((r) => r.status === 'ok' && r.action === 'update').length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results, feNew: [...feNew], dealerNew: [...dealerNew], dealerGrd: [...dealerGrd] });
+      setReport({ grd, dry: dryRun, summary: { total: results.length, updates: results.filter((r) => r.status === 'ok' && r.action === 'update').length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results, feNew: [...feNew], dealerNew: [...dealerNew], dealerGrd: [...dealerGrd] });
       if (!dryRun) onDone?.();
     } catch (err) { setError(err.message || 'Import failed'); }
     finally { setBusy(''); }
@@ -135,6 +137,9 @@ export default function RepoImport({ onDone }) {
               {report.dry ? 'Preview: ' : '✓ Import complete: '}
               <b>{report.summary.ok}</b> {report.dry ? 'import/update honge' : 'imported/updated'} (sale detail update: <b>{report.summary.updates}</b>) · <b>{report.summary.skipped}</b> skipped · <b>{report.summary.failed}</b> failed (of {report.summary.total})
             </div>
+            {report.grd.pending > 0 && <div className="muted" style={{ marginTop: 8 }}>
+              🔁 GRD sale detail: <b>{report.grd.pending}</b> {report.dry ? 'bheji jayengi' : <>gaadi · {report.grd.ok} OK · {report.grd.failed} failed{report.grd.error ? ` — ${report.grd.error}` : ''}</>}
+            </div>}
             {(report.feNew.length > 0 || report.dealerNew.length > 0 || report.dealerGrd.length > 0) && <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
               {report.feNew.length > 0 && <div>👤 {report.dry ? 'Naye FE bante' : 'Naye FE bane'} (inactive): <b>{report.feNew.length}</b> — {report.feNew.slice(0, 30).join(', ')}{report.feNew.length > 30 ? '…' : ''}</div>}
               {report.dealerGrd.length > 0 && <div>🔗 GRD dealer se auto-link: <b>{report.dealerGrd.length}</b></div>}

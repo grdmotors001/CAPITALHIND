@@ -241,6 +241,23 @@ export async function sendRepoVehicleWebhook(vehicle) {
   return { ok: true, status: response.status, data };
 }
 
+// Bulk sale detail -> GRD. A separate endpoint on purpose: an older GRD rejects it instead of creating HOLD stock.
+export async function sendRepoSaleWebhook(vehicles) {
+  if (!vehicles.length) return [];
+  const secret = process.env.CHFPL_GRD_BRIDGE_SECRET || process.env.GRD_BRIDGE_SECRET || '';
+  if (!secret) throw new Error('CHFPL_GRD_BRIDGE_SECRET is not configured');
+  const url = String(process.env.GRD_REPO_VEHICLE_WEBHOOK_URL || 'https://grdnew.vercel.app/api/repo-vehicle-webhook')
+    .trim().replace(/[^/]+\/?$/, 'repo-sale-webhook');
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'X-GRD-BRIDGE-SECRET': secret, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ vehicles }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!Array.isArray(data.results)) throw new Error(data.error || `GRD sale webhook failed (${response.status}) — GRD app deploy hua hai?`);
+  return data.results;
+}
+
 export function mapGrdModels(data) {
   return (data.models || []).map((m) => ({
     id: m.id,
