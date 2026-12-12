@@ -95,6 +95,18 @@ export default function ManageAccounts() {
     } catch (e) { setError(e.message || 'Password reset nahi hua.'); }
   }
 
+  // Import wale FE inactive + 0000xxxxxx placeholder phone ke saath bante hain.
+  async function toggleActive(item) {
+    clearAlerts();
+    const next = !item.is_active;
+    if (next && !/^[1-9]\d{9}$/.test(item.phone || '')) { setError(`${item.full_name}: pehle Edit se asli 10-digit mobile number daalein, phir Activate karein.`); return; }
+    if (!next && !window.confirm(`Deactivate "${item.full_name}"?`)) return;
+    try {
+      await updateUser({ id: item.id, is_active: next });
+      setMessage(`${item.full_name} ${next ? 'active ho gaya.' : 'inactive ho gaya.'}`); await load();
+    } catch (e) { setError(e.message || 'Status update nahi hua.'); }
+  }
+
   async function remove(item) {
     const label = item.kind === 'dealer' ? item.dealer_name : (item.full_name || item.username);
     if (!window.confirm(`Remove "${label}"?`)) return;
@@ -142,7 +154,7 @@ export default function ManageAccounts() {
 
     {tab === 'dealers'
       ? <DealerTable loading={loading} rows={shownDealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
-      : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
+      : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} onToggle={toggleActive} />}
 
     {creating && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={createAccount} autoComplete="off" role="dialog" aria-modal="true" aria-label="Create new account" onKeyDown={e => e.key === 'Escape' && !saving && setCreating(false)}>
       <div className="admin-modal-head"><div><h2>Create New Account</h2><span>Dealer accounts are fetched from GRD and cannot be created here.</span></div><button type="button" aria-label="Close" onClick={() => setCreating(false)} disabled={saving}>×</button></div>
@@ -165,8 +177,8 @@ export default function ManageAccounts() {
   </div>;
 }
 
-function AccountTable({ loading, rows, title, onEdit, onRemove, onReset }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{title}</h2><span>{loading ? 'Loading…' : `${rows.length} accounts`}</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${u.kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell">{u.kind === 'dealer' ? <span className="muted">Fetched from GRD</span> : <><button className="admin-btn small secondary" onClick={() => onEdit(u)}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset(u)}>Reset Password</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove(u)}>Remove</button>}</>}</td></tr>)}</tbody></table></div></section>;
+function AccountTable({ loading, rows, title, onEdit, onRemove, onReset, onToggle }) {
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{title}</h2><span>{loading ? 'Loading…' : `${rows.length} accounts`}</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${u.kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong>{u.is_active === false && <div className="muted">Inactive</div>}</td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell">{u.kind === 'dealer' ? <span className="muted">Fetched from GRD</span> : <><button className="admin-btn small secondary" onClick={() => onEdit(u)}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset(u)}>Reset Password</button>{u.kind === 'user' && !u.is_current && <button className="admin-btn small secondary" onClick={() => onToggle(u)}>{u.is_active ? 'Deactivate' : 'Activate'}</button>}{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove(u)}>Remove</button>}</>}</td></tr>)}</tbody></table></div></section>;
 }
 
 function DealerTable({ loading, rows, onEdit, onRemove, onMerged }) {
