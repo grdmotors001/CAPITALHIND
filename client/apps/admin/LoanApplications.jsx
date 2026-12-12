@@ -72,7 +72,7 @@ export default function LoanApplications() {
     finally{setBusyId(null)}
   }
 
-  const columns=[
+  const allColumns=[
     {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}</>},
     {key:'customer',label:'Customer',render:a=><>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></>},
     {key:'dealer',label:'Dealer',render:a=><>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</>},
@@ -100,6 +100,11 @@ export default function LoanApplications() {
         ? <Link className="admin-btn small" to="/app/admin/create-loan">Open / Start EMI</Link>
         : null}]:[]),
   ];
+  // AT FE tab: only these columns, in this order, all visible by default.
+  const FE_KEYS=['application','customer','dealer','vehicle','loan_amount_requested','cibil_score','fe','assigned_at','created_at'];
+  const columns=tab==='fe'
+    ? FE_KEYS.map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
+    : allColumns;
   return <div className="admin-page">
     <div className="admin-page-head">
       <div>
@@ -140,8 +145,8 @@ export default function LoanApplications() {
       </div>
 
       <DataTable
-        key={tab==='assign'?'a':'o'}
-        storageKey={tab==='assign'?'chfpl:cols:loan-app-assign':'chfpl:cols:loan-app-v2'}
+        key={tab==='assign'||tab==='fe'?tab:'o'}
+        storageKey={tab==='assign'?'chfpl:cols:loan-app-assign':tab==='fe'?'chfpl:cols:loan-app-fe':'chfpl:cols:loan-app-v2'}
         columns={columns}
         rows={list.rows}
         loading={list.loading}
