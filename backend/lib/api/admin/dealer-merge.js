@@ -2,6 +2,7 @@
 //                                  a suggested GRD dealer for each, and the GRD dealer list.
 // POST /api/admin/dealer-merge  body: { source_id, target_grd_dealer_id | target_id }
 //   Moves every record of the local dealer (repo parked dealer, loans, dealer users, ...) to the target dealer,
+//   GRD itself is never written to; a dealer that exists in GRD can only be a target, never the source.
 //   deletes the local dealer and remembers its name as an alias so the next import maps straight to the target.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
@@ -57,7 +58,7 @@ export default async function handler(req, res) {
         success: true, warning,
         grd_dealers: grd.map((d) => ({ grd_dealer_id: d.grd_dealer_id, dealer_name: d.dealer_name, dealer_code: d.dealer_code })),
         local_dealers: orphan.map((d) => ({
-          id: d.id, dealer_name: d.dealer_name, dealer_code: d.dealer_code,
+          id: d.id, dealer_name: d.dealer_name, dealer_code: d.dealer_code, grd_dealer_id: d.grd_dealer_id,
           repo_count: repoCount.get(String(d.id)) || 0, loan_count: loanCount.get(String(d.id)) || 0,
           suggested: bestMatch(d.dealer_name, grd),
         })),
@@ -80,6 +81,8 @@ export default async function handler(req, res) {
       catch (e) { return sendError(res, 404, e.message || 'GRD dealer not found.'); }
     } else if (req.body?.target_id) {
       const { data } = await s.from('dealer_master').select('id,dealer_name,dealer_code,grd_dealer_id').eq('id', Number(req.body.target_id)).maybeSingle();
+      // Only another import dealer can be picked this way; GRD dealers are chosen by target_grd_dealer_id.
+      if (data?.grd_dealer_id || String(data?.dealer_code || '').toUpperCase() === 'GRD-FACTORY') return sendError(res, 409, 'Target import dealer hona chahiye.');
       target = data;
     }
     if (!target?.id) return sendError(res, 422, 'Target dealer is required.');
