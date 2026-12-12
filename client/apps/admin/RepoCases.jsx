@@ -11,7 +11,7 @@ const inr=v=>`₹${Number(v||0).toLocaleString('en-IN')}`;
 const authHeaders=()=>({Authorization:`Bearer ${getAdminToken()}`});
 
 export default function RepoCases(){
- const [dealers,setDealers]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
+ const [dealers,setDealers]=useState([]),[fieldExecutives,setFieldExecutives]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
 
  // Server-side pagination + search + status tab
  const list=usePagedList(async({page,limit,q})=>{
@@ -28,10 +28,21 @@ export default function RepoCases(){
  useEffect(()=>{
    (async()=>{
      try{
-       const r=await fetch('/api/admin/dealers',{headers:authHeaders()});
-       const d=await r.json().catch(()=>({}));
-       if(r.ok&&d.success)setDealers(d.dealers||[]);
-     }catch{/* dealer list is optional */}
+       const [dealerResponse,usersResponse]=await Promise.all([
+         fetch('/api/admin/dealers',{headers:authHeaders()}),
+         fetch('/api/admin/list-users',{headers:authHeaders()})
+       ]);
+       const [dealerData,usersData]=await Promise.all([
+         dealerResponse.json().catch(()=>({})),
+         usersResponse.json().catch(()=>({}))
+       ]);
+       if(dealerResponse.ok&&dealerData.success)setDealers(dealerData.dealers||[]);
+       if(usersResponse.ok&&usersData.success){
+         setFieldExecutives((usersData.users||[])
+           .filter(u=>u.role==='field_executive')
+           .sort((a,b)=>String(a.full_name||'').localeCompare(String(b.full_name||''))));
+       }
+     }catch{/* dealer and FE lists are optional */}
    })();
  },[]);
 
@@ -70,6 +81,9 @@ export default function RepoCases(){
      setRows(x=>x.map(row=>{
        if(row.id!==id)return row;
        const next={...row,...patch};
+       if(Object.prototype.hasOwnProperty.call(patch,'seized_by_fe_id')){
+         next.field_executive=fieldExecutives.find(fe=>String(fe.id)===String(patch.seized_by_fe_id))||null;
+       }
        if(Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id')){
          const selected=dealers.find(v=>String(v.id)===String(patch.parked_dealer_id||''));
          next.dealer_master=patch.parked_dealer_id==='factory'?{
@@ -107,7 +121,15 @@ export default function RepoCases(){
        <option value="SEIZED">HOLD</option>
        <option value="AVAILABLE_FOR_SALE" disabled={norm(r.dealer_master?.dealer_code)==='grd-factory'}>Available for Sale</option>
       </select>},
-  {key:'fi',label:'FI',render:r=>r.field_executive?.full_name||'—'},
+  {key:'fi',label:'FI',render:r=><select
+    className="repo-park-select"
+    value={String(r.seized_by_fe_id||'')}
+    onChange={e=>updateRepo(r.id,{seized_by_fe_id:e.target.value})}
+    title="Assign Field Executive"
+  >
+    <option value="" disabled>Select FE</option>
+    {fieldExecutives.map(fe=><option key={fe.id} value={fe.id}>{fe.full_name||fe.phone||'Unnamed FE'}</option>)}
+  </select>},
   {key:'battery',label:'Battery',render:r=>r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'},
   {key:'rc',label:'RC',render:r=>r.rc_available?'Yes':'No'},
   {key:'charger',label:'Charger',render:r=>r.charger_available?'Yes':'No'},

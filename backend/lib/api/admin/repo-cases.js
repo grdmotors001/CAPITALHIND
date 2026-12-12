@@ -40,6 +40,20 @@ export default async function handler(req,res){
           return sendError(res,404,err.message||'Dealer not found.');
         }
       }
+
+      // Admin can reassign the Repo FI to an existing Field Executive account.
+      if(req.body && Object.prototype.hasOwnProperty.call(req.body,'seized_by_fe_id')){
+        const feId=String(req.body.seized_by_fe_id||'').trim();
+        if(!feId) return sendError(res,400,'Field Executive is required.');
+        const {data:fe,error:feError}=await s.from('users')
+          .select('id,role')
+          .eq('id',feId)
+          .maybeSingle();
+        if(feError || !fe || fe.role!=='field_executive'){
+          return sendError(res,422,'Selected account is not a Field Executive.');
+        }
+        patch.seized_by_fe_id=fe.id;
+      }
       if(!Object.keys(patch).length) return sendError(res,400,'No Repo changes supplied.');
 
       const {data:errorCheck,error:preloadError}=await s.from('vehicle_repossessions')
@@ -60,7 +74,7 @@ export default async function handler(req,res){
 
       const {data,error}=await s.from('vehicle_repossessions')
         .update(patch).eq('id',id)
-        .select('id,resale_status,parked_dealer_id')
+        .select('id,resale_status,parked_dealer_id,seized_by_fe_id')
         .single();
 
       if(error){
@@ -75,11 +89,12 @@ export default async function handler(req,res){
       // local Repo update remains authoritative, while the response exposes
       // the bridge result so the UI can report a sync problem.
       let webhook={ok:true};
-      // These two were referenced below but never declared, so the webhook always threw a ReferenceError
-      // (swallowed by the catch) and GRD never received Available for Sale / Hold updates.
+      // FI reassignment is local to CHFPL; only status/dealer changes need the GRD webhook.
+      const syncGrd=Object.prototype.hasOwnProperty.call(patch,'resale_status')
+        || Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id');
       const finalDealerId=effectiveDealerId;
       const finalStatus=effectiveStatus;
-      try{
+      if(syncGrd) try{
         const dealerRow=finalDealerId
           ? await s.from('dealer_master').select('dealer_name,dealer_code,grd_dealer_id').eq('id',finalDealerId).maybeSingle()
           : {data:null};
