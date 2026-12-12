@@ -19,16 +19,29 @@ import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
 const TVR_DONE_OR_PENDING = '(submitted,hold,failed,verified)';
 
 // Same bucket logic as statusFor() in client/apps/admin/LoanApplications.jsx
+// Opened loans (loan_account_no set) never show in pending buckets; they live in Loan Cases.
+// DO validity is 30 days (approval_valid_until, set in do/decide). Same date rule as create-loan.
 function applyTab(query, tab) {
+  const today = new Date().toISOString().slice(0, 10);
+  const open = () => query.is('loan_account_no', null);
+  const valid = `approval_valid_until.is.null,approval_valid_until.gte.${today}`;
   switch (tab) {
-    case 'bill':
-      return query.eq('application_status', 'approved').not('tvr_status', 'in', TVR_DONE_OR_PENDING);
+    case 'assign':
+      return open().in('application_status', ['submitted', 'fi_pending']).is('assigned_fe_id', null);
+    case 'pending':
+      return open().or(`application_status.in.(draft,submitted,fi_pending,fi_done),and(application_status.in.(approved,sanctioned),or(${valid}))`);
     case 'fe':
-      return query.in('application_status', ['fi_pending', 'submitted']);
+      return open().in('application_status', ['fi_pending', 'submitted']).not('assigned_fe_id', 'is', null);
     case 'do':
-      return query.or('application_status.eq.fi_done,and(application_status.eq.approved,tvr_status.eq.submitted)');
+      return open().or(`application_status.eq.fi_done,and(application_status.eq.approved,tvr_status.eq.submitted,or(${valid}))`);
     case 'tvr':
-      return query.eq('application_status', 'approved').in('tvr_status', ['hold', 'failed']);
+      return open().eq('application_status', 'approved').in('tvr_status', ['hold', 'failed']).or(valid);
+    case 'bill':
+      return open().eq('application_status', 'approved').not('tvr_status', 'in', '(submitted,hold,failed)').or(valid);
+    case 'expired':
+      return open().in('application_status', ['approved', 'sanctioned']).lt('approval_valid_until', today);
+    case 'rejected':
+      return query.eq('application_status', 'rejected');
     default:
       return query;
   }
@@ -57,7 +70,7 @@ export default async function handler(req, res) {
       .select(`
         id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
         loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
-        loan_account_no, case_status,
+        loan_account_no, case_status, lifecycle_status, approval_valid_until,
         ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
@@ -106,6 +119,8 @@ export default async function handler(req, res) {
         created_at: row.created_at,
         loan_account_no: row.loan_account_no ?? null,
         case_status: row.case_status ?? null,
+        lifecycle_status: row.lifecycle_status ?? null,
+        approval_valid_until: row.approval_valid_until ?? null,
         dealer_name: row.dealer_master?.dealer_name ?? null,
         dealer_code: row.dealer_master?.dealer_code ?? null,
         grd_dealer_id: row.dealer_master?.grd_dealer_id ?? null,
@@ -124,20 +139,14 @@ export default async function handler(req, res) {
     let counts = null;
     if (pg.hasPage) {
       const head = () => supabase.from('loan_applications').select('id', { count: 'exact', head: true });
-      const [all, bill, fe, dO, tvr, grd] = await Promise.all([
-        head(),
-        applyTab(head(), 'bill'),
-        applyTab(head(), 'fe'),
-        applyTab(head(), 'do'),
-        applyTab(head(), 'tvr'),
+      const keys = ['assign', 'pending', 'fe', 'do', 'tvr', 'bill', 'expired', 'rejected'];
+      const results = await Promise.all([
+        ...keys.map((k) => applyTab(head(), k)),
         supabase.from('loan_applications')
           .select('id, dealer_master!inner(grd_dealer_id)', { count: 'exact', head: true })
           .not('dealer_master.grd_dealer_id', 'is', null),
       ]);
-      counts = {
-        all: all.count || 0, bill: bill.count || 0, fe: fe.count || 0,
-        do: dO.count || 0, tvr: tvr.count || 0, grd: grd.count || 0,
-      };
+      counts = Object.fromEntries([...keys, 'grd'].map((k, i) => [k, results[i].count || 0]));
     }
 
     res.status(200).json({

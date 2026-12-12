@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listLoanApplicationsPaged, getLoanDocuments, getLoanProfile, uploadLoanProfileDocument } from './api';
+import { listLoanApplicationsPaged, getLoanDocuments, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers } from './api';
+import Workflow from './Workflow';
 import KycDocuments from '../../components/KycDocuments';
 import LoanProfileModal from '../../components/LoanProfileModal';
 import DataTable from '../../components/DataTable';
@@ -11,6 +12,7 @@ const statusFor = (a) => {
   const tvr = String(a.tvr_status || 'pending').toLowerCase();
   if (s === 'rejected') return { key:'rejected', label:'Rejected', cls:'staff' };
   if (s === 'disbursed') return { key:'disbursed', label:'Disbursed', cls:'field_executive' };
+  if (['approved','sanctioned'].includes(s) && !a.loan_account_no && a.approval_valid_until && a.approval_valid_until < new Date().toISOString().slice(0,10)) return { key:'expired', label:'DO Expired', cls:'staff' };
   if (s === 'fi_pending' || s === 'submitted') return { key:'fe', label:'Pending at FE', cls:'staff' };
   if (s === 'fi_done') return { key:'do', label:'Pending at DO', cls:'staff' };
   if (s === 'approved' && tvr === 'submitted') return { key:'do', label:'Pending at DO — TVR', cls:'staff' };
@@ -23,9 +25,28 @@ const statusFor = (a) => {
 
 const fmt = v => v ? new Date(v).toLocaleDateString('en-IN') : '—';
 const inr = v => `₹${Number(v||0).toLocaleString('en-IN')}`;
+const daysLeft = d => Math.round((new Date(d) - new Date(new Date().toISOString().slice(0,10))) / 86400000);
+
+const TABS = [
+  ['assign','ASSIGN PENDING','Kise assign karna hai'],
+  ['pending','ALL PENDING','Saari pending applications (rejected nahi)'],
+  ['fe','AT FE','Field Executive ke paas'],
+  ['do','AT DO','Disbursement Officer ke paas'],
+  ['tvr','AT TVR','TVR hold / failed'],
+  ['bill','PENDING FOR BILL','Approved, disbursement baaki'],
+  ['expired','DO EXPIRED','30 din me disburse nahi hua'],
+  ['rejected','REJECTED','Rejected applications'],
+  ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
+];
 
 export default function LoanApplications() {
-  const [tab,setTab]=useState('all');
+  const [tab,setTab]=useState('assign');
+  const [fes,setFes]=useState([]);
+  const [pick,setPick]=useState({});
+  const [busyId,setBusyId]=useState(null);
+  const [notice,setNotice]=useState({type:'',text:''});
+  useEffect(()=>{listUsers().then(d=>setFes((d.users||[]).filter(u=>u.role==='field_executive'&&u.is_active))).catch(e=>setNotice({type:'error',text:e.message}))},[]);
+  const setP=(id,k,v)=>setPick(p=>({...p,[id]:{...p[id],[k]:v}}));
   const [profileId,setProfileId]=useState(null);
 
   // Server-side pagination + search + tab filter. Silent refresh every 15s (current page only).
@@ -36,6 +57,19 @@ export default function LoanApplications() {
 
   const counts=list.extra||{};
   const isGrd=tab==='grd';
+  const current=TABS.find(t=>t[0]===tab);
+
+  async function assign(a){
+    const {fe,cibil=a.cibil_score}=pick[a.id]||{};
+    if(!fe){setNotice({type:'error',text:'Pehle Field Executive select karein.'});return}
+    setBusyId(a.id);setNotice({type:'',text:''});
+    try{
+      const d=await assignFieldExecutive({loan_application_id:a.id,fe_user_id:fe,cibil_score:cibil});
+      setNotice({type:'success',text:`${a.application_no}: ${d.message||'Assigned.'}`});
+      list.reload();
+    }catch(e){setNotice({type:'error',text:e.message})}
+    finally{setBusyId(null)}
+  }
 
   const columns=[
     {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{!isGrd&&a.id&&<div style={{marginTop:6}}><KycDocuments loanId={a.id} title={a.application_no} loadDocs={getLoanDocuments}/></div>}</>},
@@ -44,6 +78,13 @@ export default function LoanApplications() {
     {key:'vehicle',label:'Vehicle',render:a=>a.vehicle_model||'—'},
     {key:'loan_amount_requested',label:'Loan Amount',render:a=>inr(a.loan_amount_requested)},
     {key:'tenure_months',label:'Tenure',defaultHidden:true,render:a=>a.tenure_months?`${a.tenure_months} mo`:'—'},
+    ...(tab==='assign'?[{key:'assign',label:'CIBIL + Assign to FE',locked:true,render:a=><div style={{display:'flex',gap:6,alignItems:'center'}}>
+      <input type="number" min="300" max="900" placeholder="CIBIL" style={{width:90}} value={pick[a.id]?.cibil??a.cibil_score??''} onChange={e=>setP(a.id,'cibil',e.target.value)}/>
+      <select style={{width:170}} value={pick[a.id]?.fe||''} onChange={e=>setP(a.id,'fe',e.target.value)}><option value="">Select FE…</option>{fes.map(f=><option key={f.id} value={f.id}>{f.full_name}</option>)}</select>
+      <button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Assigning…':'Assign'}</button>
+    </div>}]:[]),
+    {key:'workflow',label:'Workflow',defaultHidden:tab==='assign',render:a=><Workflow app={a}/>},
+    {key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'},
     {key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}},
     {key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'},
     {key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true},
@@ -55,6 +96,8 @@ export default function LoanApplications() {
     {key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)},
     {key:'action',label:'Action',locked:true,render:a=>{const st=statusFor(a);return isGrd
       ? <span className="muted">View only</span>
+      : st.key==='expired'||st.key==='rejected'
+      ? <span className="muted">—</span>
       : st.key==='bill'
         ? <Link className="admin-btn small" to="/app/admin/create-loan">Open / Start EMI</Link>
         : <Link className="admin-btn small secondary" to="/app/admin/assign">Open</Link>}},
@@ -73,19 +116,13 @@ export default function LoanApplications() {
       </div>
     </div>
 
+    {notice.text&&<div className={`admin-alert ${notice.type}`}>{notice.text}</div>}
     {list.error&&<div className="admin-alert error">⚠ {list.error}</div>}
 
-    <div className="loan-app-top-tabs">
-      {[
-        ['all','ALL APPLICATION',counts.all],
-        ['bill','PENDING FOR BILL',counts.bill],
-        ['fe','AT FE',counts.fe],
-        ['do','AT DO',counts.do],
-        ['tvr','AT TVR',counts.tvr],
-        ['grd','GRD MOTORS',counts.grd]
-      ].map(([key,label,count])=>
-        <button key={key} className={tab===key?'active':''} onClick={()=>setTab(key)}>
-          {label}<b>{count??'…'}</b>
+    <div className="loan-app-top-tabs" style={{flexWrap:'wrap'}}>
+      {TABS.map(([key,label])=>
+        <button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);list.setPage(1)}}>
+          {label}<b>{counts[key]??'…'}</b>
         </button>
       )}
     </div>
@@ -93,8 +130,8 @@ export default function LoanApplications() {
     <section className="admin-card staff-list-card">
       <div className="admin-card-title">
         <div>
-          <h2>{tab==='all'?'All Applications':tab==='bill'?'Pending for Bill':tab==='fe'?'Applications at FE':tab==='do'?'Applications at DO':tab==='tvr'?'Applications at TVR':'GRD Motors — View Only'}</h2>
-          <span>{isGrd?'GRD Motors applications only · View access only':'Current workflow status is shown for every application.'}</span>
+          <h2>{current[1]}</h2>
+          <span>{current[2]}</span>
         </div>
         <input
           className="admin-search"
@@ -106,7 +143,8 @@ export default function LoanApplications() {
       </div>
 
       <DataTable
-        storageKey="chfpl:cols:loan-applications"
+        key={tab==='assign'?'a':'o'}
+        storageKey={tab==='assign'?'chfpl:cols:loan-app-assign':'chfpl:cols:loan-app-v2'}
         columns={columns}
         rows={list.rows}
         loading={list.loading}
@@ -116,7 +154,7 @@ export default function LoanApplications() {
         limit={list.limit}
         setPage={list.setPage}
         setLimit={list.setLimit}
-        emptyText={isGrd?'No GRD Motors applications found.':'No applications in this tab.'}
+        emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'Assign ke liye koi application pending nahi.':'No applications in this tab.'}
       />
     </section>
     {profileId&&<LoanProfileModal loanId={profileId} loadProfile={getLoanProfile} uploadDoc={isGrd?null:uploadLoanProfileDocument} onClose={()=>setProfileId(null)}/>}

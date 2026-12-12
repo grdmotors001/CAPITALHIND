@@ -22,14 +22,16 @@ export const NAV_SECTIONS = [
   },
   {
     key: 'loan-applications', label: 'Loan Application', icon: 'file', base: null,
-    tabs: [[`${A}/loan-applications`, 'Loan Application']],
+    tabs: [
+      [`${A}/loan-applications`, 'New Applications'],
+      [`${A}/applicants`, 'Edit Applicants'],
+      [`${A}/assign`, 'Re-assign FE'],
+    ],
   },
   {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,
     tabs: [
-      [`${A}/applicants`, 'Applicants'],
       [`${A}/loan-cases`, 'Loan Cases'],
-      [`${A}/assign`, 'Assign Applications'],
       [`${A}/create-loan`, 'Create Loan'],
       [`${A}/manual-create-loan`, 'Manual Create Loan'],
     ],
