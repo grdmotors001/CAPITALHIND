@@ -2161,3 +2161,13 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .sb.collapsed .sb-swatches button{width:32px;height:32px}
 @media(min-width:901px){.admin-subnav{flex-wrap:wrap}}
 .account-search{width:100%;max-width:420px;box-sizing:border-box;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 14px;font:14px var(--font-body);background:var(--surface);color:var(--ink)}
+
+/* Compact page heading: title only, so tables get more height */
+.admin-shell .admin-page-head .admin-eyebrow,.admin-shell .admin-page-head p,.admin-shell .accounting-page-head .admin-eyebrow,.admin-shell .accounting-page-head p,.admin-shell .hr-page .pageHeader p{display:none}
+.admin-shell .admin-page-head h1,.admin-shell .accounting-page-head h1,.admin-shell .hr-page .pageHeader h2{margin:0;font-size:19px;line-height:1.3}
+.admin-shell .admin-page-head,.admin-shell .accounting-page-head{align-items:center;gap:12px;margin-bottom:10px}
+.admin-shell .hr-page .pageHeader{margin-bottom:10px}
+@media(min-width:901px){.admin-shell .admin-page{padding-top:12px}}
+.admin-shell .admin-subnav{padding-top:8px;padding-bottom:8px}
+.admin-shell .admin-subnav-label{display:none}
+.admin-shell .admin-subnav a{padding:6px 12px;font-size:12.5px}
