@@ -45,7 +45,7 @@ export default async function handler(req, res) {
       ...(staff || []).map((u) => ({
         id: u.id,
         username: u.username,
-        role: 'staff',
+        role: u.role || 'staff',
         contact_mobile: u.contact_mobile || '',
         email: u.email || '',
         created_at: u.created_at,

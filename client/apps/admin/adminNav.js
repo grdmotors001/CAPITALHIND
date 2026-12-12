@@ -7,7 +7,18 @@ const A = '/app/admin';
 export const NAV_SECTIONS = [
   {
     key: 'accounts', label: 'Manage Accounts', icon: 'users', base: `${A}/accounts`,
-    tabs: [[`${A}/accounts/users`, 'Team Users'], [`${A}/accounts/dealers`, 'Dealers'], [`${A}/accounts/cashiers`, 'Cashiers']],
+    tabs: [
+      [`${A}/accounts/all`, 'All'],
+      [`${A}/accounts/admin`, 'Admin'],
+      [`${A}/accounts/team-leader`, 'Team Leader'],
+      [`${A}/accounts/field-executive`, 'Field Executive'],
+      [`${A}/accounts/tele-caller`, 'Tele Caller'],
+      [`${A}/accounts/do`, 'Disbursement Officer'],
+      [`${A}/accounts/cashiers`, 'Cashier'],
+      [`${A}/accounts/staff`, 'Staff'],
+      [`${A}/accounts/customer`, 'Customer'],
+      [`${A}/accounts/dealers`, 'Dealer'],
+    ],
   },
   {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,

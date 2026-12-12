@@ -52,8 +52,20 @@ export default function AdminDashboard() {
   const palette = SIDEBAR_COLORS.find((c) => c.id === colorId) || SIDEBAR_COLORS[0];
   function pickColor(id) {
     setColorId(id);
+    setColorOpen(false);
     try { localStorage.setItem(SIDEBAR_COLOR_KEY, id); } catch { /* storage unavailable */ }
   }
+
+  // Close the colour picker on an outside click or Escape.
+  useEffect(() => {
+    if (!colorOpen) return undefined;
+    const close = (e) => {
+      if (e.type === 'keydown' ? e.key === 'Escape' : !e.target.closest('.sb-swatches, .sb-color-btn')) setColorOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [colorOpen]);
 
   function toggleCollapsed() {
     setCollapsed((c) => {
@@ -104,18 +116,19 @@ export default function AdminDashboard() {
               ))}
             </div>
           )}
-          <button type="button" className="sb-color-btn" onClick={() => setColorOpen((v) => !v)} aria-expanded={colorOpen} title="Sidebar Color">
-            <Icon name="palette" size={19} /><span>Sidebar Color</span>
-          </button>
-          <div className="sb-divider" />
-          <SbTheme />
+          <div className="sb-theme-row">
+            <SbTheme />
+            <button type="button" className="sb-color-btn" onClick={() => setColorOpen((v) => !v)} aria-expanded={colorOpen} aria-label="Sidebar color" title="Sidebar color">
+              <Icon name="palette" size={19} />
+            </button>
+          </div>
           <div className="sb-divider" />
           <SbUser onLogout={logout} />
         </div>
       </aside>
       <nav className="admin-mobile-nav" aria-label="Admin mobile navigation">
         <Link to="/app/admin">⌂<span>Home</span></Link>
-        <Link to="/app/admin/accounts/users">♟<span>Accounts</span></Link>
+        <Link to="/app/admin/accounts/all">♟<span>Accounts</span></Link>
         <Link to="/app/admin/assign">➤<span>Assign</span></Link>
         <Link to="/app/admin/payment-receivable">▤<span>Payments</span></Link>
         <Link to="/app/admin/profile">◉<span>Profile</span></Link>
@@ -124,8 +137,8 @@ export default function AdminDashboard() {
         <AdminHeader />
         <Routes>
           <Route index element={<AdminHome />} />
-          <Route path="accounts" element={<Navigate to="users" replace />} />
-          <Route path="accounts/:tab" element={<TabGuard keys={['users', 'dealers', 'cashiers']} fallback="/app/admin/accounts/users"><ManageAccounts /></TabGuard>} />
+          <Route path="accounts" element={<Navigate to="all" replace />} />
+          <Route path="accounts/:tab" element={<TabGuard keys={['all', 'admin', 'team-leader', 'field-executive', 'tele-caller', 'do', 'cashiers', 'staff', 'customer', 'dealers']} fallback="/app/admin/accounts/all"><ManageAccounts /></TabGuard>} />
           <Route path="assign" element={<AssignApplications />} />
           <Route path="create-loan" element={<CreateLoan />} />
           <Route path="manual-create-loan" element={<ManualCreateLoan />} />

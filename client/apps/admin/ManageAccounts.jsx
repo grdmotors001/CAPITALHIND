@@ -6,18 +6,26 @@ import {
 } from './api';
 import DealerMerge from './DealerMerge';
 
-const EMPTY = { type: 'user', full_name: '', phone: '', password: '', role: 'field_executive', email: '', dealer_name: '', dealer_code: '' };
+const EMPTY = { full_name: '', phone: '', password: '', role: 'field_executive', email: '', dealer_name: '', dealer_code: '' };
+// Tab (URL) -> role. Keys must match the header tabs in adminNav.js.
+const TAB_ROLE = {
+  admin: 'admin', 'team-leader': 'team_leader', 'field-executive': 'field_executive',
+  'tele-caller': 'tele_caller', do: 'do', cashiers: 'cashier', staff: 'staff', customer: 'customer',
+};
+const CREATE_ROLES = ['admin', 'team_leader', 'field_executive', 'tele_caller', 'do', 'cashier', 'customer'];
 const ROLE_LABELS = {
   staff: 'Staff', admin: 'Admin', field_executive: 'Field Executive', tele_caller: 'Tele Caller',
-  customer: 'Customer', do: 'Disbursement Officer', team_leader: 'Team Leader', dealer: 'Dealer',
+  customer: 'Customer', do: 'Disbursement Officer', team_leader: 'Team Leader', dealer: 'Dealer', cashier: 'Cashier',
 };
 
 export default function ManageAccounts() {
-  const { tab } = useParams(); // users | dealers | cashiers — switched from the header tabs
+  const { tab } = useParams(); // all | <role> | dealers — switched from the header tabs
   const [users, setUsers] = useState([]);
   const [dealers, setDealers] = useState([]);
   const [staffRows, setStaffRows] = useState([]);
   const [form, setForm] = useState(EMPTY);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -38,20 +46,20 @@ export default function ManageAccounts() {
   const total = users.length + dealers.length + staffRows.length;
   const dealerLogins = useMemo(() => dealers.reduce((n, d) => n + (d.users || []).length, 0), [dealers]);
   function setField(k, v) { setForm(x => ({ ...x, [k]: v })); }
-  function resetForm() { setForm(EMPTY); }
+  function openCreate() {
+    const role = CREATE_ROLES.includes(TAB_ROLE[tab]) ? TAB_ROLE[tab] : 'field_executive';
+    setForm({ ...EMPTY, role }); setCreateError(''); clearAlerts(); setCreating(true);
+  }
   function clearAlerts() { setError(''); setMessage(''); }
 
   async function createAccount(e) {
-    e.preventDefault(); setSaving(true); clearAlerts();
+    e.preventDefault(); setSaving(true); clearAlerts(); setCreateError('');
     try {
-      let data;
-      if (form.type === 'cashier') {
-        data = await createStaff({ username: form.full_name, contact_mobile: form.phone, password: form.password, role: 'cashier', email: form.email });
-      } else {
-        data = await createUser({ full_name: form.full_name, phone: form.phone, password: form.password, role: form.role, email: form.email });
-      }
-      setMessage(data.message || 'Account created successfully.'); resetForm(); await load();
-    } catch (e) { setError(e.message || 'Could not create account.'); }
+      const data = form.role === 'cashier'
+        ? await createStaff({ username: form.full_name, contact_mobile: form.phone, password: form.password, role: 'cashier', email: form.email })
+        : await createUser({ full_name: form.full_name, phone: form.phone, password: form.password, role: form.role, email: form.email });
+      setMessage(data.message || 'Account created successfully.'); setCreating(false); await load();
+    } catch (e) { setCreateError(e.message || 'Could not create account.'); }
     finally { setSaving(false); }
   }
 
@@ -99,36 +107,46 @@ export default function ManageAccounts() {
     } catch (e) { setError(e.message || 'Could not remove account.'); }
   }
 
+  const userRows = users.map(u => ({ ...u, kind: 'user' }));
+  const staff = staffRows.map(u => ({ ...u, kind: 'staff' }));
+  const dealerRows = dealers.map(d => {
+    const u = (d.users || [])[0];
+    return { id: d.id, kind: 'dealer', role: 'dealer', dealer_name: d.dealer_name, full_name: d.dealer_name, phone: u?.phone, email: u?.email, created_at: d.created_at };
+  });
+  const everyone = [...userRows, ...staff, ...dealerRows];
+  const role = TAB_ROLE[tab];
+  const rows = role ? everyone.filter(u => u.role === role) : everyone;
+
   return <div className="admin-page">
     <div className="admin-page-head">
-      <div><div className="admin-eyebrow">ADMINISTRATION</div><h1>Manage Accounts</h1><p>Team users, dealers aur Cashier accounts yahin se manage honge.</p></div>
-      <div className="admin-count">{total} accounts · {dealers.length} dealers</div>
+      <div><div className="admin-eyebrow">ADMINISTRATION</div><h1>Manage Accounts</h1><p>Sabhi role ke accounts yahin se manage honge.</p></div>
+      <div className="account-head-actions">
+        <div className="admin-count">{total} accounts · {dealers.length} dealers</div>
+        <button type="button" className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
+        {tab !== 'dealers' && <button type="button" className="admin-btn" onClick={openCreate}>+ Create New Account</button>}
+      </div>
     </div>
     {message && <div className="admin-alert success">✓ {message}</div>}
     {error && <div className="admin-alert error">⚠ {error}</div>}
 
-    {tab === 'users' && <AccountTable loading={loading} rows={users} kind="user" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
-    {tab === 'dealers' && <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} onMerged={load} />}
-    {tab === 'cashiers' && <AccountTable loading={loading} rows={staffRows} kind="staff" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
+    {tab === 'dealers'
+      ? <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
+      : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
 
-    <section className="admin-card create-card">
-      <div className="admin-card-title"><div><h2>+ Create New Account</h2><span>Dealer accounts are fetched from GRD and cannot be created here.</span></div><button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button></div>
-      <form className="staff-form" onSubmit={createAccount}>
-        <div className="account-create-type">
-          {['user', 'cashier'].map(t => <button type="button" key={t} className={form.type === t ? 'active' : ''} onClick={() => { setField('type', t); if (t === 'user') setField('role', 'field_executive'); clearAlerts(); }}>{t === 'user' ? 'Team User' : 'Cashier'}</button>)}
-        </div>
-        <div className="form-grid">
-          <div><label>{form.type === 'cashier' ? 'Cashier Name / Username' : 'Full Name'}</label><input value={form.full_name} onChange={e => setField('full_name', e.target.value)} required /></div>
-          <div><label>Phone <span>(10 digits)</span></label><input value={form.phone} onChange={e => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} maxLength="10" required={form.type === 'user'} /></div>
-          <div><label>Password <span>(minimum 8 characters)</span></label><input type="password" value={form.password} onChange={e => setField('password', e.target.value)} minLength="8" required /></div>
-          {form.type === 'user' && <div><label>Role</label><select value={form.role} onChange={e => setField('role', e.target.value)}><option value="field_executive">Field Executive</option><option value="tele_caller">Tele Caller</option><option value="do">Disbursement Officer</option><option value="team_leader">Team Leader</option><option value="customer">Customer</option><option value="admin">Admin</option></select></div>}
-          <div><label>Email <span>(optional)</span></label><input type="email" value={form.email} onChange={e => setField('email', e.target.value)} /></div>
-        </div>
-        <button className="admin-btn" disabled={saving}>{saving ? 'Creating…' : 'Create account'}</button>
-      </form>
-    </section>
+    {creating && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={createAccount} autoComplete="off" role="dialog" aria-modal="true" aria-label="Create new account" onKeyDown={e => e.key === 'Escape' && !saving && setCreating(false)}>
+      <div className="admin-modal-head"><div><h2>Create New Account</h2><span>Dealer accounts are fetched from GRD and cannot be created here.</span></div><button type="button" aria-label="Close" onClick={() => setCreating(false)} disabled={saving}>×</button></div>
+      {createError && <div className="admin-alert error">⚠ {createError}</div>}
+      <div className="form-grid">
+        <div><label>Role</label><select value={form.role} onChange={e => setField('role', e.target.value)}>{CREATE_ROLES.map(r => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</select></div>
+        <div><label>{form.role === 'cashier' ? 'Cashier Name / Username' : 'Full Name'}</label><input value={form.full_name} onChange={e => setField('full_name', e.target.value)} autoFocus required /></div>
+        <div><label>Phone <span>(10 digits)</span></label><input value={form.phone} onChange={e => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))} maxLength="10" autoComplete="off" required={!['cashier', 'admin'].includes(form.role)} /></div>
+        <div><label>Password <span>(minimum 8 characters)</span></label><input type="password" value={form.password} onChange={e => setField('password', e.target.value)} minLength="8" autoComplete="new-password" required /></div>
+        <div className="full"><label>Email <span>(optional)</span></label><input type="email" value={form.email} onChange={e => setField('email', e.target.value)} /></div>
+      </div>
+      <div className="edit-actions"><button className="admin-btn" disabled={saving}>{saving ? 'Creating…' : 'Create account'}</button><button type="button" className="admin-btn secondary" onClick={() => setCreating(false)} disabled={saving}>Cancel</button></div>
+    </form></div>}
 
-    {editing && <div className="admin-modal-backdrop"><form className="admin-modal" onSubmit={saveEdit}>
+    {editing && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={saveEdit}>
       <div className="admin-modal-head"><div><h2>Edit Account</h2><p>Contact / dealer details update karein.</p></div><button type="button" onClick={() => setEditing(null)}>×</button></div>
       {editing.kind === 'dealer' ? <div className="form-grid"><div><label>Dealer Name</label><input value={editing.dealer_name || ''} onChange={e => setEditing({...editing, dealer_name:e.target.value})} required /></div><div><label>Dealer Code</label><input value={editing.dealer_code || ''} onChange={e => setEditing({...editing, dealer_code:e.target.value.toUpperCase()})} required /></div></div> : <div className="form-grid"><div><label>Name</label><input value={editing.username || editing.full_name || ''} disabled /></div><div><label>Phone</label><input value={editing.contact_mobile ?? editing.phone ?? ''} onChange={e => setEditing({...editing, ...({phone:e.target.value.replace(/\D/g,'').slice(0,10)})})} maxLength="10" /></div><div className="full"><label>Email</label><input type="email" value={editing.email || ''} onChange={e => setEditing({...editing,email:e.target.value})} /></div></div>}
       <div className="edit-actions"><button className="admin-btn" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button><button type="button" className="admin-btn secondary" onClick={() => setEditing(null)}>Cancel</button></div>
@@ -136,8 +154,8 @@ export default function ManageAccounts() {
   </div>;
 }
 
-function AccountTable({ loading, rows, kind, onEdit, onRemove, onReset }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{kind === 'staff' ? 'Staff & Admin Accounts' : 'Team User Accounts'}</h2><span>Existing accounts</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><button className="admin-btn small secondary" onClick={() => onEdit({...u, kind})}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset({...u, kind})}>Reset Password</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove({...u, kind})}>Remove</button>}</td></tr>)}</tbody></table></div></section>;
+function AccountTable({ loading, rows, title, onEdit, onRemove, onReset }) {
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{title}</h2><span>{loading ? 'Loading…' : `${rows.length} accounts`}</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${u.kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell">{u.kind === 'dealer' ? <span className="muted">Fetched from GRD</span> : <><button className="admin-btn small secondary" onClick={() => onEdit(u)}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset(u)}>Reset Password</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove(u)}>Remove</button>}</>}</td></tr>)}</tbody></table></div></section>;
 }
 
 function DealerTable({ loading, rows, onEdit, onRemove, onMerged }) {
