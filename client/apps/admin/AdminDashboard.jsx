@@ -137,7 +137,8 @@ export default function AdminDashboard() {
           <Route path="applicants" element={<Applicants />} />
           <Route path="loan-applications" element={<LoanApplications />} />
           <Route path="loan-cases" element={<LoanCases />} />
-          <Route path="repo-cases" element={<RepoCases />} />
+          <Route path="repo-cases" element={<Navigate to="all" replace />} />
+          <Route path="repo-cases/:tab" element={<TabGuard keys={['all', 'hold', 'available', 'sold']} fallback="/app/admin/repo-cases/all"><RepoCases /></TabGuard>} />
           <Route path="reports" element={<Navigate to="daybook" replace />} />
           <Route path="reports/:tab" element={<TabGuard keys={['daybook', 'collections', 'expenses', 'repo', 'loan-ledger']} fallback="/app/admin/reports/daybook"><Reports /></TabGuard>} />
           <Route path="collection-risk" element={<Navigate to="npa" replace />} />

@@ -15,10 +15,18 @@ export const NAV_SECTIONS = [
       [`${A}/loan-applications`, 'Loan Application'],
       [`${A}/applicants`, 'Applicants'],
       [`${A}/loan-cases`, 'Loan Cases'],
-      [`${A}/repo-cases`, 'Repo'],
       [`${A}/assign`, 'Assign Applications'],
       [`${A}/create-loan`, 'Create Loan'],
       [`${A}/manual-create-loan`, 'Manual Create Loan'],
+    ],
+  },
+  {
+    key: 'repo', label: 'Repo', icon: 'car', base: `${A}/repo-cases`,
+    tabs: [
+      [`${A}/repo-cases/all`, 'All', 'ALL'],
+      [`${A}/repo-cases/hold`, 'Hold', 'SEIZED'],
+      [`${A}/repo-cases/available`, 'Available for Sale', 'AVAILABLE_FOR_SALE'],
+      [`${A}/repo-cases/sold`, 'Sold', 'SOLD'],
     ],
   },
   {

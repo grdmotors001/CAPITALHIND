@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 // Styles are embedded (Next.js does not allow importing global .css from components).
 const DT_CSS = `
@@ -21,7 +22,10 @@ const DT_CSS = `
 // Hidden columns are remembered per `storageKey` in localStorage.
 export default function DataTable({
   storageKey, columns, rows, loading, page, totalPages, total, limit, setPage, setLimit, emptyText = 'No records found',
+  toolbarPortalId, // optional: id of an element elsewhere on the page where the Columns button should be rendered
 }) {
+  const [slot, setSlot] = useState(null);
+  useEffect(() => { if (toolbarPortalId) setSlot(document.getElementById(toolbarPortalId)); }, [toolbarPortalId]);
   const [hidden, setHidden] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -53,9 +57,10 @@ export default function DataTable({
   return (
     <div className="dt">
       <style>{DT_CSS}</style>
-      <div className="dt-toolbar">
+      {toolbarPortalId
+        ? (slot ? createPortal(
         <div className="dt-colwrap" ref={menuRef}>
-          <button type="button" className="admin-btn small secondary" onClick={() => setOpen((o) => !o)}>
+          <button type="button" className={`admin-btn ${toolbarPortalId ? '' : 'small '}secondary`} onClick={() => setOpen((o) => !o)}>
             ⚙ Columns ({visible.length}/{columns.length})
           </button>
           {open && (
@@ -73,7 +78,28 @@ export default function DataTable({
             </div>
           )}
         </div>
-      </div>
+        , slot) : null)
+        : <div className="dt-toolbar">
+        <div className="dt-colwrap" ref={menuRef}>
+          <button type="button" className={`admin-btn ${toolbarPortalId ? '' : 'small '}secondary`} onClick={() => setOpen((o) => !o)}>
+            ⚙ Columns ({visible.length}/{columns.length})
+          </button>
+          {open && (
+            <div className="dt-colmenu">
+              {columns.map((c) => (
+                <label key={c.key} className={c.locked ? 'locked' : ''}>
+                  <input type="checkbox" checked={c.locked || !hidden.includes(c.key)} disabled={c.locked} onChange={() => toggle(c.key)} />
+                  {c.label}
+                </label>
+              ))}
+              <div className="dt-colactions">
+                <button type="button" className="admin-btn small secondary" onClick={() => setHidden([])}>Show all</button>
+                <button type="button" className="admin-btn small secondary" onClick={() => setHidden(columns.filter((c) => !c.locked).map((c) => c.key))}>Hide all</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>}
 
       <div className="admin-table-wrap">
         <table className="admin-table">

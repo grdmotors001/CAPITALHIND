@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { setRepoCounts } from './repoTabCounts';
 import { getAdminToken, getLoanDocuments } from './api';
 import KycDocuments from '../../components/KycDocuments';
 import DataTable from '../../components/DataTable';
@@ -11,8 +13,12 @@ const norm=v=>String(v||'').trim().toLowerCase();
 const inr=v=>`₹${Number(v||0).toLocaleString('en-IN')}`;
 const authHeaders=()=>({Authorization:`Bearer ${getAdminToken()}`});
 
+ const TAB_STATUS={all:'ALL',hold:'SEIZED',available:'AVAILABLE_FOR_SALE',sold:'SOLD'};   // header tabs (route /repo-cases/:tab)
+
 export default function RepoCases(){
- const [dealers,setDealers]=useState([]),[fes,setFes]=useState([]),[statusTab,setStatusTab]=useState('ALL'),[error,setError]=useState('');
+ const {tab}=useParams();
+ const statusTab=TAB_STATUS[tab]||'ALL';
+ const [dealers,setDealers]=useState([]),[fes,setFes]=useState([]),[error,setError]=useState('');
 
  // Server-side pagination + search + status tab
  const list=usePagedList(async({page,limit,q})=>{
@@ -26,6 +32,7 @@ export default function RepoCases(){
  },{initialLimit:25,deps:[statusTab]});
  const {rows,setRows,loading}=list;
  const counts=list.extra||{};
+ useEffect(()=>{if(list.extra)setRepoCounts(list.extra)},[list.extra]);
 
  useEffect(()=>{
    (async()=>{
@@ -159,29 +166,20 @@ export default function RepoCases(){
 
  return <div className="admin-page">
   <div className="admin-page-head">
-   <div><div className="admin-eyebrow">RECOVERY / ASSET CONTROL</div><h1>Vehicle Repo</h1><p>Repossessed vehicle register — search by vehicle, customer, loan, FI or parked dealer.</p></div>
+   <div><div className="admin-eyebrow">RECOVERY / ASSET CONTROL</div><h1>Vehicle Repo</h1></div>
    <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
     <DealerMerge onDone={list.reload}/>
     <RepoImport onDone={list.reload}/>
+    <button type="button" className="admin-btn secondary" onClick={list.reload} disabled={loading}>↻ Refresh</button>
+    <span id="repo-cols-slot" style={{display:'inline-flex'}}/>
     <div className="admin-count">{counts.ALL??list.total} repo{(counts.ALL??list.total)===1?'':'s'}</div>
    </div>
   </div>
   {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}
   <section className="admin-card staff-list-card">
-   <div className="admin-card-title"><div><h2>Repo Register</h2><span>Complete vehicle repossession history</span></div><button className="admin-btn secondary" onClick={list.reload} disabled={loading}>↻ Refresh</button></div>
-   <div style={{padding:'14px 0 10px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer / slip / branch" /></div>
-   <div style={{display:'flex',gap:8,flexWrap:'wrap',padding:'0 0 14px'}}>
-    {[
-      ['ALL','All'],['SEIZED','Hold'],['AVAILABLE_FOR_SALE','Available for Sale'],['SOLD','Sold']
-    ].map(([key,label])=>
-      <button key={key} type="button" onClick={()=>setStatusTab(key)} className="admin-btn secondary" style={{
-        borderColor:statusTab===key?'#5b21b6':'#e5dcf5',
-        background:statusTab===key?'#f0e7ff':'#fff',
-        fontWeight:statusTab===key?800:600
-      }}>{label} <span style={{marginLeft:4,opacity:.75}}>{counts[key]??'…'}</span></button>
-    )}
-   </div>
+   <div style={{padding:'0 0 12px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer / slip / branch" /></div>
    <DataTable
+    toolbarPortalId="repo-cols-slot"
     storageKey="chfpl:cols:repo-cases:v2"
     columns={columns}
     rows={rows}

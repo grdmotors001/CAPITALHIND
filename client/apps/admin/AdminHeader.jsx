@@ -1,11 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
 import useAdminProfile from './useAdminProfile';
 import { isPath, resolvePage } from './adminNav';
+import { useRepoCounts } from './repoTabCounts';
 
 export default function AdminHeader() {
   const { pathname } = useLocation();
   const { section, title } = resolvePage(pathname);
   const profile = useAdminProfile();
+  const repoCounts = useRepoCounts();
   const tabs = section ? section.tabs : null;
   const name = profile.full_name || profile.name || 'Admin';
   const today = new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -32,9 +34,10 @@ export default function AdminHeader() {
       {tabs && (
         <nav className="admin-subnav" aria-label={`${section.label} menu`}>
           <span className="admin-subnav-label">{section.label}</span>
-          {tabs.map(([to, label]) => {
+          {tabs.map(([to, label, countKey]) => {
             const on = isPath(pathname, to);
-            return <Link key={to} to={to} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>{label}</Link>;
+            const count = countKey ? repoCounts[countKey] : undefined;
+            return <Link key={to} to={to} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>{label}{count != null && <span style={{ marginLeft: 6, opacity: 0.8, fontWeight: 700 }}>{count}</span>}</Link>;
           })}
         </nav>
       )}
