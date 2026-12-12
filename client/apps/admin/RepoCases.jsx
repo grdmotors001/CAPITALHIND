@@ -18,7 +18,7 @@ const authHeaders=()=>({Authorization:`Bearer ${getAdminToken()}`});
 export default function RepoCases(){
  const {tab}=useParams();
  const statusTab=TAB_STATUS[tab]||'ALL';
- const [dealers,setDealers]=useState([]),[fes,setFes]=useState([]),[error,setError]=useState('');
+ const [dealers,setDealers]=useState([]),[fes,setFes]=useState([]),[error,setError]=useState(''),[detailId,setDetailId]=useState(null);
 
  // Server-side pagination + search + status tab
  const list=usePagedList(async({page,limit,q})=>{
@@ -98,16 +98,22 @@ export default function RepoCases(){
    }catch(e){setError(e.message)}
  }
 
+ const detailRow=detailId?rows.find(r=>r.id===detailId):null;
  const statusOf=r=>String(r.resale_status||'SEIZED').toUpperCase();
 
  const columns=[
   {key:'date',label:'Date / Time',locked:true,render:r=><>{fmt(r.repo_date)}<div className="muted">{String(r.repo_time||'').slice(0,5)}</div></>},
-  {key:'loan',label:'Loan',locked:true,render:r=><><strong>{r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—'}</strong><div className="muted">{r.loan_applications?.application_no||''}</div>{r.loan_application_id&&<div style={{marginTop:6}}><KycDocuments loanId={r.loan_application_id} title={r.vehicle_no||'Repo'} loadDocs={getLoanDocuments} label="📷 Photos / Docs"/></div>}</>},
-  {key:'customer',label:'Customer',render:r=><>{r.loan_applications?.customer_profiles?.full_name||'—'}<div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></>},
+  {key:'loan',label:'Loan',locked:true,render:r=>{
+    const no=r.loan_applications?.loan_account_no||r.loan_applications?.application_no||'—';
+    return <>{r.loan_application_id
+      ? <KycDocuments loanId={r.loan_application_id} title={r.vehicle_no||'Repo'} loadDocs={getLoanDocuments} className="repo-link" label={no}/>
+      : <strong>{no}</strong>}
+      <div className="muted">{r.loan_applications?.application_no||''}</div></>;
+  }},
+  {key:'customer',label:'Customer',render:r=><><button type="button" className="repo-link" onClick={()=>setDetailId(r.id)} title="Open full Repo details">{r.loan_applications?.customer_profiles?.full_name||'—'}</button><div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></>},
   {key:'dealer',label:'Dealer',render:r=>r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'},
   {key:'vehicle',label:'Vehicle / Model',render:r=><><strong>{r.vehicle_no||'—'}</strong><div className="muted">{r.model_name||'—'}</div></>},
-  {key:'colour',label:'Colour',render:r=>r.colour||'—'},
-  {key:'toolkit',label:'Toolkit',render:r=>r.toolkit||'—'},
+  {key:'colour',label:'Colour',render:r=><>{r.colour||'—'}<div className="muted">Toolkit: {r.toolkit||'—'}</div></>},
   {key:'ledger_no',label:'Ledger No.',defaultHidden:true,render:r=>r.loan_applications?.ledger_no||r.sold_ledger_no||'—'},
   {key:'status',label:'Status',render:r=>statusOf(r)==='SOLD'
     ? <div><strong style={{color:'#1f7a45'}}>Sold</strong>
@@ -136,12 +142,9 @@ export default function RepoCases(){
     {!fes.some(f=>f.id===r.seized_by_fe_id)&&<option value={r.seized_by_fe_id||''}>{r.field_executive?.full_name||'—'}</option>}
     {fes.map(f=><option key={f.id} value={f.id}>{f.full_name}{f.is_active?'':' (inactive)'}</option>)}
   </select>},
-  {key:'repo_fe',label:'Repo FE (Sheet)',render:r=>r.repo_fe_name||'—'},
   {key:'slip',label:'Factory Slip',render:r=>r.factory_slip_no||'—'},
-  {key:'branch',label:'Branch (Sheet)',render:r=>r.branch_name||'—'},
-  {key:'battery',label:'Battery',render:r=>r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'},
+  {key:'battery',label:'Battery',render:r=><>{r.battery_available?(`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`):'No'}<div className="muted">Charger: {r.charger_available?'Yes':'No'}</div></>},
   {key:'rc',label:'RC',render:r=>r.rc_available?'Yes':'No'},
-  {key:'charger',label:'Charger',render:r=>r.charger_available?'Yes':'No'},
   {key:'park',label:'Park At / Showroom',render:r=>{
     const selectedDealer=dealerForRow(r);
     const isFactory=norm(r.dealer_master?.dealer_code)==='grd-factory';
@@ -175,6 +178,7 @@ export default function RepoCases(){
     <div className="admin-count">{counts.ALL??list.total} repo{(counts.ALL??list.total)===1?'':'s'}</div>
    </div>
   </div>
+  <style>{`.repo-link{background:none;border:0;padding:0;font:inherit;font-weight:800;color:var(--maroon,#5b21b6);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}.repo-link:hover{opacity:.8}.repo-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 18px}.repo-detail-sec{margin:14px 0 6px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft,#8a7f5a)}`}</style>
   {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}
   <section className="admin-card staff-list-card">
    <div style={{padding:'0 0 12px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer / slip / branch" /></div>
@@ -193,5 +197,82 @@ export default function RepoCases(){
     emptyText="No Repo records found."
    />
   </section>
+  {detailRow&&<RepoDetail r={detailRow} onClose={()=>setDetailId(null)} statusOf={statusOf}/>}
  </div>
+}
+
+function DField({label,children}){
+ return <div><div className="muted" style={{fontSize:11}}>{label}</div><div style={{fontWeight:600,whiteSpace:'normal'}}>{children===0?0:(children||'—')}</div></div>;
+}
+
+// Full Repo details (opens from the customer name)
+function RepoDetail({r,onClose,statusOf}){
+ const la=r.loan_applications||{},cp=la.customer_profiles||{},st=statusOf(r);
+ const stLabel=st==='SOLD'?'Sold':st==='AVAILABLE_FOR_SALE'?'Available for Sale':'Hold';
+ const ss=String(r.sheet_status||'').toUpperCase();
+ const saleType={'CASH SALE':'Cash Sale (Sold)','REFINANCE':'Refinance (Sold)','SCRAP':'Scrap (Sold)','REPO':'Repo','RELEASE':'Released','CLOSED':'Closed'}[ss]||ss;
+ return <div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}>
+  <section className="admin-modal" style={{width:'min(860px,96vw)',maxHeight:'92vh',overflow:'auto'}}>
+   <div className="admin-modal-head">
+    <div><div className="admin-eyebrow">REPO · FULL DETAILS</div><h2>{cp.full_name||'—'}</h2>
+     <span className="muted">{la.loan_account_no||la.application_no||'—'} · {r.vehicle_no||'—'}</span></div>
+    <button type="button" className="admin-btn secondary" onClick={onClose}>✕</button>
+   </div>
+
+   <div className="repo-detail-sec">Customer / Loan</div>
+   <div className="repo-detail-grid">
+    <DField label="Customer">{cp.full_name}</DField>
+    <DField label="Mobile">{cp.phone}</DField>
+    <DField label="Loan No.">{la.loan_account_no}</DField>
+    <DField label="Application No.">{la.application_no}</DField>
+    <DField label="Ledger No.">{la.ledger_no||r.sold_ledger_no}</DField>
+    <DField label="Loan Dealer">{la.dealer_name||la.dealer_master?.dealer_name}</DField>
+   </div>
+
+   <div className="repo-detail-sec">Vehicle</div>
+   <div className="repo-detail-grid">
+    <DField label="Vehicle No.">{r.vehicle_no}</DField>
+    <DField label="Model">{r.model_name}</DField>
+    <DField label="Colour">{r.colour}</DField>
+    <DField label="Toolkit">{r.toolkit}</DField>
+   </div>
+
+   <div className="repo-detail-sec">Repo</div>
+   <div className="repo-detail-grid">
+    <DField label="Repo Date / Time">{fmt(r.repo_date)} {String(r.repo_time||'').slice(0,5)}</DField>
+    <DField label="Status">{stLabel}</DField>
+    <DField label="Sale Type (Sheet)">{saleType}</DField>
+    {ss==='REFINANCE'&&<DField label="New Ledger No. (Refinance)">{r.refinance_ledger_no}</DField>}
+    <DField label="FI (Field Executive)">{r.field_executive?.full_name}</DField>
+    <DField label="Repo FE (Sheet)">{r.repo_fe_name}</DField>
+    <DField label="Factory Slip">{r.factory_slip_no}</DField>
+    <DField label="Branch (Sheet)">{r.branch_name}</DField>
+    <DField label="Parked At / Showroom">{r.dealer_master?.dealer_name}</DField>
+   </div>
+
+   <div className="repo-detail-sec">Battery &amp; Documents</div>
+   <div className="repo-detail-grid">
+    <DField label="Battery">{r.battery_available?`${r.battery_master?.battery_name||'—'} · ${r.battery_no||'—'}`:'No'}</DField>
+    <DField label="RC">{r.rc_available?'Yes':'No'}</DField>
+    <DField label="Charger">{r.charger_available?'Yes':'No'}</DField>
+   </div>
+
+   {st==='SOLD'&&<>
+    <div className="repo-detail-sec">Sale</div>
+    <div className="repo-detail-grid">
+     <DField label="Sold To">{r.sold_customer_name}</DField>
+     <DField label="Sale Date">{fmt(r.sold_date)}</DField>
+     <DField label="Sale Amount">{inr(r.sold_amount)}</DField>
+     <DField label="Loan Amount">{inr(r.sold_loan_amount)}</DField>
+     <DField label="Balance">{inr(r.sold_balance_amount)}</DField>
+     <DField label="Sale Ledger No.">{r.sold_ledger_no}</DField>
+     <DField label="DO No.">{r.sold_do_no}</DField>
+    </div>
+   </>}
+
+   <div className="repo-detail-sec">Remarks</div>
+   <div style={{whiteSpace:'normal'}}>{r.remarks||'—'}</div>
+   <div className="muted" style={{marginTop:10,fontSize:11}}>Created: {fmt(r.created_at)}</div>
+  </section>
+ </div>;
 }
