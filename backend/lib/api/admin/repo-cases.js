@@ -40,7 +40,15 @@ export default async function handler(req,res){
           return sendError(res,404,err.message||'Dealer not found.');
         }
       }
+      if(req.body && Object.prototype.hasOwnProperty.call(req.body,'seized_by_fe_id')){
+        const feId=String(req.body.seized_by_fe_id||'').trim();
+        if(!feId) return sendError(res,400,'Field Executive is required.');
+        const {data:feRow}=await s.from('users').select('id,role').eq('id',feId).maybeSingle();
+        if(!feRow || feRow.role!=='field_executive') return sendError(res,404,'Field Executive not found.');
+        patch.seized_by_fe_id=feId;
+      }
       if(!Object.keys(patch).length) return sendError(res,400,'No Repo changes supplied.');
+      const touchesStockState=Object.prototype.hasOwnProperty.call(patch,'resale_status') || Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id');
 
       const {data:errorCheck,error:preloadError}=await s.from('vehicle_repossessions')
         .select(`id,vehicle_no,model_name,colour,toolkit,battery_available,battery_no,repo_date,resale_status,parked_dealer_id,battery_master(battery_name),dealer_master(dealer_name,dealer_code,grd_dealer_id)`)
@@ -60,7 +68,7 @@ export default async function handler(req,res){
 
       const {data,error}=await s.from('vehicle_repossessions')
         .update(patch).eq('id',id)
-        .select('id,resale_status,parked_dealer_id')
+        .select('id,resale_status,parked_dealer_id,seized_by_fe_id')
         .single();
 
       if(error){
@@ -79,6 +87,7 @@ export default async function handler(req,res){
       // (swallowed by the catch) and GRD never received Available for Sale / Hold updates.
       const finalDealerId=effectiveDealerId;
       const finalStatus=effectiveStatus;
+      if(!touchesStockState) return res.status(200).json({success:true,repo:data,webhook:{ok:true,skipped:true}});
       try{
         const dealerRow=finalDealerId
           ? await s.from('dealer_master').select('dealer_name,dealer_code,grd_dealer_id').eq('id',finalDealerId).maybeSingle()
@@ -166,8 +175,10 @@ export default async function handler(req,res){
       feMap=Object.fromEntries((fe||[]).map(u=>[u.id,u]));
     }
 
+    const {data:feList}=await s.from('users').select('id,full_name,is_active').eq('role','field_executive').order('full_name',{ascending:true}).limit(2000);
     return res.status(200).json({
       success:true,
+      field_executives:(feList||[]).map(u=>({id:u.id,full_name:u.full_name,is_active:u.is_active})),
       total:count??(data||[]).length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length,counts,
       repossessions:(data||[]).map(r=>({...r,resale_status:String(r.resale_status||'SEIZED').toUpperCase()==='ALLOCATED_TO_GRD'?'SEIZED':(r.resale_status||'SEIZED'),field_executive:feMap[r.seized_by_fe_id]||null,loan_applications:r.loan_applications?{...r.loan_applications,dealer_master:loanDealerMap[String(r.loan_applications.dealer_id)]||null,dealer_name:loanDealerMap[String(r.loan_applications.dealer_id)]?.dealer_name||null}:r.loan_applications}))
     });

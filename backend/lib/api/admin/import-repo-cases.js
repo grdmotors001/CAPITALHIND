@@ -9,6 +9,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { resolveParkedDealer } from '../_lib/grd.js';
+import { canonicalFeName } from '../_lib/repoFe.js';
 
 const MAX_ROWS = 150;
 const BLANKS = new Set(['', 'NA', 'N/A', 'NO', 'NIL', '-', '/', 'WITHOUT', 'WITHOUT BILLING', '#N/A', 'NONE']);
@@ -69,6 +70,8 @@ export function parseRepoRow(raw) {
 
 function matchFe(feName, fes) {
   if (!feName) return null;
+  const canon = canonicalFeName(feName);        // CHANNA / JAIPAL / PARDEEP / NEW PARDEEP ... -> one FE
+  if (canon) { const hit = fes.filter((u) => upper(u.full_name) === canon); if (hit.length === 1) return hit[0]; }
   const tokens = feName.split(/[/,&+]| AND /).map((t) => t.trim()).filter(Boolean);
   for (const t of tokens) {
     const exact = fes.filter((u) => upper(u.full_name) === t);
