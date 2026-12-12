@@ -45,6 +45,15 @@ export default function AdminDashboard() {
   const location = useLocation();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(getStoredSidebarCollapsed());
+  const [hoverMode, setHoverMode] = useState(() => { try { return localStorage.getItem('chfpl_sidebar_hover') === '1'; } catch { return false; } });
+  const [hovering, setHovering] = useState(false);
+  const mini = collapsed && !(hoverMode && hovering);
+  function toggleHover() {
+    const next = !hoverMode;
+    setHoverMode(next); setHovering(false);
+    try { localStorage.setItem('chfpl_sidebar_hover', next ? '1' : '0'); } catch { /* storage unavailable */ }
+    if (next !== collapsed) toggleCollapsed();
+  }
   const path = location.pathname;
   const is = (p) => path === p || path.startsWith(p + '/');
   const [colorId, setColorId] = useState(readSidebarColor);
@@ -85,7 +94,7 @@ export default function AdminDashboard() {
 
   return (
     <div className="admin-shell" style={themeVars(palette)} data-accent={palette.id}>
-      <aside className={`admin-sidebar sb${collapsed ? ' collapsed' : ''}`} style={{ '--sb-a': palette.a, '--sb-b': palette.b }}>
+      <aside onMouseEnter={() => setHovering(true)} onMouseLeave={() => setHovering(false)} className={`admin-sidebar sb${mini ? ' collapsed' : ''}${hoverMode && hovering ? ' hovering' : ''}`} style={{ '--sb-a': palette.a, '--sb-b': palette.b }}>
         <div className="sb-brand">
           <img className="sb-logo-full" src="/capital-hind-logo.png" alt="Capital Hind Finance Private Limited" />
           <img className="sb-logo-icon" src="/logo.png" alt="Capital Hind Finance" />
@@ -93,6 +102,8 @@ export default function AdminDashboard() {
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
           </button>
+          <button type="button" className="sb-hover-btn" onClick={toggleHover} aria-pressed={hoverMode}
+            title={hoverMode ? 'Hover mode band karein' : 'Hover mode: mouse le jaane par sidebar khulega'}>{hoverMode ? '◉' : '○'}{!mini && ' Hover'}</button>
         </div>
         <div className="sb-scroll">
           <div className="sb-label">Menu</div>

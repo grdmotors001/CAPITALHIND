@@ -70,7 +70,7 @@ export default async function handler(req, res) {
       .select(`
         id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
         loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
-        loan_account_no, case_status, lifecycle_status, approval_valid_until,
+        loan_account_no, case_status, lifecycle_status, approval_valid_until, vehicle_condition,
         ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
@@ -120,6 +120,7 @@ export default async function handler(req, res) {
         loan_account_no: row.loan_account_no ?? null,
         case_status: row.case_status ?? null,
         lifecycle_status: row.lifecycle_status ?? null,
+        vehicle_condition: row.vehicle_condition ?? null,
         approval_valid_until: row.approval_valid_until ?? null,
         dealer_name: row.dealer_master?.dealer_name ?? null,
         dealer_code: row.dealer_master?.dealer_code ?? null,

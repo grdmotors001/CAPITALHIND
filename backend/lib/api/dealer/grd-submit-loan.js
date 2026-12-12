@@ -302,6 +302,7 @@ export default async function handler(req, res) {
         tenure_months: Math.max(1, Math.round(num(vehicleLoan.tenure_months))),
         physical_register_serial_no: text(body.dealer_register_page_no),
         application_status: 'submitted',
+        vehicle_condition: ['new','old'].includes(vehicleLoan.vehicle_condition) ? vehicleLoan.vehicle_condition : null,
         submitted_at: new Date().toISOString()
       })
       .select('id, application_no, application_status')

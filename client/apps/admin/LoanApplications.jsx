@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listLoanApplicationsPaged, getLoanDocuments, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers } from './api';
+import { listLoanApplicationsPaged, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers } from './api';
 import Workflow from './Workflow';
-import KycDocuments from '../../components/KycDocuments';
+import QuickEdit from './QuickEdit';
 import LoanProfileModal from '../../components/LoanProfileModal';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
@@ -48,6 +48,7 @@ export default function LoanApplications() {
   useEffect(()=>{listUsers().then(d=>setFes((d.users||[]).filter(u=>u.role==='field_executive'&&u.is_active))).catch(e=>setNotice({type:'error',text:e.message}))},[]);
   const setP=(id,k,v)=>setPick(p=>({...p,[id]:{...p[id],[k]:v}}));
   const [profileId,setProfileId]=useState(null);
+  const [editRow,setEditRow]=useState(null);
 
   // Server-side pagination + search + tab filter. Silent refresh every 15s (current page only).
   const list=usePagedList(async({page,limit,q})=>{
@@ -72,10 +73,10 @@ export default function LoanApplications() {
   }
 
   const columns=[
-    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{!isGrd&&a.id&&<div style={{marginTop:6}}><KycDocuments loanId={a.id} title={a.application_no} loadDocs={getLoanDocuments}/></div>}</>},
+    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div></>},
     {key:'customer',label:'Customer',render:a=><>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></>},
     {key:'dealer',label:'Dealer',render:a=><>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</>},
-    {key:'vehicle',label:'Vehicle',render:a=>a.vehicle_model||'—'},
+    {key:'vehicle',label:'Vehicle',render:a=><>{a.vehicle_model||'—'}{a.vehicle_condition&&<div className="muted">{a.vehicle_condition==='old'?'Old':'New'} vehicle</div>}</>},
     {key:'loan_amount_requested',label:'Loan Amount',render:a=>inr(a.loan_amount_requested)},
     {key:'tenure_months',label:'Tenure',defaultHidden:true,render:a=>a.tenure_months?`${a.tenure_months} mo`:'—'},
     ...(tab==='assign'?[{key:'assign',label:'CIBIL + Assign to FE',locked:true,render:a=><div style={{display:'flex',gap:6,alignItems:'center'}}>
@@ -96,13 +97,10 @@ export default function LoanApplications() {
     {key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)},
     {key:'action',label:'Action',locked:true,render:a=>{const st=statusFor(a);return isGrd
       ? <span className="muted">View only</span>
-      : st.key==='expired'||st.key==='rejected'
-      ? <span className="muted">—</span>
-      : st.key==='bill'
+      : <div style={{display:'flex',gap:6}}><button type="button" className="admin-btn small secondary" onClick={()=>setEditRow(a)}>✎ Edit</button>{(()=>st.key==='bill'
         ? <Link className="admin-btn small" to="/app/admin/create-loan">Open / Start EMI</Link>
-        : <Link className="admin-btn small secondary" to="/app/admin/assign">Open</Link>}},
+        : null)()}</div>}},
   ];
-
   return <div className="admin-page">
     <div className="admin-page-head">
       <div>
@@ -157,6 +155,7 @@ export default function LoanApplications() {
         emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'Assign ke liye koi application pending nahi.':'No applications in this tab.'}
       />
     </section>
+    {editRow&&<QuickEdit row={editRow} onClose={()=>setEditRow(null)} onSaved={()=>{setEditRow(null);list.reload()}}/>}
     {profileId&&<LoanProfileModal loanId={profileId} loadProfile={getLoanProfile} uploadDoc={isGrd?null:uploadLoanProfileDocument} onClose={()=>setProfileId(null)}/>}
   </div>;
 }

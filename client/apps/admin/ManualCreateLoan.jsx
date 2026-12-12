@@ -14,7 +14,7 @@ const emptyCustomer = {
   occupation:'', monthly_income:'', pincode:'', city:'', state:'', address:''
 };
 const emptyVehicle = {
-  vehicle_model_id:'', vehicle_price:'', down_payment:'',
+  vehicle_condition:'new', vehicle_model_id:'', vehicle_price:'', down_payment:'',
   loan_amount_requested:'', tenure_months:'', physical_register_serial_no:''
 };
 const emptyGuarantor = {
@@ -293,6 +293,10 @@ export default function ManualCreateLoan() {
             <h3>Vehicle and loan details</h3>
             {modelsError && <div className="admin-alert error">⚠ {modelsError}</div>}
             <div className="form-grid">
+              <div className="form-field form-field-full">
+                <label>Vehicle type *</label>
+                <select value={vehicleLoan.vehicle_condition} onChange={(e) => setVehicle('vehicle_condition', e.target.value)}><option value="new">New vehicle</option><option value="old">Old vehicle</option></select>
+              </div>
               <div className="form-field form-field-full">
                 <label>Vehicle model *</label>
                 <select value={vehicleLoan.vehicle_model_id} onChange={(e) => selectModel(e.target.value)}>

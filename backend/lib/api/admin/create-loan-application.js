@@ -36,6 +36,7 @@ export default async function handler(req, res) {
       vehicle_model_id: vehicleLoan.vehicle_model_id, vehicle_price: vehicleLoan.vehicle_price,
       down_payment: vehicleLoan.down_payment, loan_amount_requested: vehicleLoan.loan_amount_requested,
       tenure_months: vehicleLoan.tenure_months,
+      vehicle_condition: vehicleLoan.vehicle_condition === 'old' ? 'old' : 'new',
       physical_register_serial_no: String(vehicleLoan.physical_register_serial_no || '').trim() || null,
       application_status: 'submitted', submitted_at: new Date().toISOString(),
     }).select('id').single();

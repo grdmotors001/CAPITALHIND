@@ -2,6 +2,7 @@
 // POST /api/admin/applicants — admin edit of applicant + application details.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { resolveGrdDealer } from '../_lib/grd.js';
 
 const clean = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const nullable = (v) => clean(v) || null;
@@ -14,7 +15,7 @@ const APP_FIELDS = [
   'hypothecation','do_no','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name',
   'sanction_date','approved_by','file_received_date','file_check_date','interest_rate','interest_amount',
   'principal_amount','emi_no','emi_amount','vehicle_registration_date','approval_valid_until','cibil_score',
-  'disbursement_date','disbursed_amount','case_status'
+  'disbursement_date','disbursed_amount','case_status','vehicle_condition'
 ];
 
 function shape(row, guarantors = [], coBorrower = null) {
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
   if (!session) return;
   const s = getSupabase();
   try {
-    if (methodGuard(req, res, 'GET')) {
+    if (req.method === 'GET') {
       const { data, error } = await s.from('loan_applications').select(`
         id, application_no, application_status, lifecycle_status, tvr_status, loan_account_no, dealer_id, dealer_user_id, customer_id, vehicle_model_id,
         vehicle_price, down_payment, loan_amount_requested, tenure_months, submitted_at, created_at,
@@ -108,6 +109,11 @@ export default async function handler(req, res) {
     }
     for (const key of APP_FIELDS) {
       if (typeof update[key] === 'string' && ['application_no','application_status','loan_account_no','vehicle_no','chassis_no','ledger_no','file_no','file_record_no','hypothecation','do_no','fi_status','fi_executive_name','approved_by','case_status'].includes(key)) update[key] = nullable(update[key]);
+    }
+    if (Object.prototype.hasOwnProperty.call(update, 'vehicle_condition')) update.vehicle_condition = nullable(update.vehicle_condition);
+    if (body.grd_dealer_id) {
+      try { update.dealer_id = (await resolveGrdDealer(s, String(body.grd_dealer_id))).id; }
+      catch (e) { return sendError(res, 422, e.message || 'Dealer not found.'); }
     }
     if (Object.keys(update).length) {
       const { error: lErr } = await s.from('loan_applications').update(update).eq('id', id);
