@@ -25,6 +25,7 @@ export default function ManageAccounts() {
   const [staffRows, setStaffRows] = useState([]);
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState('');
+  const [dealerWarning, setDealerWarning] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [editing, setEditing] = useState(null);
@@ -37,7 +38,7 @@ export default function ManageAccounts() {
     setLoading(true); setError('');
     try {
       const [u, d, st] = await Promise.all([listUsers(), listDealers(), listStaff()]);
-      setUsers(u.users || []); setDealers(d.dealers || []);
+      setUsers(u.users || []); setDealers(d.dealers || []); setDealerWarning(d.warning || '');
       setStaffRows((st.users || []).filter(x => x.source === 'staff_accounts'));
     } catch (e) { setError(e.message || 'Could not load accounts.'); }
     finally { setLoading(false); }
@@ -137,6 +138,8 @@ export default function ManageAccounts() {
     <input type="search" className="account-search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search accounts"
       placeholder={tab === 'dealers' ? 'Search dealer name, code or mobile' : 'Search name, mobile or email'} />
 
+    {tab === 'dealers' && dealerWarning && <div className="admin-alert error">⚠ GRD se dealer list load nahi hui. Neeche CHFPL me saved copy dikh rahi hai.</div>}
+
     {tab === 'dealers'
       ? <DealerTable loading={loading} rows={shownDealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
       : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
@@ -167,5 +170,5 @@ function AccountTable({ loading, rows, title, onEdit, onRemove, onReset }) {
 }
 
 function DealerTable({ loading, rows, onEdit, onRemove, onMerged }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Dealer Accounts</h2><span>Dealer master + dealer login</span></div><DealerMerge onDone={onMerged} /></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Dealer</th><th>Code</th><th>Login User</th><th>Mobile</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6" className="empty-cell">Loading dealers…</td></tr> : rows.length === 0 ? <tr><td colSpan="6" className="empty-cell">No dealers found.</td></tr> : rows.map(d => { const u=(d.users||[])[0]; return <tr key={d.id}><td><strong>{d.dealer_name}</strong></td><td><span className="role-pill dealer">{d.dealer_code}</span></td><td>{u?.full_name || '—'}</td><td>{u?.phone || '—'}</td><td>{String(d.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><span className="muted">Fetched from GRD</span></td></tr>; })}</tbody></table></div></section>;
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Dealer Accounts</h2><span>Dealer master + dealer login</span></div><DealerMerge onDone={onMerged} /></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Dealer</th><th>Code</th><th>Login User</th><th>Mobile</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6" className="empty-cell">Loading dealers…</td></tr> : rows.length === 0 ? <tr><td colSpan="6" className="empty-cell">No dealers found.</td></tr> : rows.map(d => { const u=(d.users||[])[0]; return <tr key={d.id}><td><strong>{d.dealer_name}</strong></td><td>{d.dealer_code ? <span className="role-pill dealer">{d.dealer_code}</span> : '—'}</td><td>{u?.full_name || '—'}</td><td>{u?.phone || '—'}</td><td>{String(d.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><span className="muted">Fetched from GRD</span></td></tr>; })}</tbody></table></div></section>;
 }

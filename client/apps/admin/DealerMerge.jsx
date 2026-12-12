@@ -63,7 +63,7 @@ export default function DealerMerge({ onDone }) {
         <div className="admin-modal-head">
           <div><div className="admin-eyebrow">DEALER MASTER</div><h2>Merge Dealers</h2>
             <span className="muted">Import se bane (GRD se na jude) dealers ko GRD ke asli dealer me merge karein.</span></div>
-          <button type="button" className="admin-btn secondary" onClick={() => setOpen(false)} disabled={!!busyId}>✕</button>
+          <button type="button" aria-label="Close" onClick={() => setOpen(false)} disabled={!!busyId}>×</button>
         </div>
         {error && <div className="admin-alert error">⚠ {error}</div>}
         {notice && <div className="admin-alert success">✓ {notice}</div>}

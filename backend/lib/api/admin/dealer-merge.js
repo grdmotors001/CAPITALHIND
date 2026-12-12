@@ -42,7 +42,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const { data: local, error } = await s.from('dealer_master')
-        .select('id,dealer_name,dealer_code,grd_dealer_id,created_at').neq('dealer_code', 'GRD-FACTORY')
+        .select('id,dealer_name,dealer_code,grd_dealer_id,created_at').or('dealer_code.is.null,dealer_code.neq.GRD-FACTORY') // a plain neq would also drop dealers with no code
         .order('dealer_name', { ascending: true }).limit(2000);
       if (error) throw new Error(error.message);
       let grd = []; let warning = null;
