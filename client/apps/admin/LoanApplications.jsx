@@ -83,22 +83,22 @@ export default function LoanApplications() {
       <select style={{width:170}} value={pick[a.id]?.fe||''} onChange={e=>setP(a.id,'fe',e.target.value)}><option value="">Select FE…</option>{fes.map(f=><option key={f.id} value={f.id}>{f.full_name}</option>)}</select>
       <button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Assigning…':'Assign'}</button>
     </div>}]:[]),
-    {key:'workflow',label:'Workflow',defaultHidden:tab==='assign',render:a=><Workflow app={a}/>},
+    ...(tab==='pending'?[{key:'workflow',label:'Workflow',render:a=><Workflow app={a}/>}]:[]),
     ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'}]),
-    {key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}},
-    {key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'},
-    {key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true},
-    {key:'fi_remarks',label:'FI Remarks',defaultHidden:true},
-    {key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true},
+    ...(tab==='assign'?[]:[{key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}}]),
+    ...(tab==='assign'?[]:[{key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'}]),
+    ...(tab==='assign'?[]:[{key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true}]),
+    ...(tab==='assign'?[]:[{key:'fi_remarks',label:'FI Remarks',defaultHidden:true}]),
+    ...(tab==='assign'?[]:[{key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true}]),
     ...(tab==='assign'?[]:[{key:'fe',label:'FE',render:a=>a.assigned_fe_name||'Not assigned'}]),
-    {key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)},
+    ...(tab==='assign'?[]:[{key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)}]),
     ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
-    {key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)},
-    {key:'action',label:'Action',locked:true,render:a=>{const st=statusFor(a);return isGrd
+    ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
+    ...(tab==='bill'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
       ? <span className="muted">View only</span>
-      : <div style={{display:'flex',gap:6}}><button type="button" className="admin-btn small secondary" onClick={()=>setEditRow(a)}>✎ Edit</button>{(()=>st.key==='bill'
+      : statusFor(a).key==='bill'
         ? <Link className="admin-btn small" to="/app/admin/create-loan">Open / Start EMI</Link>
-        : null)()}</div>}},
+        : null}]:[]),
   ];
   return <div className="admin-page">
     <div className="admin-page-head">
@@ -155,6 +155,6 @@ export default function LoanApplications() {
       />
     </section>
     {editRow&&<QuickEdit row={editRow} onClose={()=>setEditRow(null)} onSaved={()=>{setEditRow(null);list.reload()}}/>}
-    {profileId&&<LoanProfileModal loanId={profileId} loadProfile={getLoanProfile} uploadDoc={isGrd?null:uploadLoanProfileDocument} onClose={()=>setProfileId(null)}/>}
+    {profileId&&<LoanProfileModal loanId={profileId} loadProfile={getLoanProfile} uploadDoc={isGrd?null:uploadLoanProfileDocument} onClose={()=>setProfileId(null)} onEdit={isGrd?undefined:()=>{const r=list.rows.find(x=>x.id===profileId);if(r){setProfileId(null);setEditRow(r)}}}/>}
   </div>;
 }

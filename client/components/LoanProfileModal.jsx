@@ -136,7 +136,7 @@ function Lightbox({ list, index, setIndex, onClose }) {
   );
 }
 
-export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClose }) {
+export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClose, onEdit }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -193,7 +193,10 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
             <h2>{data?.applicant?.full_name || 'Loan details'}</h2>
             <span>{loan ? `${val(loan.application_no)} · ${val(loan.lifecycle_status || loan.application_status)}${loan.dealer_name ? ` · ${loan.dealer_name}` : ''}` : 'Loading…'}</span>
           </div>
-          <button type="button" className="admin-btn secondary" onClick={onClose}>✕ Close</button>
+          <div style={{display:'flex',gap:8}}>
+            {onEdit && <button type="button" className="admin-btn" onClick={onEdit}>✎ Edit</button>}
+            <button type="button" className="admin-btn secondary" onClick={onClose}>✕ Close</button>
+          </div>
         </div>
 
         {error && <div className="admin-alert error">⚠ {error}</div>}

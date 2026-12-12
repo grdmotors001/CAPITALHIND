@@ -10,6 +10,8 @@ const DT_CSS = `
 .dt-colmenu label.locked{opacity:.55;cursor:default}
 .dt-colactions{display:flex;gap:6px;position:sticky;bottom:-12px;padding:8px 0 2px;background:var(--surface,#1a160a)}
 .dt .admin-table th,.dt .admin-table td{white-space:nowrap}
+.admin-shell .dt .admin-table-wrap{max-height:calc(100vh - 420px);min-height:320px;overflow:auto}
+.dt .admin-table thead th{position:sticky;top:0;z-index:2;background:var(--bg,#f6f1fb);box-shadow:0 1px 0 var(--line,#e2d9f2)}
 .dt-dim{opacity:.55;transition:opacity .15s}
 .dt-pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;padding:14px 0 2px}
 .dt-pager .admin-btn[disabled]{opacity:.4;cursor:not-allowed}
