@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { decideApplication, listPendingDecisions, getLoanDocuments } from './api';
 import KycDocuments from '../../components/KycDocuments';
-import TVRReview from './TVRReview';
 import { clearAppUserToken } from '../../utils/appUserAuth';
 import { clearCurrentUser, getCurrentUser } from '../../utils/session';
 
@@ -40,8 +39,7 @@ export default function DODashboard() {
 
   useEffect(() => { load(); }, []);
 
-  const pending = applications.filter((a) => a.application_status === 'fi_done');
-  const decided = applications.filter((a) => a.application_status !== 'fi_done');
+  const pending = applications;
 
   async function decide(app, decision) {
     setDecidingId(app.id);
@@ -72,11 +70,9 @@ export default function DODashboard() {
         {message && <div className="admin-alert success">✓ {message}</div>}
         {error && <div className="admin-alert error">⚠ {error}</div>}
 
-        <TVRReview onMessage={setMessage} onError={setError} />
-
         <section className="admin-card staff-list-card">
           <div className="admin-card-title">
-            <div><h2>Awaiting Decision</h2><span>FI completed — approve or reject</span></div>
+            <div><h2>Awaiting Decision</h2><span>TVR karein, phir Approve / Hold / Reject</span></div>
             <button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
           </div>
           <div className="admin-table-wrap">
@@ -106,15 +102,22 @@ export default function DODashboard() {
                     </td>
                     <td className="actions-cell">
                       <input
-                        placeholder="Remarks (optional)"
+                        placeholder="Remark"
                         value={remarks[app.id] || ''}
                         onChange={(e) => setRemarks((r) => ({ ...r, [app.id]: e.target.value }))}
                         style={{ marginBottom: 8, width: '100%' }}
                       />
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="admin-btn small" disabled={decidingId === app.id} onClick={() => decide(app, 'approved')}>Approve</button>
-                        <button className="admin-btn small danger" disabled={decidingId === app.id} onClick={() => decide(app, 'rejected')}>Reject</button>
+                      <div className="muted">TVR: {app.tvr_status === 'verified' ? 'Positive' : app.tvr_status === 'failed' ? 'Negative' : 'Pending'}{app.do_tvr_remarks ? ` — ${app.do_tvr_remarks}` : ''}</div>
+                      {app.do_hold_remarks && <div className="muted">On Hold — {app.do_hold_remarks}</div>}
+                      <div style={{ display: 'flex', gap: 6, margin: '6px 0' }}>
+                        <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'tvr_positive')}>TVR Positive</button>
+                        <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'tvr_negative')}>TVR Negative</button>
                       </div>
+                      {app.application_status === 'fi_done' && <div style={{ display: 'flex', gap: 6 }}>
+                        <button className="admin-btn small" disabled={decidingId === app.id || app.tvr_status !== 'verified'} onClick={() => decide(app, 'approved')}>Approve</button>
+                        <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'hold')}>Hold</button>
+                        <button className="admin-btn small danger" disabled={decidingId === app.id} onClick={() => decide(app, 'rejected')}>Reject</button>
+                      </div>}
                     </td>
                   </tr>
                 ))}
@@ -123,25 +126,6 @@ export default function DODashboard() {
           </div>
         </section>
 
-        <section className="admin-card staff-list-card">
-          <div className="admin-card-title"><div><h2>Decided</h2><span>Approved or rejected</span></div></div>
-          <div className="admin-table-wrap">
-            <table className="admin-table">
-              <thead><tr><th>Application</th><th>Customer</th><th>Status</th></tr></thead>
-              <tbody>
-                {decided.length === 0 ? (
-                  <tr><td colSpan="3" className="empty-cell">No decisions yet.</td></tr>
-                ) : decided.map((app) => (
-                  <tr key={app.id}>
-                    <td><strong>{app.application_no}</strong></td>
-                    <td className="contact-text"><div>{app.customer_name}</div><div className="muted">{app.customer_phone}</div></td>
-                    <td><span className={`role-pill ${app.application_status === 'approved' ? 'field_executive' : 'staff'}`}>{app.application_status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
       <CollectionActivity compact />
     </main>
     </div>

@@ -7,6 +7,7 @@ export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
   const session = requireUserAuth(req, res, ['field_executive']);
   if (!session) return;
+  return sendError(res, 410, 'TVR ab DO karta hai.');
   try {
     const b = req.body || {};
     const id = b.loan_application_id;
