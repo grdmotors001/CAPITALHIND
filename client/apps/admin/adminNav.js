@@ -21,9 +21,12 @@ export const NAV_SECTIONS = [
     ],
   },
   {
+    key: 'loan-applications', label: 'Loan Application', icon: 'file', base: null,
+    tabs: [[`${A}/loan-applications`, 'Loan Application']],
+  },
+  {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,
     tabs: [
-      [`${A}/loan-applications`, 'Loan Application'],
       [`${A}/applicants`, 'Applicants'],
       [`${A}/loan-cases`, 'Loan Cases'],
       [`${A}/assign`, 'Assign Applications'],

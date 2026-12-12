@@ -2160,3 +2160,4 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .sb.collapsed .sb-swatches{display:grid;grid-template-columns:1fr;gap:8px;padding:8px 4px}
 .sb.collapsed .sb-swatches button{width:32px;height:32px}
 @media(min-width:901px){.admin-subnav{flex-wrap:wrap}}
+.account-search{width:100%;max-width:420px;box-sizing:border-box;margin-bottom:16px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 14px;font:14px var(--font-body);background:var(--surface);color:var(--ink)}

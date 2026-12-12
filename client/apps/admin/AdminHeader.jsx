@@ -6,7 +6,7 @@ export default function AdminHeader() {
   const { pathname } = useLocation();
   const { section } = resolvePage(pathname);
   const repoCounts = useRepoCounts();
-  if (!section) return null; // Dashboard, Profile, Attendance have no tabs
+  if (!section || section.tabs.length < 2) return null; // no tab bar for single pages
 
   return (
     <header className="admin-header">

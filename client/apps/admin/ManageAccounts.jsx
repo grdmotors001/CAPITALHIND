@@ -24,6 +24,7 @@ export default function ManageAccounts() {
   const [dealers, setDealers] = useState([]);
   const [staffRows, setStaffRows] = useState([]);
   const [form, setForm] = useState(EMPTY);
+  const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [editing, setEditing] = useState(null);
@@ -115,7 +116,11 @@ export default function ManageAccounts() {
   });
   const everyone = [...userRows, ...staff, ...dealerRows];
   const role = TAB_ROLE[tab];
-  const rows = role ? everyone.filter(u => u.role === role) : everyone;
+  const q = query.trim().toLowerCase();
+  const matches = (...values) => !q || values.some(v => String(v || '').toLowerCase().includes(q));
+  const rows = everyone.filter(u => (!role || u.role === role)
+    && matches(u.username, u.full_name, u.dealer_name, u.contact_mobile, u.phone, u.email, ROLE_LABELS[u.role]));
+  const shownDealers = dealers.filter(d => matches(d.dealer_name, d.dealer_code, ...(d.users || []).flatMap(u => [u.full_name, u.phone])));
 
   return <div className="admin-page">
     <div className="admin-page-head">
@@ -129,8 +134,11 @@ export default function ManageAccounts() {
     {message && <div className="admin-alert success">✓ {message}</div>}
     {error && <div className="admin-alert error">⚠ {error}</div>}
 
+    <input type="search" className="account-search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search accounts"
+      placeholder={tab === 'dealers' ? 'Search dealer name, code or mobile' : 'Search name, mobile or email'} />
+
     {tab === 'dealers'
-      ? <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
+      ? <DealerTable loading={loading} rows={shownDealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
       : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
 
     {creating && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={createAccount} autoComplete="off" role="dialog" aria-modal="true" aria-label="Create new account" onKeyDown={e => e.key === 'Escape' && !saving && setCreating(false)}>
