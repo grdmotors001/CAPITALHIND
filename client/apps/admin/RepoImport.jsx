@@ -80,7 +80,7 @@ export default function RepoImport({ onDone }) {
         if (seenLoan.has(r.loan_no)) { r.status = 'skipped'; r.reason = 'Loan repeated in sheet — first entry used'; } else seenLoan.add(r.loan_no);
       }
       const count = (k) => results.filter((r) => r.status === k).length;
-      setReport({ dry: dryRun, summary: { total: results.length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results, feNew: [...feNew], dealerNew: [...dealerNew], dealerGrd: [...dealerGrd] });
+      setReport({ dry: dryRun, summary: { total: results.length, updates: results.filter((r) => r.status === 'ok' && r.action === 'update').length, ok: count('ok'), skipped: count('skipped'), failed: count('error') }, results, feNew: [...feNew], dealerNew: [...dealerNew], dealerGrd: [...dealerGrd] });
       if (!dryRun) onDone?.();
     } catch (err) { setError(err.message || 'Import failed'); }
     finally { setBusy(''); }
@@ -133,12 +133,12 @@ export default function RepoImport({ onDone }) {
           {report && <div>
             <div className={`admin-alert ${report.dry ? '' : 'success'}`}>
               {report.dry ? 'Preview: ' : '✓ Import complete: '}
-              <b>{report.summary.ok}</b> {report.dry ? 'import honge' : 'imported'} · <b>{report.summary.skipped}</b> skipped · <b>{report.summary.failed}</b> failed (of {report.summary.total})
+              <b>{report.summary.ok}</b> {report.dry ? 'import/update honge' : 'imported/updated'} (sale detail update: <b>{report.summary.updates}</b>) · <b>{report.summary.skipped}</b> skipped · <b>{report.summary.failed}</b> failed (of {report.summary.total})
             </div>
             {(report.feNew.length > 0 || report.dealerNew.length > 0 || report.dealerGrd.length > 0) && <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
               {report.feNew.length > 0 && <div>👤 {report.dry ? 'Naye FE bante' : 'Naye FE bane'} (inactive): <b>{report.feNew.length}</b> — {report.feNew.slice(0, 30).join(', ')}{report.feNew.length > 30 ? '…' : ''}</div>}
               {report.dealerGrd.length > 0 && <div>🔗 GRD dealer se auto-link: <b>{report.dealerGrd.length}</b></div>}
-              {report.dealerNew.length > 0 && <div>🏬 {report.dry ? 'Naye dealer bante' : 'Naye dealer bane'} (GRD se match nahi): <b>{report.dealerNew.length}</b> — baad me “Merge Dealers” se GRD dealer me merge karein.</div>}
+              {report.dealerNew.length > 0 && <div>🏬 {report.dry ? 'Naye dealer bante' : 'Naye dealer bane'} (GRD se match nahi): <b>{report.dealerNew.length}</b> — baad me Manage Accounts → Dealers → “Merge Dealers” se GRD dealer me merge karein.</div>}
             </div>}
             {issues.length > 0 && <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 6px' }}>

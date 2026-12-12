@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getAdminToken } from './api';
 
-// Button + modal for the Repo page:   <DealerMerge onDone={reloadRepoList} />
+// Button + modal for Accounts -> Dealers:   <DealerMerge onDone={reloadDealers} />
 // Dealers created by the repo-sheet import (branch names that were not in GRD) are listed here.
 // Pick the real GRD dealer for each one and Merge: repos/loans move to the GRD dealer, the temporary dealer is removed,
 // and its name is remembered so the next import maps straight to the GRD dealer.

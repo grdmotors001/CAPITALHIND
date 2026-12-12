@@ -4,7 +4,9 @@
 // body: { rows: [...], dry_run?: boolean, include_released?: boolean }   (max 150 rows per call)
 // - dry_run=true  -> validates + matches only, writes nothing (used for the preview step)
 // - Each row is matched to an existing loan by Loan No (CHFxxxx), then by Ledger No.
-// - Rows that cannot be matched, already have a repo, or are duplicates are skipped/failed with a reason.
+// - Rows that cannot be matched or are duplicates are skipped/failed with a reason.
+// - If the repo already exists and the sheet row is sold, only its missing SALE DETAIL is filled in.
+//   Entries with a GRD DO no. and "Available for Sale" vehicles are left untouched.
 // - Loan case_status is NOT changed. No GRD webhook is fired.
 // - REPO FE: matched to a Field Executive by canonical name; a name that does not exist yet is CREATED (inactive FE account).
 // - BRANCH: matched to a dealer (dealer master / merge alias / GRD dealer with the same name); otherwise a local dealer is created
@@ -50,7 +52,17 @@ const STATUS_MAP = {
   'CLOSED':    { resale: 'SEIZED', released: true },
 };
 
+// Some cells hold the sale as text: "CASH SALE ( 41000/- RCPT NO- 50633 SALE CUSTOMER NAME- MUNESH)"
+function parseSaleNote(...cells) {
+  const text = cells.map(clean).find((t) => /SALE CUSTOMER NAME/i.test(t)) || '';
+  return {
+    buyer: (text.match(/SALE CUSTOMER NAME\s*[-:]?\s*([^)]+)/i)?.[1] || '').trim(),
+    amount: num(text.match(/(\d[\d,]*)\s*\/-/)?.[1]),
+  };
+}
+
 export function parseRepoRow(raw) {
+  const note = parseSaleNote(raw.resale_date, raw.resale_amt);
   const loanNo = (upper(raw.loan_no).match(/CHF\s*\d+/) || [''])[0].replace(/\s+/g, '');
   const ledger = (upper(raw.ledger_no).match(/ER\/\d+-\d+/) || [''])[0];
   const status = upper(raw.status);
@@ -71,7 +83,7 @@ export function parseRepoRow(raw) {
     charger: /CHARGER/.test(rcc),
     fe: upper(raw.repo_fe), feCanon: canonicalFeName(raw.repo_fe), branch: isBlank(raw.branch) ? '' : upper(raw.branch),
     slip: clean(raw.slip_no), customer: clean(raw.customer_name),
-    loanAmt: num(raw.loan_amt), resaleDate: parseDate(raw.resale_date), resaleAmt: num(raw.resale_amt),
+    loanAmt: num(raw.loan_amt), resaleDate: parseDate(raw.resale_date), resaleAmt: num(raw.resale_amt) ?? note.amount, buyer: note.buyer,
   };
 }
 
@@ -120,8 +132,11 @@ export default async function handler(req, res) {
 
     const matched = parsed.map((p) => loanByNo.get(p.loanNo) || ((loansByLedger.get(p.ledger) || []).length === 1 ? loansByLedger.get(p.ledger)[0] : null));
     const ids = [...new Set(matched.filter(Boolean).map((l) => l.id))];
-    const { data: existing } = ids.length ? await s.from('vehicle_repossessions').select('loan_application_id').in('loan_application_id', ids) : { data: [] };
-    const hasRepo = new Set((existing || []).map((r) => String(r.loan_application_id)));
+    const { data: existing, error: exErr } = ids.length
+      ? await s.from('vehicle_repossessions').select('id,loan_application_id,resale_status,sheet_status,sold_customer_name,sold_date,sold_amount,sold_do_no').in('loan_application_id', ids)
+      : { data: [] };
+    if (exErr) throw new Error(exErr.message);
+    const repoByLoan = new Map((existing || []).map((r) => [String(r.loan_application_id), r]));
 
     // ---- lookups (FE users, dealers, batteries, factory dealer)
     const [{ data: feUsers }, { data: dealers }, { data: batteries }] = await Promise.all([
@@ -166,7 +181,7 @@ export default async function handler(req, res) {
     const batteryByName = new Map((batteries || []).map((b) => [upper(b.battery_name), b.id]));
     const factory = await resolveParkedDealer(s, 'factory');
 
-    const results = []; const toInsert = []; const seen = new Set();
+    const results = []; const toInsert = []; const toUpdate = []; const seen = new Set();
     for (let i = 0; i < parsed.length; i += 1) {
       const p = parsed[i]; const loan = matched[i];
       const fail = (status, reason) => results.push({ row: p.row, loan_no: p.loanNo || p.ledger || '', status, reason });
@@ -174,8 +189,28 @@ export default async function handler(req, res) {
       if (!st) { fail('error', `Unknown STATUS "${p.status || 'blank'}"`); continue; }
       if (st.released && !includeReleased) { fail('skipped', `${p.status} row (released/closed) — not imported`); continue; }
       if (!loan) { fail('error', 'Loan not found in system (check Loan No / Ledger No)'); continue; }
-      if (hasRepo.has(String(loan.id))) { fail('skipped', 'Repo already exists for this loan'); continue; }
       if (seen.has(loan.id)) { fail('skipped', 'Loan repeated in sheet — first entry used'); continue; }
+      const old = repoByLoan.get(String(loan.id));
+      if (old) {
+        if (st.resale !== 'SOLD') { fail('skipped', 'Repo already exists for this loan'); continue; }
+        if (clean(old.sold_do_no)) { fail('skipped', 'Sale already entered from GRD (DO no. present) — not changed'); continue; }
+        const oldStatus = upper(old.resale_status) || 'SEIZED';
+        if (oldStatus === 'AVAILABLE_FOR_SALE') { fail('skipped', 'Vehicle is Available for Sale (GRD stock) — enter this sale from GRD'); continue; }
+
+        // fill blanks only; never overwrite an existing value
+        const patch = {};
+        if (oldStatus !== 'SOLD') patch.resale_status = 'SOLD';
+        if (upper(old.sheet_status) !== p.status) patch.sheet_status = p.status;
+        if (!old.sold_date && p.resaleDate) patch.sold_date = p.resaleDate;
+        if (!Number(old.sold_amount) && p.resaleAmt) patch.sold_amount = p.resaleAmt;
+        // the first import stored the old borrower as buyer: replace it when the sheet names the real buyer
+        const oldName = upper(old.sold_customer_name);
+        if (p.buyer && oldName !== upper(p.buyer) && (!oldName || oldName === upper(p.customer))) patch.sold_customer_name = p.buyer;
+        if (!Object.keys(patch).length) { fail('skipped', 'Repo already exists — no new sale detail'); continue; }
+        seen.add(loan.id);
+        toUpdate.push({ row: p.row, loan_no: loan.loan_account_no, id: old.id, patch });
+        continue;
+      }
       const repoDate = p.repoDate || p.monthDate;
       if (!repoDate) { fail('error', 'Repo date missing/invalid'); continue; }
       seen.add(loan.id);
@@ -213,7 +248,7 @@ export default async function handler(req, res) {
         parked_dealer_id: branchDealerId || factory.id, remarks,
         resale_status: st.resale, model_name: p.model, colour: p.colour,
         sheet_status: p.status, repo_fe_name: p.fe || null, factory_slip_no: p.slip || null, branch_name: p.branch || null,
-        ...(st.resale === 'SOLD' ? { sold_date: p.resaleDate, sold_amount: p.resaleAmt, sold_loan_amount: p.loanAmt, sold_ledger_no: p.status === 'REFINANCE' ? null : (p.ledger || null), sold_customer_name: p.customer || null } : {}),
+        ...(st.resale === 'SOLD' ? { sold_date: p.resaleDate, sold_amount: p.resaleAmt, sold_loan_amount: p.loanAmt, sold_ledger_no: p.status === 'REFINANCE' ? null : (p.ledger || null), sold_customer_name: p.buyer || p.customer || null } : {}),
       } });
     }
 
@@ -226,6 +261,12 @@ export default async function handler(req, res) {
         const { error } = await s.from('vehicle_repossessions').insert(t.rec);
         results.push({ row: t.row, loan_no: t.loan_no, status: error ? 'error' : 'ok', reason: error ? (error.code === '23505' ? 'Repo already exists for this loan' : error.message) : '' });
       }
+    }
+
+    for (const t of toUpdate) {
+      let error = null;
+      if (!dryRun) ({ error } = await s.from('vehicle_repossessions').update(t.patch).eq('id', t.id));
+      results.push({ row: t.row, loan_no: t.loan_no, action: 'update', status: error ? 'error' : 'ok', reason: error ? error.message : '' });
     }
 
     results.sort((a, b) => a.row - b.row);

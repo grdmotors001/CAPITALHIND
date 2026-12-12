@@ -4,6 +4,7 @@ import {
   createUser, deleteUser,
   listDealers, listUsers, updateDealer, updateUser, listStaff, createStaff, deleteStaff, updateStaffContact, resetPassword,
 } from './api';
+import DealerMerge from './DealerMerge';
 
 const EMPTY = { type: 'user', full_name: '', phone: '', password: '', role: 'field_executive', email: '', dealer_name: '', dealer_code: '' };
 const ROLE_LABELS = {
@@ -107,7 +108,7 @@ export default function ManageAccounts() {
     {error && <div className="admin-alert error">⚠ {error}</div>}
 
     {tab === 'users' && <AccountTable loading={loading} rows={users} kind="user" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
-    {tab === 'dealers' && <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} />}
+    {tab === 'dealers' && <DealerTable loading={loading} rows={dealers} onEdit={setEditing} onRemove={remove} onMerged={load} />}
     {tab === 'cashiers' && <AccountTable loading={loading} rows={staffRows} kind="staff" onEdit={setEditing} onRemove={remove} onReset={resetPw} />}
 
     <section className="admin-card create-card">
@@ -139,6 +140,6 @@ function AccountTable({ loading, rows, kind, onEdit, onRemove, onReset }) {
   return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{kind === 'staff' ? 'Staff & Admin Accounts' : 'Team User Accounts'}</h2><span>Existing accounts</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong></td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><button className="admin-btn small secondary" onClick={() => onEdit({...u, kind})}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset({...u, kind})}>Reset Password</button>{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove({...u, kind})}>Remove</button>}</td></tr>)}</tbody></table></div></section>;
 }
 
-function DealerTable({ loading, rows, onEdit, onRemove }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Dealer Accounts</h2><span>Dealer master + dealer login</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Dealer</th><th>Code</th><th>Login User</th><th>Mobile</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6" className="empty-cell">Loading dealers…</td></tr> : rows.length === 0 ? <tr><td colSpan="6" className="empty-cell">No dealers found.</td></tr> : rows.map(d => { const u=(d.users||[])[0]; return <tr key={d.id}><td><strong>{d.dealer_name}</strong></td><td><span className="role-pill dealer">{d.dealer_code}</span></td><td>{u?.full_name || '—'}</td><td>{u?.phone || '—'}</td><td>{String(d.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><span className="muted">Fetched from GRD</span></td></tr>; })}</tbody></table></div></section>;
+function DealerTable({ loading, rows, onEdit, onRemove, onMerged }) {
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Dealer Accounts</h2><span>Dealer master + dealer login</span></div><DealerMerge onDone={onMerged} /></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Dealer</th><th>Code</th><th>Login User</th><th>Mobile</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="6" className="empty-cell">Loading dealers…</td></tr> : rows.length === 0 ? <tr><td colSpan="6" className="empty-cell">No dealers found.</td></tr> : rows.map(d => { const u=(d.users||[])[0]; return <tr key={d.id}><td><strong>{d.dealer_name}</strong></td><td><span className="role-pill dealer">{d.dealer_code}</span></td><td>{u?.full_name || '—'}</td><td>{u?.phone || '—'}</td><td>{String(d.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell"><span className="muted">Fetched from GRD</span></td></tr>; })}</tbody></table></div></section>;
 }

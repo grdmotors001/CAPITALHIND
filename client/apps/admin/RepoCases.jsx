@@ -6,7 +6,6 @@ import KycDocuments from '../../components/KycDocuments';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import RepoImport from './RepoImport';
-import DealerMerge from './DealerMerge';
 
 const fmt=v=>v?String(v).slice(0,10):'—';
 const norm=v=>String(v||'').trim().toLowerCase();
@@ -110,8 +109,7 @@ export default function RepoCases(){
       : <strong>{no}</strong>}
       <div className="muted">{r.loan_applications?.application_no||''}</div></>;
   }},
-  {key:'customer',label:'Customer',render:r=><><button type="button" className="repo-link" onClick={()=>setDetailId(r.id)} title="Open full Repo details">{r.loan_applications?.customer_profiles?.full_name||'—'}</button><div className="muted">{r.loan_applications?.customer_profiles?.phone||''}</div></>},
-  {key:'dealer',label:'Dealer',render:r=>r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'},
+  {key:'customer',label:'Customer',render:r=><><button type="button" className="repo-link" onClick={()=>setDetailId(r.id)} title="Open full Repo details">{r.loan_applications?.customer_profiles?.full_name||'—'}</button><div className="muted">{r.loan_applications?.dealer_name||r.loan_applications?.dealer_master?.dealer_name||'—'}</div></>},
   {key:'vehicle',label:'Vehicle / Model',render:r=><><strong>{r.vehicle_no||'—'}</strong><div className="muted">{r.model_name||'—'}</div></>},
   {key:'colour',label:'Colour',render:r=><>{r.colour||'—'}<div className="muted">Toolkit: {r.toolkit||'—'}</div></>},
   {key:'ledger_no',label:'Ledger No.',defaultHidden:true,render:r=>r.loan_applications?.ledger_no||r.sold_ledger_no||'—'},
@@ -171,16 +169,15 @@ export default function RepoCases(){
   <div className="admin-page-head">
    <div><div className="admin-eyebrow">RECOVERY / ASSET CONTROL</div><h1>Vehicle Repo</h1></div>
    <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
-    <DealerMerge onDone={list.reload}/>
     <RepoImport onDone={list.reload}/>
     <button type="button" className="admin-btn secondary" onClick={list.reload} disabled={loading}>↻ Refresh</button>
     <span id="repo-cols-slot" style={{display:'inline-flex'}}/>
     <div className="admin-count">{counts.ALL??list.total} repo{(counts.ALL??list.total)===1?'':'s'}</div>
    </div>
   </div>
-  <style>{`.repo-link{background:none;border:0;padding:0;font:inherit;font-weight:800;color:var(--maroon,#5b21b6);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}.repo-link:hover{opacity:.8}.repo-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 18px}.repo-detail-sec{margin:14px 0 6px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft,#8a7f5a)}`}</style>
+  <style>{`.repo-link{background:none;border:0;padding:0;font:inherit;font-weight:800;color:var(--maroon,#5b21b6);cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:3px}.repo-link:hover{opacity:.8}.repo-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 18px}.repo-detail-sec{margin:14px 0 6px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--ink-soft,#8a7f5a)}.repo-list .admin-table-wrap{max-height:max(360px,calc(100vh - 240px));overflow:auto}.repo-list .admin-table thead th{position:sticky;top:0;z-index:5;box-shadow:inset 0 -1px 0 var(--line)}`}</style>
   {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}
-  <section className="admin-card staff-list-card">
+  <section className="admin-card staff-list-card repo-list">
    <div style={{padding:'0 0 12px'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search vehicle / customer / mobile / loan / FI / dealer / slip / branch" /></div>
    <DataTable
     toolbarPortalId="repo-cols-slot"
