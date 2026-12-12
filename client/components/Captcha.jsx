@@ -1,15 +1,11 @@
 import { forwardRef, useCallback, useImperativeHandle, useState } from 'react';
 
-// Simple human-check captcha. Randomly shows one of:
-//   - "125 + 45 = ?"            (evaluate the value)
-//   - "Type the 3rd digit of 4 8 2 7 1 9"
+// Simple human-check captcha: a small sum, with refresh and read-aloud buttons.
 // Usage:
 //   const captchaRef = useRef(null);
 //   <Captcha ref={captchaRef} />
 //   if (!captchaRef.current.validate()) { ...show error... return; }
 //   captchaRef.current.refresh();   // after a failed login, to get a new one
-
-const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 function rand(max) {
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
@@ -21,24 +17,25 @@ function rand(max) {
 }
 
 function makeChallenge() {
-  const kind = rand(3);
-  if (kind === 0) {
-    const a = 100 + rand(100);
-    const b = 10 + rand(90);
-    return { text: `${a} + ${b} = ?`, answer: String(a + b) };
-  }
-  if (kind === 1) {
-    const a = 150 + rand(100);
-    const b = 10 + rand(90);
-    return { text: `${a} − ${b} = ?`, answer: String(a - b) };
-  }
-  const digits = Array.from({ length: 6 }, () => String(rand(10)));
-  const pos = rand(digits.length);
+  const a = 5 + rand(20);
+  const b = 1 + rand(a < 15 ? 20 : a - 1);
+  const minus = a >= 15 && rand(2) === 1;
   return {
-    text: `Type the ${ORDINALS[pos]} digit of  ${digits.join(' ')}`,
-    answer: digits[pos],
+    text: `${a} ${minus ? '−' : '+'} ${b} = ?`,
+    spoken: `${a} ${minus ? 'minus' : 'plus'} ${b}`,
+    answer: String(minus ? a - b : a + b),
   };
 }
+
+function speak(text) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
+const Icon = ({ children }) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
+);
 
 const Captcha = forwardRef(function Captcha(_props, ref) {
   const [challenge, setChallenge] = useState(makeChallenge);
@@ -64,33 +61,23 @@ const Captcha = forwardRef(function Captcha(_props, ref) {
 
   return (
     <div className="captcha-box">
-      <label htmlFor="captcha-input">Security check</label>
-      <div className="captcha-row">
-        <div className="captcha-question" aria-live="polite">
-          {challenge.text}
-        </div>
-        <button
-          type="button"
-          className="captcha-refresh"
-          onClick={refresh}
-          aria-label="New captcha"
-          title="New captcha"
-        >
-          ↻
-        </button>
-      </div>
-      <div className="login-field">
-        <span className="icon">🧩</span>
-        <input
-          id="captcha-input"
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={value}
-          onChange={(e) => setValue(e.target.value.replace(/[^\d-]/g, '').slice(0, 4))}
-          placeholder="Your answer"
-        />
-      </div>
+      <div className="captcha-question" aria-live="polite">{challenge.text}</div>
+      <button type="button" className="captcha-side" onClick={refresh} aria-label="New question" title="New question">
+        <Icon><path d="M4 12a8 8 0 1 0 3-6.2" /><path d="M6.5 2v4.5H11" /></Icon>
+      </button>
+      <input
+        className="captcha-input"
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        aria-label="Captcha answer"
+        value={value}
+        onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        placeholder="Answer the question."
+      />
+      <button type="button" className="captcha-side" onClick={() => speak(challenge.spoken)} aria-label="Listen to the question" title="Listen">
+        <Icon><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" /></Icon>
+      </button>
     </div>
   );
 });
