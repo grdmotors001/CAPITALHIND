@@ -73,27 +73,26 @@ export default function LoanApplications() {
   }
 
   const columns=[
-    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div></>},
+    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}</>},
     {key:'customer',label:'Customer',render:a=><>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></>},
     {key:'dealer',label:'Dealer',render:a=><>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</>},
-    {key:'vehicle',label:'Vehicle',render:a=><>{a.vehicle_model||'—'}{a.vehicle_condition&&<div className="muted">{a.vehicle_condition==='old'?'Old':'New'} vehicle</div>}</>},
-    {key:'loan_amount_requested',label:'Loan Amount',render:a=>inr(a.loan_amount_requested)},
-    {key:'tenure_months',label:'Tenure',defaultHidden:true,render:a=>a.tenure_months?`${a.tenure_months} mo`:'—'},
+    {key:'vehicle',label:'Vehicle',render:a=>a.vehicle_model||'—'},
+    {key:'loan_amount_requested',label:'Loan Amount',render:a=><>{inr(a.loan_amount_requested)}<div className="muted">{a.tenure_months?`${a.tenure_months} months`:'—'}</div></>},
     ...(tab==='assign'?[{key:'assign',label:'CIBIL + Assign to FE',locked:true,render:a=><div style={{display:'flex',gap:6,alignItems:'center'}}>
       <input type="number" min="300" max="900" placeholder="CIBIL" style={{width:90}} value={pick[a.id]?.cibil??a.cibil_score??''} onChange={e=>setP(a.id,'cibil',e.target.value)}/>
       <select style={{width:170}} value={pick[a.id]?.fe||''} onChange={e=>setP(a.id,'fe',e.target.value)}><option value="">Select FE…</option>{fes.map(f=><option key={f.id} value={f.id}>{f.full_name}</option>)}</select>
       <button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Assigning…':'Assign'}</button>
     </div>}]:[]),
     {key:'workflow',label:'Workflow',defaultHidden:tab==='assign',render:a=><Workflow app={a}/>},
-    {key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'},
+    ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'}]),
     {key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}},
     {key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'},
     {key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true},
     {key:'fi_remarks',label:'FI Remarks',defaultHidden:true},
     {key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true},
-    {key:'fe',label:'FE',render:a=>a.assigned_fe_name||'Not assigned'},
+    ...(tab==='assign'?[]:[{key:'fe',label:'FE',render:a=>a.assigned_fe_name||'Not assigned'}]),
     {key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)},
-    {key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)},
+    ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
     {key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)},
     {key:'action',label:'Action',locked:true,render:a=>{const st=statusFor(a);return isGrd
       ? <span className="muted">View only</span>

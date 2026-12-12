@@ -18,6 +18,39 @@ const APP_FIELDS = [
   'disbursement_date','disbursed_amount','case_status','vehicle_condition'
 ];
 
+
+const CO_FIELDS = ['full_name','relation_with_customer','phone','email','dob','gender','address','city','state','pincode','pan','aadhaar_masked','occupation','monthly_income','ownership_status','landmark','electricity_ca_no'];
+const G_FIELDS = ['full_name','relation_with_customer','phone','address','pan','aadhaar_masked','ownership_status','landmark','electricity_ca_no'];
+
+function partyPayload(src, fields) {
+  const out = {};
+  for (const k of fields) {
+    if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+    if (k === 'monthly_income') out[k] = numOrNull(src[k]);
+    else if (k === 'dob') out[k] = dateOrNull(src[k]);
+    else out[k] = nullable(src[k]);
+  }
+  return out;
+}
+
+// Vehicle model: accept a local id, else resolve/create by name (GRD models are not always in vehicle_model_master yet).
+async function resolveVehicleModel(s, { id, name, price }) {
+  const modelName = clean(name);
+  if (modelName) {
+    const { data: byName } = await s.from('vehicle_model_master').select('id').eq('model_name', modelName).maybeSingle();
+    if (byName) return byName.id;
+  }
+  if (id && !modelName) {
+    const { data } = await s.from('vehicle_model_master').select('id').eq('id', Number(id)).maybeSingle();
+    if (data) return data.id;
+  }
+  if (!modelName) return null;
+  const { data: created, error } = await s.from('vehicle_model_master')
+    .insert({ model_name: modelName, vehicle_type: '3W', ex_showroom_price: Number(price) || 0 }).select('id').maybeSingle();
+  if (error) throw error;
+  return created?.id ?? null;
+}
+
 function shape(row, guarantors = [], coBorrower = null) {
   return {
     ...row,
@@ -35,17 +68,19 @@ export default async function handler(req, res) {
   const s = getSupabase();
   try {
     if (req.method === 'GET') {
-      const { data, error } = await s.from('loan_applications').select(`
+      const oneId = Number(req.query?.id);
+      let listQuery = s.from('loan_applications');
+      const { data, error } = await listQuery.select(`
         id, application_no, application_status, lifecycle_status, tvr_status, loan_account_no, dealer_id, dealer_user_id, customer_id, vehicle_model_id,
         vehicle_price, down_payment, loan_amount_requested, tenure_months, submitted_at, created_at,
         assigned_fe_id, assigned_at, cibil_score, cibil_checked_at, approval_valid_until, approved_at,
         vehicle_no, chassis_no, ledger_no, file_no, file_record_no, cheques_qty, case_status, suit_filed_at, vehicle_seized_at,
-        disbursement_date, disbursed_amount, receipt_entry_manual, hypothecation, do_no, case_received_date, fi_send_date,
+        disbursement_date, disbursed_amount, vehicle_condition, receipt_entry_manual, hypothecation, do_no, case_received_date, fi_send_date,
         fi_received_date, fi_status, fi_executive_name, sanction_date, approved_by, file_received_date, file_check_date,
         interest_rate, interest_amount, principal_amount, emi_no, emi_amount, vehicle_registration_date,
         customer_profiles(*), dealer_master(dealer_name,dealer_code,city,state,contact_phone,contact_email),
         lifecycle_status, tvr_status, loan_tvrs(status), vehicle_model_master(id,model_name,vehicle_type,ex_showroom_price,battery_capacity,oem_id)
-      `).order('created_at', { ascending: false }).limit(500);
+      `).match(Number.isInteger(oneId) && oneId > 0 ? { id: oneId } : {}).order('created_at', { ascending: false }).limit(500);
       if (error) { console.error('[admin/applicants GET]', error.message); return sendError(res, 500, 'Could not load applicants.'); }
       const rows = (data || []).map((row) => ({ ...row, tvr_status: row.loan_tvrs?.status === 'verified' ? 'verified' : row.tvr_status }));
       const ids = rows.map(r => r.id);
@@ -111,6 +146,12 @@ export default async function handler(req, res) {
       if (typeof update[key] === 'string' && ['application_no','application_status','loan_account_no','vehicle_no','chassis_no','ledger_no','file_no','file_record_no','hypothecation','do_no','fi_status','fi_executive_name','approved_by','case_status'].includes(key)) update[key] = nullable(update[key]);
     }
     if (Object.prototype.hasOwnProperty.call(update, 'vehicle_condition')) update.vehicle_condition = nullable(update.vehicle_condition);
+    if (body.vehicle_model && (body.vehicle_model.id || body.vehicle_model.name)) {
+      try {
+        const mid = await resolveVehicleModel(s, { ...body.vehicle_model, price: update.vehicle_price });
+        if (mid) update.vehicle_model_id = mid;
+      } catch (e) { console.error('[admin/applicants vehicle model]', e.message || e); return sendError(res, 422, 'Vehicle model save nahi hua.'); }
+    }
     if (body.grd_dealer_id) {
       try { update.dealer_id = (await resolveGrdDealer(s, String(body.grd_dealer_id))).id; }
       catch (e) { return sendError(res, 422, e.message || 'Dealer not found.'); }
@@ -118,6 +159,33 @@ export default async function handler(req, res) {
     if (Object.keys(update).length) {
       const { error: lErr } = await s.from('loan_applications').update(update).eq('id', id);
       if (lErr) return sendError(res, 500, 'Could not update applicant application details.');
+    }
+
+    // Co-borrower (one per loan) — upsert only when a name is given.
+    if (body.co_borrower && typeof body.co_borrower === 'object') {
+      const cb = partyPayload(body.co_borrower, CO_FIELDS);
+      if (cb.full_name) {
+        const { data: existing } = await s.from('co_borrower_details').select('id').eq('loan_application_id', id).maybeSingle();
+        const q = existing
+          ? s.from('co_borrower_details').update({ ...cb, updated_at: new Date().toISOString() }).eq('id', existing.id)
+          : s.from('co_borrower_details').insert({ ...cb, loan_application_id: id });
+        const { error: cbErr } = await q;
+        if (cbErr) { console.error('[admin/applicants co-borrower]', cbErr.message); return sendError(res, 500, 'Co-borrower save nahi hua.'); }
+      }
+    }
+
+    // Guarantors — update by id, insert new ones (name + phone required by the table).
+    if (Array.isArray(body.guarantors)) {
+      for (const g of body.guarantors) {
+        const gp = partyPayload(g || {}, G_FIELDS);
+        if (g?.id) {
+          const { error: gErr } = await s.from('guarantor_details').update(gp).eq('id', Number(g.id)).eq('loan_application_id', id);
+          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Guarantor save nahi hua.'); }
+        } else if (gp.full_name && gp.phone) {
+          const { error: gErr } = await s.from('guarantor_details').insert({ ...gp, loan_application_id: id });
+          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Guarantor save nahi hua.'); }
+        }
+      }
     }
 
     return res.status(200).json({ success: true, message: 'Applicant updated successfully.' });
