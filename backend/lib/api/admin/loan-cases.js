@@ -19,9 +19,9 @@ export default async function handler(req,res){
    const q=cleanSearch(req.query?.q);
    const caseStatus=String(req.query?.case_status||'').trim();
    let query=s.from('loan_applications').select(`id,application_no,loan_account_no,application_status,case_status,cibil_report,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,approved_at,approval_valid_until,disbursement_date,disbursed_amount,
-      hypothecation,do_no,case_received_date,fi_send_date,fi_received_date,fi_status,fi_executive_name,sanction_date,approved_by,file_received_date,file_check_date,
+      hypothecation,do_no,engine_no,loan_remarks,security_type,loan_product,case_type,priority,branch,vehicle_price,down_payment,case_received_date,fi_send_date,fi_received_date,fi_status,fi_executive_name,sanction_date,approved_by,file_received_date,file_check_date,
       interest_rate,interest_amount,principal_amount,emi_no,emi_amount,vehicle_registration_date,
-      loan_amount_requested,tenure_months,created_at,customer_profiles(full_name,phone),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`,{count:'exact'}).not('loan_account_no','is',null);
+      loan_amount_requested,tenure_months,created_at,customer_profiles(full_name,phone,address,city,state,pincode),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`,{count:'exact'}).not('loan_account_no','is',null);
    if(caseStatus)query=query.eq('case_status',caseStatus);
    if(q){
     const ids=await customerIdsMatching(s,q);
@@ -45,6 +45,28 @@ export default async function handler(req,res){
   if(case_status==='vehicle_seized')update.vehicle_seized_at=new Date().toISOString(); else update.vehicle_seized_at=null;
   if(typeof req.body.cibil_report==='boolean')update.cibil_report=req.body.cibil_report;
   if(ledger_no)update.physical_register_serial_no=String(ledger_no).trim().toUpperCase().replace(/^((DL|UP)-(NEW|OLD)-.+)\/\d+$/,'$1').replace(/^([A-Z]+\/\d+)-\d+$/,'$1');
+  // ---- Extra loan details (sirf wahi fields update hote hain jo body me aayi hon) ----
+  const b=req.body||{}, has=(k)=>Object.prototype.hasOwnProperty.call(b,k);
+  const TEXT=['hypothecation','do_no','fi_status','fi_executive_name','approved_by','branch','engine_no','loan_remarks','loan_product'];
+  const DATES=['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date'];
+  const NUMS=['loan_amount_requested','vehicle_price','down_payment','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no'];
+  const ENUMS={security_type:['secure','unsecure'],case_type:['new','old'],priority:['normal','high']};
+  for(const k of TEXT) if(has(k)){const v=String(b[k]??'').trim();update[k]=v?(k==='engine_no'?v.toUpperCase():v):null;}
+  for(const k of DATES) if(has(k)){const v=String(b[k]??'').trim();if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return sendError(res,422,`Invalid date: ${k}`);update[k]=v||null;}
+  for(const k of NUMS) if(has(k)){const raw=b[k];if(raw===''||raw==null){update[k]=null;continue;}const n=Number(raw);if(!Number.isFinite(n)||n<0)return sendError(res,422,`Invalid number: ${k}`);update[k]=n;}
+  for(const [k,allowed] of Object.entries(ENUMS)) if(has(k)){const v=String(b[k]??'').trim();if(v&&!allowed.includes(v))return sendError(res,422,`Invalid ${k}`);update[k]=v||null;}
+  // Jis loan ka EMI schedule ban chuka hai uske loan terms yahan se nahi badal sakte (schedule match nahi rahega).
+  const TERM_KEYS=['loan_amount_requested','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no'];
+  const touched=TERM_KEYS.filter(k=>k in update);
+  if(touched.length){
+   const {data:cur,error:ce}=await s.from('loan_applications').select(TERM_KEYS.join(',')).eq('id',loan_application_id).maybeSingle();
+   if(ce||!cur)return sendError(res,500,'Could not load loan.');
+   const changed=touched.filter(k=>Number(cur[k]??NaN)!==Number(update[k]??NaN)&&!(cur[k]==null&&update[k]==null));
+   if(changed.length){
+    const {count}=await s.from('emi_schedule').select('id',{count:'exact',head:true}).eq('loan_application_id',loan_application_id);
+    if(count>0)return sendError(res,422,'Is loan ka EMI schedule ban chuka hai, isliye loan amount / tenure / interest / EMI yahan se nahi badal sakte.');
+   }
+  }
   const {data,error}=await s.from('loan_applications').update(update).eq('id',loan_application_id).not('loan_account_no','is',null).select('id,loan_account_no,case_status,ledger_no,vehicle_seized_at').single();
   if(error)return sendError(res,500,'Could not update loan case.');
   await s.from('application_status_history').insert({loan_application_id,from_status:null,to_status:case_status,changed_by:session.user_id,changed_by_type:'admin',remarks:`Loan case status updated to ${case_status}`});

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import ExcelJS from 'exceljs';
-import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts } from './api';
+import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts, listHP } from './api';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import { CASE_STATUS, caseStatusLabel } from './caseStatus';
@@ -80,7 +80,11 @@ export default function LoanCases(){
 
  const dt=(v)=>v?String(v).slice(0,10):'—';
  const [docsLoan,setDocsLoan]=useState(null);
- const editRow=(l)=>setEditing({...l,loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',vehicle_no:l.vehicle_no||'',chassis_no:l.chassis_no||'',ledger_no:l.ledger_no||'',file_no:l.file_no||'',file_record_no:l.file_record_no||'',cheques_qty:l.cheques_qty||0,disbursement_date:l.disbursement_date||'',disbursed_amount:l.disbursed_amount||''});
+ const EDIT_FIELDS=['vehicle_no','chassis_no','engine_no','ledger_no','file_no','file_record_no','hypothecation','do_no','branch','security_type','loan_product','case_type','priority','loan_amount_requested','vehicle_price','down_payment','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','loan_remarks'];
+ const toEdit=(l)=>{const o={...l,loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',cheques_qty:l.cheques_qty||0};EDIT_FIELDS.forEach(k=>{o[k]=l[k]??''});['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date'].forEach(k=>{o[k]=String(o[k]||'').slice(0,10)});return o};
+ const editRow=(l)=>setEditing(toEdit(l));
+ const [hpList,setHpList]=useState([]);
+ useEffect(()=>{listHP().then(d=>setHpList((d.items||[]).filter(h=>h.is_active!==false))).catch(()=>{})},[]);
  const columns=[
   {key:'loan',label:'Loan',locked:true,render:l=><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div></button>},
   {key:'customer',label:'Customer',render:l=><>{l.customer_profiles?.full_name||'—'}<div className="muted">{l.customer_profiles?.phone||''}</div></>},
@@ -133,22 +137,74 @@ export default function LoanCases(){
    {editing&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setEditing(null)}><section className="admin-modal loan-edit-modal">
     <div className="loan-edit-hero"><div className="admin-modal-head"><div><div className="admin-eyebrow">LOAN CASE · EDIT</div><h2>{editing.loan_account_no||editing.application_no||'Loan Case'}</h2><div className="muted">{editing.customer_profiles?.full_name||editing.customer_name||'Applicant'} {editing.customer_profiles?.phone||editing.customer_phone?` · ${editing.customer_profiles?.phone||editing.customer_phone}`:''}</div><div className="loan-edit-id">✎ Edit existing loan record</div></div><button type="button" className="admin-btn secondary" aria-label="Close" onClick={()=>setEditing(null)}>✕</button></div></div>
     <form className="loan-edit-body" onSubmit={save}>
-      <div className="loan-edit-section"><div className="loan-edit-section-title"><span className="section-icon">🚗</span> Vehicle & File Details</div><div className="form-grid">
-        <div><label>Vehicle No.</label><input value={editing.vehicle_no} onChange={e=>setEditing({...editing,vehicle_no:e.target.value.toUpperCase()})} placeholder="e.g. DL10ER1697"/></div>
-        <div><label>Chassis No.</label><input value={editing.chassis_no} onChange={e=>setEditing({...editing,chassis_no:e.target.value.toUpperCase()})} placeholder="Chassis number"/></div>
-        <div><label>Ledger / Physical Register No.</label><input value={editing.ledger_no} onChange={e=>setEditing({...editing,ledger_no:e.target.value.toUpperCase()})} placeholder="Ledger number"/></div>
-        <div><label>File No.</label><input value={editing.file_no} onChange={e=>setEditing({...editing,file_no:e.target.value})} placeholder="File number"/></div>
-        <div><label>File Record No.</label><input value={editing.file_record_no} onChange={e=>setEditing({...editing,file_record_no:e.target.value})} placeholder="File record number"/></div>
-        <div><label>Cheques Qty</label><input type="number" min="0" value={editing.cheques_qty} onChange={e=>setEditing({...editing,cheques_qty:e.target.value})}/></div>
-      </div></div>
-      <div className="loan-edit-section"><div className="loan-edit-section-title"><span className="section-icon">📌</span> Loan & Case Status</div><div className="form-grid">
-        <div><label>Loan Stage</label><select value={editing.loan_status} onChange={e=>setEditing({...editing,loan_status:e.target.value})}><option value="sanctioned">Sanctioned</option><option value="disbursed">Disbursed</option></select></div>
-        <div><label>Loan Status</label><select value={editing.case_status} onChange={e=>setEditing({...editing,case_status:e.target.value})}>{CASE_STATUS.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></div>
-        <div><label>CIBIL</label><select value={editing.cibil_report?'yes':'no'} onChange={e=>setEditing({...editing,cibil_report:e.target.value==='yes'})}><option value="yes">Yes</option><option value="no">No</option></select></div>
-        <div><label>Disbursement Date</label><input type="date" value={editing.disbursement_date} onChange={e=>setEditing({...editing,disbursement_date:e.target.value})}/></div>
-        <div><label>Disbursed Amount</label><input type="number" min="0" value={editing.disbursed_amount} onChange={e=>setEditing({...editing,disbursed_amount:e.target.value})} placeholder="Amount"/></div>
-      </div></div>
-      <div className="loan-edit-section loan-edit-readonly"><div className="loan-edit-section-title"><span className="section-icon">👤</span> Applicant Summary</div><div className="detail-grid"><div><small>Application</small><strong>{editing.application_no||'—'}</strong></div><div><small>Loan Account</small><strong>{editing.loan_account_no||'—'}</strong></div><div><small>Customer</small><strong>{editing.customer_profiles?.full_name||editing.customer_name||'—'}</strong></div><div><small>Mobile</small><strong>{editing.customer_profiles?.phone||editing.customer_phone||'—'}</strong></div></div></div>
+      {(()=>{
+        const E=editing, up=(k,fmt)=>e=>setEditing({...E,[k]:fmt?fmt(e.target.value):e.target.value});
+        const txt=(label,k,props={})=><div><label>{label}</label><input value={E[k]??''} onChange={up(k,props.upper?v=>v.toUpperCase():null)} placeholder={props.ph||label}/></div>;
+        const num=(label,k)=><div><label>{label}</label><input type="number" min="0" step="any" value={E[k]??''} onChange={up(k)}/></div>;
+        const dat=(label,k)=><div><label>{label}</label><input type="date" value={E[k]??''} onChange={up(k)}/></div>;
+        const sel=(label,k,opts)=><div><label>{label}</label><select value={E[k]??''} onChange={up(k)}><option value="">Select…</option>{opts.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></div>;
+        const sec=(icon,title,children,note)=><div className="loan-edit-section"><div className="loan-edit-section-title"><span className="section-icon">{icon}</span> {title}</div>{note&&<div className="muted" style={{marginBottom:10,fontSize:12}}>{note}</div>}<div className="form-grid cols-4">{children}</div></div>;
+        const hpNames=hpList.map(h=>h.hp_name);
+        return <>
+          {sec('🚗','Vehicle & File Details',<>
+            {txt('Vehicle No.','vehicle_no',{upper:true,ph:'e.g. DL10ER1697'})}
+            {txt('Chassis No.','chassis_no',{upper:true})}
+            {txt('Engine No.','engine_no',{upper:true})}
+            {txt('Ledger / Physical Register No.','ledger_no',{upper:true})}
+            {txt('File No.','file_no')}
+            {txt('File Record No.','file_record_no')}
+            <div><label>Cheques Qty</label><input type="number" min="0" value={E.cheques_qty} onChange={up('cheques_qty')}/></div>
+            {dat('Vehicle Registration Date','vehicle_registration_date')}
+          </>)}
+          {sec('🏷️','Loan Classification',<>
+            <div><label>HP / Financer</label><select value={E.hypothecation??''} onChange={up('hypothecation')}><option value="">Select HP…</option>{E.hypothecation&&!hpNames.includes(E.hypothecation)&&<option value={E.hypothecation}>{E.hypothecation}</option>}{hpNames.map(n=><option key={n} value={n}>{n}</option>)}</select></div>
+            {txt('D.O No.','do_no')}
+            {txt('Branch (State)','branch')}
+            {sel('Loan Type','security_type',[['secure','Secure'],['unsecure','Unsecure']])}
+            {sel('Type of Loan','loan_product',['Rickshaw','Loader','3 Wheeler','Personal','Property'].map(v=>[v,v]))}
+            {sel('Case Type','case_type',[['new','New'],['old','Old']])}
+            {sel('Priority','priority',[['normal','Normal'],['high','High']])}
+          </>)}
+          {sec('💰','Loan Terms',<>
+            {num('Vehicle Price','vehicle_price')}
+            {num('Down Payment','down_payment')}
+            {num('Loan Amount','loan_amount_requested')}
+            {num('Principal (Sanctioned)','principal_amount')}
+            {num('Tenure (Months)','tenure_months')}
+            {num('Interest % (yearly)','interest_rate')}
+            {num('Total Interest','interest_amount')}
+            {num('EMI Amount','emi_amount')}
+            {num('EMI No. (count)','emi_no')}
+          </>,'Jin loans ka EMI schedule ban chuka hai, unke amount / tenure / interest / EMI yahan se nahi badal sakte (save par message aayega). Baaki sab edit ho sakta hai.')}
+          {sec('📅','Case, FI & Approval Dates',<>
+            {dat('Case Received','case_received_date')}
+            {dat('FI Send Date','fi_send_date')}
+            {dat('FI Received Date','fi_received_date')}
+            {txt('FI Status','fi_status')}
+            {txt('FI Executive','fi_executive_name')}
+            {dat('Sanction Date','sanction_date')}
+            {txt('Approved By','approved_by')}
+            {dat('Approval Valid Till','approval_valid_until')}
+            {dat('File Received','file_received_date')}
+            {dat('File Check','file_check_date')}
+          </>)}
+          <div className="loan-edit-section"><div className="loan-edit-section-title"><span className="section-icon">📌</span> Loan & Case Status</div><div className="form-grid cols-4">
+            <div><label>Loan Stage</label><select value={E.loan_status} onChange={up('loan_status')}><option value="sanctioned">Sanctioned</option><option value="disbursed">Disbursed</option></select></div>
+            <div><label>Loan Status</label><select value={E.case_status} onChange={up('case_status')}>{CASE_STATUS.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></div>
+            <div><label>CIBIL</label><select value={E.cibil_report?'yes':'no'} onChange={e=>setEditing({...E,cibil_report:e.target.value==='yes'})}><option value="yes">Yes</option><option value="no">No</option></select></div>
+            {dat('Disbursement Date','disbursement_date')}
+            {num('Disbursed Amount','disbursed_amount')}
+            <div className="full" style={{gridColumn:'1/-1'}}><label>Remarks</label><input value={E.loan_remarks??''} onChange={up('loan_remarks')} placeholder="Remarks"/></div>
+          </div></div>
+          <div className="loan-edit-section loan-edit-readonly"><div className="loan-edit-section-title"><span className="section-icon">👤</span> Applicant Summary</div><div className="detail-grid">
+            <div><small>Application</small><strong>{E.application_no||'—'}</strong></div><div><small>Loan Account</small><strong>{E.loan_account_no||'—'}</strong></div>
+            <div><small>Customer</small><strong>{E.customer_profiles?.full_name||E.customer_name||'—'}</strong></div><div><small>Mobile</small><strong>{E.customer_profiles?.phone||E.customer_phone||'—'}</strong></div>
+            <div><small>Address</small><strong>{[E.customer_profiles?.address,E.customer_profiles?.city,E.customer_profiles?.state,E.customer_profiles?.pincode].filter(Boolean).join(', ')||'—'}</strong></div>
+            <div><small>Dealer</small><strong>{E.dealer_master?.dealer_name||E.vehicle_repossessions?.[0]?.dealer_master?.dealer_name||'—'}</strong></div>
+            <div><small>Vehicle Model</small><strong>{E.vehicle_model_master?.model_name||'—'}</strong></div>
+          </div></div>
+        </>;
+      })()}
       <div className="loan-edit-footer"><button type="button" className="admin-btn secondary" onClick={()=>setEditing(null)}>Cancel</button><button className="admin-btn" disabled={saving}>{saving?'Saving…':'✓ Save Changes'}</button></div>
     </form>
    </section></div>}
@@ -158,7 +214,7 @@ export default function LoanCases(){
        <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:20}}>{[['Customer',preview.loan.customer_profiles?.full_name||preview.loan.customer_name],['Mobile',preview.loan.customer_profiles?.phone||preview.loan.customer_phone],['Vehicle No.',preview.loan.vehicle_no],['Chassis No.',preview.loan.chassis_no],['Ledger No.',preview.loan.ledger_no],['File No.',preview.loan.file_no],['Loan Amount',money(preview.loan.loan_amount_requested)],['Case Status',String(preview.loan.case_status||'active').replaceAll('_',' ')],['Approval Valid Till',preview.loan.approval_valid_until],['Disbursement Date',preview.loan.disbursement_date],['Repo Date',preview.loan.vehicle_repossessions?.[0]?.repo_date],['Repo Time',preview.loan.vehicle_repossessions?.[0]?.repo_time],['Repo Vehicle',preview.loan.vehicle_repossessions?.[0]?.vehicle_no],['Battery',preview.loan.vehicle_repossessions?.[0]?.battery_available?`${preview.loan.vehicle_repossessions?.[0]?.battery_master?.battery_name||'Yes'} · ${preview.loan.vehicle_repossessions?.[0]?.battery_no||'—'}`:'No'],['RC',preview.loan.vehicle_repossessions?.[0]?.rc_available?'Yes':'No'],['Charger',preview.loan.vehicle_repossessions?.[0]?.charger_available?'Yes':'No'],['Parked At',preview.loan.vehicle_repossessions?.[0]?.dealer_master?.dealer_name]].map(([k,v])=><div key={k} style={{border:'1px solid var(--line)',borderRadius:10,padding:12}}><div style={{fontSize:11,color:'var(--ink-soft)',textTransform:'uppercase'}}>{k}</div><strong style={{display:'block',marginTop:5}}>{v||'—'}</strong></div>)}</div>
        <div style={{marginTop:20,padding:14,borderRadius:10,background:'var(--orange-light)',border:'1px solid var(--line)'}}><strong>Receipts</strong><div style={{marginTop:5}}>{previewLoading?'Loading receipts…':`${preview.receipts.length} receipt${preview.receipts.length===1?'':'s'} · ${money(preview.receipts.reduce((n,r)=>n+Number(r.amount||0),0))} received`}</div></div>
        <div style={{marginTop:12,padding:14,borderRadius:10,background:'var(--bg)',border:'1px solid var(--line)'}}><div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10}}><div><strong>Ledger Charges & Expenses</strong><div className="muted" style={{marginTop:4}}>{ledgerExtras.charges.length} NOC charge(s) · {ledgerExtras.expenses.length} expense(s)</div></div><button className="admin-btn small secondary" onClick={()=>setNocOpen(true)}>+ NOC Charge</button></div>{(ledgerExtras.charges.length||ledgerExtras.expenses.length)?<div style={{marginTop:10}}>{[...ledgerExtras.charges.map(x=>({d:x.charge_date,n:x.charge_name||'NOC Charges',a:x.amount,t:'NOC'})),...ledgerExtras.expenses.map(x=>({d:x.expense_date,n:x.expense_master?.expense_name||'Expense',a:x.amount,t:'Expense'}))].map((x,i)=><div key={i} style={{display:'flex',justifyContent:'space-between',padding:'7px 0',borderTop:'1px solid var(--line)'}}><span>{x.t} · {x.n} <small className="muted">{x.d}</small></span><b>{money(x.a)}</b></div>)}</div>:<div className="muted" style={{marginTop:10}}>No additional ledger charges or expenses.</div>}</div>
-       <div style={{display:'flex',gap:10,marginTop:22}}><button className="admin-btn" disabled={previewLoading} onClick={()=>printLoanDetail(preview.loan,preview.receipts,ledgerExtras)}>🖨 Print Loan Detail / PDF</button><button className="admin-btn secondary" onClick={()=>setEditing({...preview.loan,loan_application_id:preview.loan.id,case_status:preview.loan.case_status||'active',loan_status:preview.loan.application_status||'sanctioned',vehicle_no:preview.loan.vehicle_no||'',chassis_no:preview.loan.chassis_no||'',ledger_no:preview.loan.ledger_no||'',file_no:preview.loan.file_no||'',file_record_no:preview.loan.file_record_no||'',cheques_qty:preview.loan.cheques_qty||0,disbursement_date:preview.loan.disbursement_date||'',disbursed_amount:preview.loan.disbursed_amount||''})}>Edit Case</button></div>
+       <div style={{display:'flex',gap:10,marginTop:22}}><button className="admin-btn" disabled={previewLoading} onClick={()=>printLoanDetail(preview.loan,preview.receipts,ledgerExtras)}>🖨 Print Loan Detail / PDF</button><button className="admin-btn secondary" onClick={()=>setEditing(toEdit(preview.loan))}>Edit Case</button></div>
      </aside>
    </div>}
    {nocOpen&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setNocOpen(false)}><form className="admin-modal" onSubmit={addNocCharge}><div className="admin-modal-head"><div><div className="admin-eyebrow">LOAN LEDGER</div><h2>Add NOC Charge</h2><span>{preview?.loan?.loan_account_no||preview?.loan?.application_no||'Loan'}</span></div><button type="button" className="admin-btn secondary" onClick={()=>setNocOpen(false)}>✕</button></div><div className="form-grid"><div><label>Charge Date</label><input type="date" value={nocForm.date} onChange={e=>setNocForm({...nocForm,date:e.target.value})} required/></div><div><label>NOC Amount</label><input type="number" min="0.01" step="0.01" value={nocForm.amount} onChange={e=>setNocForm({...nocForm,amount:e.target.value})} required/></div><div className="full"><label>Remarks</label><textarea rows="3" value={nocForm.remarks} onChange={e=>setNocForm({...nocForm,remarks:e.target.value})} placeholder="Optional note"/></div></div><div className="admin-modal-actions"><button type="button" className="admin-btn secondary" onClick={()=>setNocOpen(false)}>Cancel</button><button className="admin-btn" disabled={nocSaving}>{nocSaving?'Saving…':'✓ Add NOC Charge'}</button></div></form></div>}

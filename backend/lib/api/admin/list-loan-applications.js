@@ -104,7 +104,7 @@ export default async function handler(req, res) {
         .select(`
         id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
         loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
-        loan_account_no, case_status, lifecycle_status, approval_valid_until, approved_at, ${optionalCols} vehicle_model_id, vehicle_price, down_payment,
+        loan_account_no, case_status, lifecycle_status, approval_valid_until, approved_at, approved_by, ${optionalCols} vehicle_model_id, vehicle_price, down_payment,
         ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
@@ -142,6 +142,25 @@ export default async function handler(req, res) {
       feNames = Object.fromEntries((feUsers || []).map((u) => [u.id, u.full_name]));
     }
 
+    // DO ne approve kiya ho to uska naam (application_status_history se); purane imported cases me Excel wala `approved_by` text.
+    let approverNames = {};
+    try {
+      const rowIds = (data || []).map((r) => r.id);
+      if (rowIds.length) {
+        const { data: hist } = await supabase.from('application_status_history')
+          .select('loan_application_id, changed_by, created_at').in('loan_application_id', rowIds).eq('to_status', 'approved').not('changed_by', 'is', null)
+          .order('created_at', { ascending: true });
+        const latest = {};
+        (hist || []).forEach((h) => { latest[h.loan_application_id] = h.changed_by; });
+        const userIds = [...new Set(Object.values(latest))];
+        if (userIds.length) {
+          const { data: us } = await supabase.from('users').select('id, full_name').in('id', userIds);
+          const byId = Object.fromEntries((us || []).map((u) => [u.id, u.full_name]));
+          approverNames = Object.fromEntries(Object.entries(latest).map(([appId, uid]) => [appId, byId[uid] || null]));
+        }
+      }
+    } catch (e) { console.warn('[admin/list-loan-applications] approver lookup:', e.message || e); }
+
     const applications = (data || []).map((row) => {
       const fi = Array.isArray(row.fi_reports) ? row.fi_reports[0] : row.fi_reports;
       return {
@@ -169,6 +188,7 @@ export default async function handler(req, res) {
         down_payment: row.down_payment ?? null,
         approval_valid_until: row.approval_valid_until ?? null,
         approved_at: row.approved_at ?? null,
+        do_approved_by_name: approverNames[row.id] || row.approved_by || null,
         dealer_name: row.dealer_master?.dealer_name ?? null,
         dealer_code: row.dealer_master?.dealer_code ?? null,
         grd_dealer_id: row.dealer_master?.grd_dealer_id ?? null,
