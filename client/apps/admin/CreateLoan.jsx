@@ -53,6 +53,7 @@ export default function CreateLoan() {
   const [message, setMessage] = useState('');
   const [registers, setRegisters] = useState([]);
   const [financers, setFinancers] = useState([]);
+  const [changeLedger, setChangeLedger] = useState(false); // register+page select ho jaane ke baad bhi dobara badalne ke liye
   const [createdId, setCreatedId] = useState(null); // loan khulne ke baad bhi documents upload ho sakein
 
   const loadRegisters = () => listRegisters().then((d) => setRegisters(d.registers)).catch((e) => setError(e.message));
@@ -148,6 +149,10 @@ export default function CreateLoan() {
   }
 
   const register = registers.find((r) => String(r.id) === String(entry.register_id));
+  // Backend jaisa hi ledger no: ER/023 + page 30 => ER/023-030
+  const ledgerNo = register && entry.register_page_no
+    ? (register.code.includes('/') ? `${register.code}-${String(entry.register_page_no).padStart(3, '0')}` : `${register.code}/${entry.register_page_no}`)
+    : '';
   const field = (key) => ({ value: entry[key], onChange: (e) => setEntry({ ...entry, [key]: e.target.value }) });
   const choose = (label, key, options) => (
     <div><label>{label} *</label><select required {...field(key)}>
@@ -205,17 +210,24 @@ export default function CreateLoan() {
               <h2 style={{ marginTop: 22 }}>Loan Details</h2>
               <div className="form-grid">
                 <div><label>Loan No. *</label><input required maxLength={40} value={entry.loan_account_no} onChange={e=>setEntry({...entry,loan_account_no:e.target.value.toUpperCase()})} /></div>
-                <div><label>Register / Page No. *</label>
-                  <div className="register-page-row">
-                    <select required aria-label="Register" value={entry.register_id} onChange={e=>setEntry({...entry,register_id:e.target.value,register_page_no:''})}>
-                      <option value="">{registers.length ? 'Register…' : 'Pehle Masters → Registers me register banayein'}</option>
-                      {registers.map(r => <option key={r.id} value={r.id} disabled={!remainingPages(r).length}>{r.code} · {remainingPages(r).length} baaki</option>)}
-                    </select>
-                    <select required aria-label="Page No." disabled={!register} {...field('register_page_no')}>
-                      <option value="">Page…</option>
-                      {register && remainingPages(register).map(p => <option key={p} value={p}>{p}</option>)}
-                    </select>
-                  </div>
+                <div><label>Ledger No. *</label>
+                  {ledgerNo && !changeLedger ? (
+                    <div className="register-page-row ledger-picked">
+                      <input readOnly required value={ledgerNo} aria-label="Ledger No." style={{ fontWeight: 700 }} />
+                      <button type="button" className="admin-btn secondary" onClick={() => setChangeLedger(true)}>Change</button>
+                    </div>
+                  ) : (
+                    <div className="register-page-row">
+                      <select required aria-label="Register" value={entry.register_id} onChange={e=>setEntry({...entry,register_id:e.target.value,register_page_no:''})}>
+                        <option value="">{registers.length ? 'Register…' : 'Pehle Masters → Registers me register banayein'}</option>
+                        {registers.map(r => <option key={r.id} value={r.id} disabled={!remainingPages(r).length}>{r.code} · {remainingPages(r).length} baaki</option>)}
+                      </select>
+                      <select required aria-label="Page No." disabled={!register} value={entry.register_page_no} onChange={e=>{setEntry({...entry,register_page_no:e.target.value});setChangeLedger(false);}}>
+                        <option value="">Page…</option>
+                        {register && remainingPages(register).map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
                 <div><label>Dealer Name</label><input readOnly value={selected.dealer_name || ''} /></div>
                 <div><label>Branch (State) *</label><input required {...field('branch')} /></div>

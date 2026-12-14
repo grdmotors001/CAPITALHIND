@@ -2142,3 +2142,4 @@ body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
 .loan-edit-body input,.loan-edit-body select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;font-family:var(--font-body);outline:none;background:var(--surface);color:var(--ink)}
 .loan-edit-body input:focus,.loan-edit-body select:focus{border-color:var(--maroon);box-shadow:0 0 0 3px rgba(111,19,41,.09)}
 .loan-edit-body .form-grid>div{min-width:0}
+.register-page-row.ledger-picked{grid-template-columns:minmax(0,1fr) auto}
