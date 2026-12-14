@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { listApprovedLoans, createLoan, listRegisters, listLoanTypes } from './api';
+import { listApprovedLoans, createLoan, listRegisters, listLoanTypes, getLoanProfile, uploadLoanProfileDocument } from './api';
 import PartyPreview from './PartyPreview';
+import { LoanDocsPanel } from '../../components/LoanProfileModal';
 import LoanCalcFields, { calcDefaults } from './LoanCalcFields';
 import { CASE_STATUS } from './caseStatus';
 import { remainingPages } from './masters/ManageRegisters';
@@ -51,6 +52,7 @@ export default function CreateLoan() {
   const [message, setMessage] = useState('');
   const [registers, setRegisters] = useState([]);
   const [financers, setFinancers] = useState([]);
+  const [createdId, setCreatedId] = useState(null); // loan khulne ke baad bhi documents upload ho sakein
 
   const loadRegisters = () => listRegisters().then((d) => setRegisters(d.registers)).catch((e) => setError(e.message));
   useEffect(() => {
@@ -131,6 +133,7 @@ export default function CreateLoan() {
       setMessage(
         `${data.message || 'Loan activated and EMI schedule started.'} EMI: ${money(data.emi_amount)} × ${data.emi_count || selected.tenure_months}.`
       );
+      setCreatedId(selected.id);
       setSelectedId('');
       setEntry(emptyEntry);
       await Promise.all([load(), loadRegisters()]);
@@ -256,6 +259,17 @@ export default function CreateLoan() {
           )}
         </form>
       </section>
+
+      {/* Form ke bahar: upload se loan form submit na ho. */}
+      {(selected?.id || createdId) && (
+        <section className="admin-card staff-list-card">
+          <div className="admin-card-title"><div>
+            <h2>Loan documents</h2>
+            <span>{selected ? selected.application_no : 'Abhi khule loan ke'} · RC, Insurance, HSRP, Disclaimer, Invoice — abhi ya baad me upload karein.</span>
+          </div></div>
+          <LoanDocsPanel key={selected?.id || createdId} loanId={selected?.id || createdId} loadProfile={getLoanProfile} uploadDoc={uploadLoanProfileDocument} parties={['vehicle']} />
+        </section>
+      )}
     </div>
   );
 }
