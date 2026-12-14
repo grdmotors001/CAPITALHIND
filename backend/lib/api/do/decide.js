@@ -20,6 +20,8 @@ export default async function handler(req, res) {
 
 // DO aur Admin dono isi logic se Approve / Hold / Reject karte hain.
 export async function decideApplication(req, res, session, actorType) {
+  // Fail hone par asli database wajah bhi dikhayein (ye sirf Admin / DO dekhte hain).
+  const failed = (e) => sendError(res, 500, `Could not record decision.${e?.message ? ` (${e.message})` : ''}`);
   try {
     const { loan_application_id, decision, remarks } = req.body || {};
 
@@ -41,7 +43,7 @@ export async function decideApplication(req, res, session, actorType) {
       .maybeSingle();
     if (appErr) {
       console.error('[do/decide]', appErr.message);
-      return sendError(res, 500, 'Could not record decision.');
+      return failed(appErr);
     }
     if (!application) return sendError(res, 404, 'Application not found');
     // Purane approved cases (TVR baaki) par bhi DO TVR kar sakta hai.
@@ -80,7 +82,7 @@ export async function decideApplication(req, res, session, actorType) {
       .eq('id', loan_application_id);
     if (updateErr) {
       console.error('[do/decide]', updateErr.message);
-      return sendError(res, 500, 'Could not record decision.');
+      return failed(updateErr);
     }
 
     await notifyGrdLoanStatus({ chfplLoanId: loan_application_id, status: decision });
@@ -99,6 +101,6 @@ export async function decideApplication(req, res, session, actorType) {
     return res.status(200).json({ success: true, message: decision === 'approved' ? `Approved. DO No: ${doNo}` : 'Application rejected.' });
   } catch (err) {
     console.error('[do/decide] unhandled', err);
-    return sendError(res, 500, 'Could not record decision.');
+    return failed(err);
   }
 }

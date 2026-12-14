@@ -2,6 +2,7 @@
 import route_login_0 from '../lib/api/staff/login.js';
 import route_list_tvr_1 from '../lib/api/staff/list-tvr.js';
 import route_submit_tvr_2 from '../lib/api/staff/submit-tvr.js';
+import { checkPermission } from '../lib/api/_lib/permissions.js';
 
 const routes = {
   '/login': route_login_0,
@@ -23,6 +24,8 @@ export default async function handler(req, res) {
       error: `API route not found: ${routePath}`,
     });
   }
+
+  if (!(await checkPermission(req, res, 'staff', routePath))) return;
 
   return route(req, res);
 }

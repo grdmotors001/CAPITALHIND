@@ -398,3 +398,15 @@ export function decideApplication(payload) {
 export function submitTvr(payload) {
   return usersRequest('submit-tvr', { method: 'POST', body: payload });
 }
+
+export function getPermissions({ account_type, id }) {
+  return usersRequest(`permissions?${new URLSearchParams({ account_type, id: String(id) })}`);
+}
+
+export function savePermissions(payload) {
+  return usersRequest('permissions', { method: 'POST', body: payload });
+}
+
+export function getMyPermissions() {
+  return usersRequest('my-permissions');
+}

@@ -12,6 +12,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { getGrdBaseUrl } from '../_lib/grd.js';
+import { checkPermission } from '../_lib/permissions.js';
 
 const PREFIX = () => String(process.env.GRD_HR_BRIDGE_PREFIX || 'integration').replace(/^\/+|\/+$/g, '');
 const trim10 = (v) => String(v || '').replace(/\D/g, '').slice(-10);
@@ -28,6 +29,8 @@ export default async function handler(req, res) {
   const raw = req.query?.path;
   const path = (Array.isArray(raw) ? raw.join('/') : String(raw || '')).replace(/^\/+|\/+$/g, '');
   if (!path) return sendError(res, 404, 'HR route not found');
+
+  if (path !== 'auth/me' && !(await checkPermission(req, res, 'hr', '/'))) return;
 
   try {
     if (path === 'auth/me' && req.method === 'GET') {

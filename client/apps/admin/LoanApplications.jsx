@@ -166,6 +166,9 @@ export default function LoanApplications() {
     ? allColumns.filter(c=>!DO_HIDDEN.includes(c.key))
     : tab==='fe'
     ? FE_KEYS.map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
+    : tab==='bill'
+    // APPROVED DO: Date of Approved, Application No. ke turant baad.
+    ? allColumns.filter(c=>c.key!=='approved_at').flatMap(c=>c.key==='application'?[c,allColumns.find(x=>x.key==='approved_at')]:[c])
     : allColumns;
   return <div className="admin-page">
     <div className="admin-page-head">

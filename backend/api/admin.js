@@ -60,8 +60,13 @@ import route_repo_fe_sync_46 from '../lib/api/admin/repo-fe-sync.js';
 import route_dealer_merge_47 from '../lib/api/admin/dealer-merge.js';
 import route_decide_application_48 from '../lib/api/admin/decide-application.js';
 import route_submit_tvr_49 from '../lib/api/admin/submit-tvr.js';
+import { checkPermission } from '../lib/api/_lib/permissions.js';
+import route_permissions_50 from '../lib/api/admin/permissions.js';
+import route_my_permissions_51 from '../lib/api/admin/my-permissions.js';
 
 const routes = {
+  '/permissions': route_permissions_50,
+  '/my-permissions': route_my_permissions_51,
   '/decide-application': route_decide_application_48,
   '/submit-tvr': route_submit_tvr_49,
   '/applicants': route_applicants_38,
@@ -132,6 +137,8 @@ export default async function handler(req, res) {
   if (!route) {
     return res.status(404).json({ success: false, error: `API route not found: ${routePath}` });
   }
+
+  if (!(await checkPermission(req, res, 'admin', routePath))) return;
 
   return route(req, res);
 }

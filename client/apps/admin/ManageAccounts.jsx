@@ -5,6 +5,7 @@ import {
   listDealers, listUsers, updateDealer, updateUser, listStaff, createStaff, deleteStaff, updateStaffContact, resetPassword,
 } from './api';
 import DealerMerge from './DealerMerge';
+import PermissionModal from './PermissionModal';
 
 const EMPTY = { full_name: '', phone: '', password: '', role: 'field_executive', email: '', dealer_name: '', dealer_code: '' };
 // Tab (URL) -> role. Keys must match the header tabs in adminNav.js.
@@ -29,6 +30,7 @@ export default function ManageAccounts() {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
   const [editing, setEditing] = useState(null);
+  const [permFor, setPermFor] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -154,7 +156,9 @@ export default function ManageAccounts() {
 
     {tab === 'dealers'
       ? <DealerTable loading={loading} rows={shownDealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
-      : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} onToggle={toggleActive} />}
+      : <AccountTable loading={loading} rows={rows} title={role ? `${ROLE_LABELS[role]} Accounts` : 'All Accounts'} onEdit={setEditing} onRemove={remove} onReset={resetPw} onToggle={toggleActive} onPermission={(u) => { clearAlerts(); setPermFor(u); }} />}
+
+    {permFor && <PermissionModal account={permFor} onClose={() => setPermFor(null)} onSaved={(text) => { setPermFor(null); setMessage(text); }} />}
 
     {creating && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={createAccount} autoComplete="off" role="dialog" aria-modal="true" aria-label="Create new account" onKeyDown={e => e.key === 'Escape' && !saving && setCreating(false)}>
       <div className="admin-modal-head"><div><h2>Create New Account</h2><span>Dealer accounts are fetched from GRD and cannot be created here.</span></div><button type="button" aria-label="Close" onClick={() => setCreating(false)} disabled={saving}>×</button></div>
@@ -177,8 +181,8 @@ export default function ManageAccounts() {
   </div>;
 }
 
-function AccountTable({ loading, rows, title, onEdit, onRemove, onReset, onToggle }) {
-  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{title}</h2><span>{loading ? 'Loading…' : `${rows.length} accounts`}</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${u.kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong>{u.is_active === false && <div className="muted">Inactive</div>}</td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell">{u.kind === 'dealer' ? <span className="muted">Fetched from GRD</span> : <><button className="admin-btn small secondary" onClick={() => onEdit(u)}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset(u)}>Reset Password</button>{u.kind === 'user' && !u.is_current && <button className="admin-btn small secondary" onClick={() => onToggle(u)}>{u.is_active ? 'Deactivate' : 'Activate'}</button>}{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove(u)}>Remove</button>}</>}</td></tr>)}</tbody></table></div></section>;
+function AccountTable({ loading, rows, title, onEdit, onRemove, onReset, onToggle, onPermission }) {
+  return <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>{title}</h2><span>{loading ? 'Loading…' : `${rows.length} accounts`}</span></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Role</th><th>Phone / Email</th><th>Added</th><th>Actions</th></tr></thead><tbody>{loading ? <tr><td colSpan="5" className="empty-cell">Loading accounts…</td></tr> : rows.length === 0 ? <tr><td colSpan="5" className="empty-cell">No accounts found.</td></tr> : rows.map(u => <tr key={`${u.kind}-${u.id}`}><td><strong>{u.username || u.full_name}</strong>{u.is_active === false && <div className="muted">Inactive</div>}</td><td><span className={`role-pill ${u.role}`}>{ROLE_LABELS[u.role] || u.role}</span></td><td className="contact-text"><div>{u.contact_mobile || u.phone || <span className="muted">No phone</span>}</div><div>{u.email || <span className="muted">No email</span>}</div></td><td>{String(u.created_at || '').slice(0,10) || '—'}</td><td className="actions-cell">{u.kind === 'dealer' ? <span className="muted">Fetched from GRD</span> : <><button className="admin-btn small secondary" onClick={() => onEdit(u)}>Edit</button><button className="admin-btn small secondary" onClick={() => onReset(u)}>Reset Password</button>{['admin', 'do', 'staff'].includes(u.role) && !u.is_current && <button className="admin-btn small secondary" onClick={() => onPermission(u)}>Permission</button>}{u.kind === 'user' && !u.is_current && <button className="admin-btn small secondary" onClick={() => onToggle(u)}>{u.is_active ? 'Deactivate' : 'Activate'}</button>}{u.is_current ? <span className="you-tag">You</span> : <button className="admin-btn small danger" onClick={() => onRemove(u)}>Remove</button>}</>}</td></tr>)}</tbody></table></div></section>;
 }
 
 function DealerTable({ loading, rows, onEdit, onRemove, onMerged }) {

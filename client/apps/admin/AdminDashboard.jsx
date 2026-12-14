@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { clearCurrentUser } from '../../utils/session';
 import { getPreferredTheme, getStoredSidebarCollapsed, setSidebarCollapsed, setTheme } from '../../utils/theme';
-import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable } from './api';
+import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable, getMyPermissions } from './api';
 import ManageAccounts from './ManageAccounts';
 import AssignApplications from './AssignApplications';
 import CreateLoan from './CreateLoan';
@@ -55,6 +55,11 @@ export default function AdminDashboard() {
     if (next !== collapsed) toggleCollapsed();
   }
   const path = location.pathname;
+  // Jis module ka View band hai wo menu me nahi dikhega (server bhi block karta hai).
+  const [denied, setDenied] = useState([]);
+  useEffect(() => { getMyPermissions().then((d) => setDenied(d.denied || [])).catch(() => {}); }, []);
+  const moduleOf = { 'loan-applications': 'loan_applications', risk: 'collection_risk' };
+  const sections = NAV_SECTIONS.filter((sec) => !denied.includes(`${moduleOf[sec.key] || sec.key}.view`));
   const is = (p) => path === p || path.startsWith(p + '/');
   const [colorId, setColorId] = useState(readSidebarColor);
   const [colorOpen, setColorOpen] = useState(false);
@@ -110,7 +115,7 @@ export default function AdminDashboard() {
           <div className="sb-nav">
             <SbLink to="/app/admin" icon="dashboard" label="Dashboard" active={path === '/app/admin'} />
             {/* Each section's pages are tabs in the top header (see adminNav.js) */}
-            {NAV_SECTIONS.map((sec) => (
+            {sections.map((sec) => (
               <SbLink key={sec.key} to={sectionHome(sec)} icon={sec.icon} label={sec.label} active={sectionActive(sec, path)} />
             ))}
             <SbLink to="/app/admin/attendance" icon="calendar" label="My Attendance" active={is('/app/admin/attendance')} />
@@ -257,7 +262,7 @@ function AdminHome() {
   async function load(){
     setError('');
     try{
-      const [d,r]=await Promise.all([getDashboardStats(),getPaymentReceivable()]);
+      const [d,r]=await Promise.all([getDashboardStats(),getPaymentReceivable().catch(()=>null)]);
       setData(d); setReceivable(r);
     }catch(e){setError(e.message||'Could not load dashboard');}
   }
