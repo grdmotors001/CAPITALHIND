@@ -61,11 +61,11 @@ export default function CustomerLogin() {
       setError('Valid 10-digit mobile number daalein.');
       return;
     }
-    if (!vehicle.trim()) {
-      setError('Vehicle number daalein.');
+    if (!vehicle.trim() && !pan) {
+      setError('Vehicle number ya PAN number mein se koi ek daalein.');
       return;
     }
-    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) {
+    if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) {
       setError('Valid PAN number daalein (e.g. ABCDE1234F).');
       return;
     }
@@ -130,7 +130,7 @@ export default function CustomerLogin() {
           <h1>
             Welcome <span className="accent">Back!</span>
           </h1>
-          <p className="subtitle">Mobile number, vehicle number aur PAN daalein — phir WhatsApp OTP se login karein.</p>
+          <p className="subtitle">Mobile number aur vehicle number ya PAN (koi ek) daalein — phir WhatsApp OTP se login karein.</p>
           <div className="login-divider" />
 
           {pinStage ? (
@@ -168,7 +168,7 @@ export default function CustomerLogin() {
                       autoComplete="off"
                     />
                   </div>
-                  <label htmlFor="c-pan">PAN number</label>
+                  <label htmlFor="c-pan">PAN number <span style={{fontWeight:400,opacity:.7}}>(vehicle ya PAN — koi ek bhi chalega)</span></label>
                   <div className="login-field">
                     <span className="icon">🪪</span>
                     <input
@@ -215,7 +215,7 @@ export default function CustomerLogin() {
                 </form>
               )}
 
-              <p className="hint">Mobile number, vehicle number aur PAN teeno aapki loan application ke record se match hone chahiye.</p>
+              <p className="hint">Mobile number zaroori hai, saath me vehicle number ya PAN (koi ek) loan record se match hona chahiye.</p>
               <p className="login-footnote">
                 Staff / Dealer? <a href="/login">Yahan login karein</a>
               </p>

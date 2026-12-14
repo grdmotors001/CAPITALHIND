@@ -1,7 +1,7 @@
 // POST /api/customer/request-otp
 // Body: { phone, vehicle_no, pan }  — 10-digit Indian mobile number (no country code).
 //
-// Login needs Mobile + Vehicle No. + PAN to match the same customer / loan record
+// Login needs Mobile + (Vehicle No. or PAN) to match the same customer / loan record
 // (checked below) before any OTP is sent.
 
 import bcrypt from 'bcryptjs';
@@ -26,8 +26,8 @@ export default async function handler(req, res) {
     }
     const vehicleNo = normVehicle(vehicle_no);
     const panNo = String(pan || '').trim().toUpperCase();
-    if (!vehicleNo) return sendError(res, 422, 'Vehicle number daalein.');
-    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(panNo)) return sendError(res, 422, 'Valid PAN number daalein (e.g. ABCDE1234F).');
+    if (!vehicleNo && !panNo) return sendError(res, 422, 'Vehicle number ya PAN number mein se koi ek daalein.');
+    if (panNo && !/^[A-Z]{5}\d{4}[A-Z]$/.test(panNo)) return sendError(res, 422, 'Valid PAN number daalein (e.g. ABCDE1234F).');
 
     const supabase = getSupabase();
 
@@ -43,20 +43,26 @@ export default async function handler(req, res) {
       return sendError(res, 429, 'Bahut zyada galat attempts. Kuch der baad try karein.');
     }
 
-    // Mobile + PAN + Vehicle No. teeno ek hi customer / loan ke match hone chahiye.
+    // Mobile zaroori + (Vehicle No. ya PAN) mein se jo diya ho wo ek hi customer / loan se match hona chahiye.
     const { data: profiles } = await supabase
       .from('customer_profiles')
       .select('id, pan')
       .eq('phone', phone);
-    const profileIds = (profiles || []).filter((p) => String(p.pan || '').trim().toUpperCase() === panNo).map((p) => p.id);
+    const profileIds = (profiles || [])
+      .filter((p) => !panNo || String(p.pan || '').trim().toUpperCase() === panNo)
+      .map((p) => p.id);
 
     let matched = false;
     if (profileIds.length) {
-      const { data: loans } = await supabase
-        .from('loan_applications')
-        .select('vehicle_no')
-        .in('customer_id', profileIds);
-      matched = (loans || []).some((l) => normVehicle(l.vehicle_no) === vehicleNo);
+      if (!vehicleNo) {
+        matched = true; // mobile + PAN match
+      } else {
+        const { data: loans } = await supabase
+          .from('loan_applications')
+          .select('vehicle_no')
+          .in('customer_id', profileIds);
+        matched = (loans || []).some((l) => normVehicle(l.vehicle_no) === vehicleNo);
+      }
     }
 
     if (!matched) {
@@ -64,7 +70,7 @@ export default async function handler(req, res) {
         phone, otp_hash: 'x', purpose: 'customer_detail_fail',
         expires_at: new Date(Date.now() + WINDOW_MINUTES * 60 * 1000).toISOString(),
       });
-      return sendError(res, 404, 'Details match nahi hui. Mobile number, vehicle number aur PAN loan record ke hisaab se sahi daalein, ya branch se sampark karein.');
+      return sendError(res, 404, 'Details match nahi hui. Mobile number aur vehicle number / PAN loan record ke hisaab se sahi daalein, ya branch se sampark karein.');
     }
 
     // Rate-limit: max MAX_REQUESTS_PER_WINDOW OTP requests per phone per window.

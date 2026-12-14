@@ -81,7 +81,7 @@ export default function LoanCases(){
  const dt=(v)=>v?String(v).slice(0,10):'—';
  const [docsLoan,setDocsLoan]=useState(null);
  const EDIT_FIELDS=['vehicle_no','chassis_no','engine_no','ledger_no','file_no','file_record_no','hypothecation','do_no','branch','security_type','loan_product','case_type','priority','loan_amount_requested','vehicle_price','down_payment','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','loan_remarks'];
- const toEdit=(l)=>{const o={...l,customer_phone:l.customer_profiles?.phone||'',customer_pan:l.customer_profiles?.pan||'',loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',cheques_qty:l.cheques_qty||0};EDIT_FIELDS.forEach(k=>{o[k]=l[k]??''});['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date'].forEach(k=>{o[k]=String(o[k]||'').slice(0,10)});return o};
+ const toEdit=(l)=>{const o={...l,customer_phone:l.customer_profiles?.phone??l.customer_phone??l.customer?.phone??'',customer_pan:l.customer_profiles?.pan??l.customer?.pan??'',loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',cheques_qty:l.cheques_qty||0};EDIT_FIELDS.forEach(k=>{o[k]=l[k]??''});['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date'].forEach(k=>{o[k]=String(o[k]||'').slice(0,10)});return o};
  const editRow=(l)=>setEditing(toEdit(l));
  const [hpList,setHpList]=useState([]);
  useEffect(()=>{listHP().then(d=>setHpList((d.items||[]).filter(h=>h.is_active!==false))).catch(()=>{})},[]);
@@ -149,7 +149,7 @@ export default function LoanCases(){
           {sec('👤','Customer Login Details',<>
             <div><label>Mobile No.</label><input type="tel" inputMode="numeric" maxLength={10} value={E.customer_phone??''} onChange={e=>setEditing({...E,customer_phone:e.target.value.replace(/\D/g,'').slice(0,10)})} placeholder="10-digit mobile"/></div>
             {txt('PAN No.','customer_pan',{upper:true,ph:'ABCDE1234F'})}
-          </>,'Customer login ke liye Mobile No., PAN aur Vehicle No. teeno sahi bharne zaroori hain.')}
+          </>,'Customer login ke liye Mobile No. zaroori hai, saath me PAN ya Vehicle No. (koi ek) sahi bhara hona chahiye.')}
           {sec('🚗','Vehicle & File Details',<>
             {txt('Vehicle No.','vehicle_no',{upper:true,ph:'e.g. DL10ER1697'})}
             {txt('Chassis No.','chassis_no',{upper:true})}
