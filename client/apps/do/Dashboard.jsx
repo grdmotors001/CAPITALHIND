@@ -107,12 +107,8 @@ export default function DODashboard() {
                         onChange={(e) => setRemarks((r) => ({ ...r, [app.id]: e.target.value }))}
                         style={{ marginBottom: 8, width: '100%' }}
                       />
-                      <div className="muted">TVR: {app.tvr_status === 'verified' ? 'Positive' : app.tvr_status === 'failed' ? 'Negative' : 'Pending'}{app.do_tvr_remarks ? ` — ${app.do_tvr_remarks}` : ''}</div>
+                      <div className="muted">TVR: {app.tvr_status === 'verified' ? 'Positive' : app.tvr_status === 'failed' ? 'Negative' : 'Pending'}{app.tvr_done_by_name ? ` — by ${app.tvr_done_by_name}` : ''}{app.tvr_remarks || app.do_tvr_remarks ? ` — ${app.tvr_remarks || app.do_tvr_remarks}` : ''}</div>
                       {app.do_hold_remarks && <div className="muted">On Hold — {app.do_hold_remarks}</div>}
-                      <div style={{ display: 'flex', gap: 6, margin: '6px 0' }}>
-                        <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'tvr_positive')}>TVR Positive</button>
-                        <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'tvr_negative')}>TVR Negative</button>
-                      </div>
                       {app.application_status === 'fi_done' && <div style={{ display: 'flex', gap: 6 }}>
                         <button className="admin-btn small" disabled={decidingId === app.id || app.tvr_status !== 'verified'} onClick={() => decide(app, 'approved')}>Approve</button>
                         <button className="admin-btn small secondary" disabled={decidingId === app.id} onClick={() => decide(app, 'hold')}>Hold</button>

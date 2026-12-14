@@ -18,13 +18,13 @@ export default async function handler(req, res) {
     const { data, error } = await supabase
       .from('loan_applications')
       .select(`
-        id, application_no, application_status, tvr_status, do_tvr_remarks, do_hold_remarks, loan_amount_requested, tenure_months,
+        id, application_no, application_status, tvr_status, do_tvr_remarks, do_hold_remarks, tvr_remarks, tvr_done_by_name, tvr_done_at, loan_amount_requested, tenure_months,
         customer_profiles ( full_name, phone, address ),
         vehicle_model_master ( model_name ),
         dealer_master ( dealer_name ),
         fi_reports ( visit_date, residence_type, mobile_no, monthly_income, latitude, longitude, remarks, recommendation, created_at )
       `)
-      .or('application_status.eq.fi_done,and(application_status.eq.approved,tvr_status.neq.verified)')
+      .or('and(application_status.eq.fi_done,tvr_status.in.(verified,failed)),and(application_status.eq.approved,tvr_status.eq.submitted)')
       .is('loan_account_no', null)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -42,6 +42,9 @@ export default async function handler(req, res) {
         application_status: row.application_status,
         tvr_status: row.tvr_status,
         do_tvr_remarks: row.do_tvr_remarks,
+        tvr_remarks: row.tvr_remarks ?? row.do_tvr_remarks ?? null,
+        tvr_done_by_name: row.tvr_done_by_name ?? null,
+        tvr_done_at: row.tvr_done_at ?? null,
         do_hold_remarks: row.do_hold_remarks,
         loan_amount_requested: row.loan_amount_requested,
         tenure_months: row.tenure_months,

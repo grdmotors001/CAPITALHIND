@@ -146,3 +146,17 @@ export function requireCashierAuth(req, res) {
     return decoded;
   } catch { sendError(res, 401, 'Session expired. Please login again.'); return null; }
 }
+
+// Staff panel (staff_accounts, role 'staff') — TVR karne ke liye.
+export function requireStaffAuth(req, res) {
+  const header = req.headers['authorization'] || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) { sendError(res, 401, 'Not logged in. Please login again.'); return null; }
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET);
+    if (decoded.type !== 'staff_user' || decoded.role !== 'staff' || !decoded.staff_user_id) {
+      sendError(res, 401, 'Invalid staff session. Please login again.'); return null;
+    }
+    return decoded;
+  } catch { sendError(res, 401, 'Session expired. Please login again.'); return null; }
+}

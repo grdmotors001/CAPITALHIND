@@ -1,8 +1,12 @@
 // Hobby-plan grouped Vercel Function for staff authentication.
 import route_login_0 from '../lib/api/staff/login.js';
+import route_list_tvr_1 from '../lib/api/staff/list-tvr.js';
+import route_submit_tvr_2 from '../lib/api/staff/submit-tvr.js';
 
 const routes = {
   '/login': route_login_0,
+  '/list-tvr': route_list_tvr_1,
+  '/submit-tvr': route_submit_tvr_2,
 };
 
 export default async function handler(req, res) {
