@@ -12,6 +12,7 @@
 
 import { getSupabase } from '../_lib/supabase.js';
 import { signToken, sendError, methodGuard } from '../_lib/auth.js';
+import { customerApprovalBlock } from '../_lib/customerApproval.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
@@ -56,7 +57,7 @@ export default async function handler(req, res) {
     // Already linked to this Google account?
     let { data: user } = await supabase
       .from('users')
-      .select('id, full_name, phone, email, role, is_active')
+      .select('id, full_name, phone, email, role, is_active, approval_status')
       .eq('google_sub', googleSub)
       .maybeSingle();
 
@@ -64,7 +65,7 @@ export default async function handler(req, res) {
       // Same email as an existing customer login or a known loan applicant?
       const { data: byEmail } = await supabase
         .from('users')
-        .select('id, full_name, phone, email, role, is_active')
+        .select('id, full_name, phone, email, role, is_active, approval_status')
         .ilike('email', email)
         .eq('role', 'customer')
         .maybeSingle();
@@ -74,7 +75,7 @@ export default async function handler(req, res) {
           .from('users')
           .update({ google_sub: googleSub, auth_provider: 'google' })
           .eq('id', byEmail.id)
-          .select('id, full_name, phone, email, role, is_active')
+          .select('id, full_name, phone, email, role, is_active, approval_status')
           .single();
         if (linkError) {
           console.error('[customer/google-login] link', linkError.message);
@@ -107,8 +108,9 @@ export default async function handler(req, res) {
             auth_provider: 'google',
             google_sub: googleSub,
             is_active: true,
+            approval_status: 'pending', // admin must approve before first login
           })
-          .select('id, full_name, phone, email, role, is_active')
+          .select('id, full_name, phone, email, role, is_active, approval_status')
           .single();
 
         if (createError) {
@@ -122,6 +124,9 @@ export default async function handler(req, res) {
     if (!user.is_active) {
       return sendError(res, 403, 'Ye account deactivate hai. Branch se sampark karein.');
     }
+
+    const block = customerApprovalBlock(user);
+    if (block) return sendError(res, block.status, block.message, { code: block.code });
 
     const token = signToken({ type: 'app_user', user_id: user.id, role: user.role });
 

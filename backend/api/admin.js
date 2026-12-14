@@ -21,6 +21,7 @@ import route_import_receipts_9 from '../lib/api/admin/import-receipts.js';
 import route_list_approved_loans_9 from '../lib/api/admin/list-approved-loans.js';
 import route_list_loan_applications_10 from '../lib/api/admin/list-loan-applications.js';
 import route_list_users_11 from '../lib/api/admin/list-users.js';
+import route_customer_approvals from '../lib/api/admin/customer-approvals.js';
 import route_loan_cases_12 from '../lib/api/admin/loan-cases.js';
 import route_login_13 from '../lib/api/admin/login.js';
 import route_masters_create_hp_14 from '../lib/api/admin/masters/create-hp.js';
@@ -102,6 +103,7 @@ const routes = {
   '/list-approved-loans': route_list_approved_loans_9,
   '/list-loan-applications': route_list_loan_applications_10,
   '/list-users': route_list_users_11,
+  '/customer-approvals': route_customer_approvals,
   '/loan-cases': route_loan_cases_12,
   '/login': route_login_13,
   '/masters/create-hp': route_masters_create_hp_14,

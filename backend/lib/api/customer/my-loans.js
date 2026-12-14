@@ -8,6 +8,7 @@
 // Balance uses the same rule as /api/admin/payment-receivable: sum(emi_amount - paid_amount).
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { customerApprovalBlock } from '../_lib/customerApproval.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -20,8 +21,11 @@ export default async function handler(req, res) {
   try {
     const s = getSupabase();
 
-    const { data: user, error: ue } = await s.from('users').select('phone').eq('id', session.user_id).maybeSingle();
+    const { data: user, error: ue } = await s.from('users').select('phone, role, approval_status').eq('id', session.user_id).maybeSingle();
     if (ue || !user?.phone) return sendError(res, 404, 'Registered mobile number not found.');
+
+    const block = customerApprovalBlock(user);
+    if (block) return sendError(res, block.status, block.message, { code: block.code });
 
     const { data: profiles, error: pe } = await s.from('customer_profiles').select('id').eq('phone', user.phone);
     if (pe) return sendError(res, 500, 'Could not load customer profile.');

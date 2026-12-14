@@ -9,6 +9,7 @@
 import bcrypt from 'bcryptjs';
 import { getSupabase } from '../_lib/supabase.js';
 import { signToken, sendError, methodGuard } from '../_lib/auth.js';
+import { customerApprovalBlock } from '../_lib/customerApproval.js';
 
 const MAX_ATTEMPTS = 5;
 
@@ -68,7 +69,7 @@ export default async function handler(req, res) {
     // Find-or-create the login account for this phone.
     let { data: user, error: userError } = await supabase
       .from('users')
-      .select('id, full_name, phone, email, role, is_active')
+      .select('id, full_name, phone, email, role, is_active, approval_status')
       .eq('phone', phone)
       .eq('role', 'customer')
       .maybeSingle();
@@ -97,8 +98,9 @@ export default async function handler(req, res) {
           role: 'customer',
           auth_provider: 'otp',
           is_active: true,
+          approval_status: 'pending', // admin must approve before first login
         })
-        .select('id, full_name, phone, email, role, is_active')
+        .select('id, full_name, phone, email, role, is_active, approval_status')
         .single();
 
       if (createError) {
@@ -118,6 +120,9 @@ export default async function handler(req, res) {
     if (!user.is_active) {
       return sendError(res, 403, 'Ye account deactivate hai. Branch se sampark karein.');
     }
+
+    const block = customerApprovalBlock(user);
+    if (block) return sendError(res, block.status, block.message, { code: block.code });
 
     const token = signToken({ type: 'app_user', user_id: user.id, role: user.role });
 

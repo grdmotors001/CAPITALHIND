@@ -18,7 +18,7 @@ export default async function handler(req, res) {
 
     const { data: users, error } = await supabase
       .from('users')
-      .select('id, full_name, phone, email, role, is_active, created_at')
+      .select('id, full_name, phone, email, role, is_active, approval_status, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
