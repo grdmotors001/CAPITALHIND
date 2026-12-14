@@ -6,6 +6,10 @@ export default function AdminHeader() {
   const { pathname } = useLocation();
   const { section } = resolvePage(pathname);
   const repoCounts = useRepoCounts();
+  // Loan Application: page apne status tabs (NEW CASE, AT DO…) yahan upar lagata hai.
+  if (section?.key === 'loan-applications') {
+    return pathname.endsWith('/loan-applications') ? <header className="admin-header"><div id="loan-app-header-tabs" /></header> : null;
+  }
   if (!section || section.tabs.length < 2) return null; // no tab bar for single pages
 
   return (

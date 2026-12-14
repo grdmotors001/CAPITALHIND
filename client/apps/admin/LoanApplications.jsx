@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { listLoanApplicationsPaged, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers, decideApplication, submitTvr } from './api';
 import Workflow from './Workflow';
@@ -46,6 +47,8 @@ const TABS = [
 
 export default function LoanApplications() {
   const [tab,setTab]=useState('assign');
+  const [tabSlot,setTabSlot]=useState(null);
+  useEffect(()=>{setTabSlot(document.getElementById('loan-app-header-tabs'))},[]);
   const [fes,setFes]=useState([]);
   const [pick,setPick]=useState({});
   const [busyId,setBusyId]=useState(null);
@@ -191,13 +194,15 @@ export default function LoanApplications() {
     {notice.text&&<div className={`admin-alert ${notice.type}`}>{notice.text}</div>}
     {list.error&&<div className="admin-alert error">⚠ {list.error}</div>}
 
-    <div className="loan-app-top-tabs" style={{flexWrap:'wrap'}}>
+    {tabSlot&&createPortal(
+    <div className="loan-app-top-tabs" style={{flexWrap:'wrap',margin:0,border:0,borderRadius:0,padding:'8px 24px'}}>
       {TABS.map(([key,label])=>
         <button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);setSort({key:'',dir:'asc'});list.setPage(1)}}>
           {label}<b>{counts[key]??'…'}</b>
         </button>
       )}
-    </div>
+    </div>,
+    tabSlot)}
 
     <section className="admin-card staff-list-card">
       <div className="admin-card-title">

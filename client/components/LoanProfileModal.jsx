@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { downloadDocsAsPdf } from '../utils/docsPdf';
 
 // Customer name par click -> popup:
 //   Applicant / Co-borrower / Guarantor details + saare documents ke thumbnails.
@@ -283,6 +284,29 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
 
+  const [pdfBusy, setPdfBusy] = useState('');
+  const [pdfNote, setPdfNote] = useState(null);
+
+  async function downloadAll() {
+    setPdfNote(null);
+    setPdfBusy('Taiyaar ho raha hai…');
+    try {
+      const d = await loadProfile(loanId); // taaza links (purane 10 min me expire ho jate hain)
+      const all = PARTY_ORDER.flatMap((p) => (d.documents || []).filter((x) => x.party === p));
+      if (!all.length) throw new Error('Koi document upload nahi hua.');
+      const title = (x) => `${d.catalog?.parties?.[x.party] || x.party} - ${x.doc_label}`;
+      const { added, failed } = await downloadDocsAsPdf({
+        docs: all.map((x) => ({ url: x.url, title: title(x) })),
+        fileName: [d.loan?.application_no, d.applicant?.full_name, 'documents'].filter(Boolean).join('_'),
+        onProgress: (i, n) => setPdfBusy(`${i}/${n} jud raha hai…`),
+      });
+      setPdfNote(failed.length
+        ? { type: 'error', text: `PDF me ${added} document jude. Ye NAHI jud paye, alag se download karein: ${failed.join(', ')}` }
+        : { type: 'success', text: `PDF me sabhi ${added} documents jud gaye.` });
+    } catch (e) { setPdfNote({ type: 'error', text: e.message || 'PDF nahi ban paya.' }); }
+    setPdfBusy('');
+  }
+
   const loan = head?.loan;
   return (
     <div role="dialog" aria-modal="true" className="fe-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -292,11 +316,13 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
             <h2>{head?.applicant?.full_name || 'Loan details'}</h2>
             <span>{loan ? `${val(loan.application_no)} · ${val(loan.lifecycle_status || loan.application_status)}${loan.dealer_name ? ` · ${loan.dealer_name}` : ''}` : 'Loading…'}</span>
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!!head?.documents?.length && <button type="button" className="admin-btn" disabled={!!pdfBusy} onClick={downloadAll}>{pdfBusy || '⬇ Sab documents (PDF)'}</button>}
             {onEdit && <button type="button" className="admin-btn" onClick={onEdit}>✎ Edit</button>}
             <button type="button" className="admin-btn secondary" onClick={onClose}>✕ Close</button>
           </div>
         </div>
+        {pdfNote && <div className={`admin-alert ${pdfNote.type}`}>{pdfNote.text}</div>}
         <LoanDocsPanel loanId={loanId} loadProfile={loadProfile} uploadDoc={uploadDoc} showDetails onLoaded={setHead} />
       </div>
     </div>
