@@ -16,7 +16,7 @@ async function request(path,opts={}){const token=localStorage.getItem('chfpl_adm
 export default function LoanCases(){
  const [error,setError]=useState(''),[message,setMessage]=useState(''),[editing,setEditing]=useState(null),[saving,setSaving]=useState(false);
  const [preview,setPreview]=useState(null),[previewLoading,setPreviewLoading]=useState(false);
- const [ledgerExtras,setLedgerExtras]=useState({expenses:[],charges:[]}),[nocOpen,setNocOpen]=useState(false),[nocForm,setNocForm]=useState({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}),[nocSaving,setNocSaving]=useState(false);
+ const [ledgerExtras,setLedgerExtras]=useState({expenses:[],charges:[],people:{}}),[nocOpen,setNocOpen]=useState(false),[nocForm,setNocForm]=useState({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}),[nocSaving,setNocSaving]=useState(false);
  const [importing,setImporting]=useState(false),[importResult,setImportResult]=useState(null);
  // Header tabs: All + sirf wahi Loan Status jinme kam se kam ek case ho (Running, Theft, Legal...).
  const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);
@@ -69,12 +69,12 @@ export default function LoanCases(){
      const loan=(ld.loans||[]).find(x=>String(x.id)===String(row.id))||row;
      const receipts=(rd.receipts||[]).filter(r=>String(r.loan_application_id)===String(row.id));
      setPreview({loan,receipts});
-     setLedgerExtras({expenses:led.expenses||[],charges:led.charges||[]});
+     setLedgerExtras({expenses:led.expenses||[],charges:led.charges||[],people:led.people||{}});
    }catch(e){setPreview({loan:row,receipts:[]});setError(e.message)}finally{setPreviewLoading(false)}
  }
  async function addNocCharge(e){
    e.preventDefault(); if(!preview) return; setNocSaving(true); setError('');
-   try { await request('loan-ledger',{method:'POST',body:{entry_type:'noc_charge',loan_application_id:preview.loan.id,amount:Number(nocForm.amount),date:nocForm.date,charge_name:'NOC Charges',remarks:nocForm.remarks}}); setNocForm({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}); setNocOpen(false); const led=await request(`loan-ledger?loan_application_id=${encodeURIComponent(preview.loan.id)}`); setLedgerExtras({expenses:led.expenses||[],charges:led.charges||[]}); setMessage('NOC charge added to loan ledger.'); } catch(e){setError(e.message)} finally{setNocSaving(false)}
+   try { await request('loan-ledger',{method:'POST',body:{entry_type:'noc_charge',loan_application_id:preview.loan.id,amount:Number(nocForm.amount),date:nocForm.date,charge_name:'NOC Charges',remarks:nocForm.remarks}}); setNocForm({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}); setNocOpen(false); const led=await request(`loan-ledger?loan_application_id=${encodeURIComponent(preview.loan.id)}`); setLedgerExtras({expenses:led.expenses||[],charges:led.charges||[],people:led.people||{}}); setMessage('NOC charge added to loan ledger.'); } catch(e){setError(e.message)} finally{setNocSaving(false)}
  }
  async function save(e){e.preventDefault();setSaving(true);setError('');try{await request('loan-cases',{method:'POST',body:editing});setMessage('Loan case updated.');setEditing(null);await load()}catch(e){setError(e.message)}finally{setSaving(false)}}
 

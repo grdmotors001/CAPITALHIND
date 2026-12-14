@@ -2,6 +2,30 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 
+// DO approval karne wale ka aur TVR karne wale ka naam (print ke liye).
+async function loanPeople(s, loanId) {
+  const out = { approved_by_name: null, tvr_by_name: null };
+  try {
+    const [{ data: loan }, { data: hist }] = await Promise.all([
+      s.from('loan_applications').select('approved_by, tvr_done_by_name').eq('id', loanId).maybeSingle(),
+      s.from('application_status_history').select('to_status, remarks, changed_by, created_at')
+        .eq('loan_application_id', loanId).or('to_status.eq.approved,remarks.ilike.TVR*').order('created_at', { ascending: true }),
+    ]);
+    const rows = hist || [];
+    const lastApproval = [...rows].reverse().find((h) => h.to_status === 'approved' && h.changed_by);
+    const lastTvr = [...rows].reverse().find((h) => /^TVR/i.test(h.remarks || '') && h.changed_by);
+    const ids = [...new Set([lastApproval?.changed_by, lastTvr?.changed_by].filter(Boolean))];
+    const names = {};
+    if (ids.length) {
+      const { data: users } = await s.from('users').select('id, full_name').in('id', ids);
+      (users || []).forEach((u) => { names[u.id] = u.full_name; });
+    }
+    out.approved_by_name = (lastApproval && names[lastApproval.changed_by]) || loan?.approved_by || null;
+    out.tvr_by_name = loan?.tvr_done_by_name || (lastTvr && names[lastTvr.changed_by]) || null;
+  } catch (e) { console.warn('[admin/loan-ledger] people lookup:', e.message || e); }
+  return out;
+}
+
 export default async function handler(req, res) {
   const session = requireAdminAuth(req, res);
   if (!session) return;
@@ -14,7 +38,8 @@ export default async function handler(req, res) {
       if (Number.isInteger(loanId)) { expenseQuery.eq('loan_application_id', loanId); chargeQuery.eq('loan_application_id', loanId); }
       const [{ data: expenses, error: eErr }, { data: charges, error: cErr }] = await Promise.all([expenseQuery, chargeQuery]);
       if (eErr || cErr) return sendError(res, 500, 'Could not load loan ledger entries.');
-      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [] });
+      const people = Number.isInteger(loanId) ? await loanPeople(s, loanId) : null;
+      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [], people });
     }
     if (req.method !== 'POST') return sendError(res, 405, 'Method not allowed');
     const b = req.body || {};
