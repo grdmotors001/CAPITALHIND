@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listLoanApplicationsPaged, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers } from './api';
+import { listLoanApplicationsPaged, getLoanProfile, uploadLoanProfileDocument, assignFieldExecutive, listUsers, decideApplication, submitTvr } from './api';
 import Workflow from './Workflow';
 import QuickEdit from './QuickEdit';
 import LoanProfileModal from '../../components/LoanProfileModal';
@@ -20,7 +20,7 @@ const statusFor = (a) => {
   if (s === 'approved' && tvr === 'hold') return { key:'tvr', label:'TVR On Hold', cls:'staff' };
   if (s === 'approved' && tvr === 'failed') return { key:'tvr', label:'TVR Failed', cls:'staff' };
   if (s === 'approved' && tvr === 'verified') return { key:'ready', label:'TVR Verified — Ready for Disbursement', cls:'field_executive' };
-  if (s === 'approved') return { key:'bill', label:'Pending for Bill', cls:'field_executive' };
+  if (s === 'approved') return { key:'bill', label:'Approved DO', cls:'field_executive' };
   return { key:'other', label:s.replaceAll('_',' ') || 'Pending', cls:'staff' };
 };
 
@@ -34,7 +34,7 @@ const TABS = [
   ['fe','AT FE','Field Executive ke paas'],
   ['do','AT DO','TVR ke baad DO approval'],
   ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
-  ['bill','PENDING FOR BILL','Approved, disbursement baaki'],
+  ['bill','APPROVED DO','Approved, disbursement baaki'],
   ['expired','DO EXPIRED','30 din me disburse nahi hua'],
   ['rejected','REJECTED','Rejected applications'],
   ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
@@ -74,6 +74,32 @@ export default function LoanApplications() {
     finally{setBusyId(null)}
   }
 
+  const [remarks,setRemarks]=useState({});
+
+  // AT DO: approved / hold / rejected.  AT TVR: positive / negative.
+  async function act(a,decision){
+    const isTvr=decision==='positive'||decision==='negative';
+    const note=String(remarks[a.id]||'').trim();
+    if(!note&&decision!=='approved'){setNotice({type:'error',text:`${a.application_no}: Remark likhna zaroori hai.`});return}
+    const name={approved:'APPROVE',hold:'HOLD',rejected:'REJECT',positive:'TVR POSITIVE',negative:'TVR NEGATIVE'}[decision];
+    if(!window.confirm(`${a.application_no}: ${name} karein?`))return;
+    setBusyId(a.id);setNotice({type:'',text:''});
+    try{
+      const d=await (isTvr?submitTvr:decideApplication)({loan_application_id:a.id,decision,remarks:note});
+      setNotice({type:'success',text:`${a.application_no}: ${d.message||'Saved.'}`});
+      setRemarks(r=>{const n={...r};delete n[a.id];return n});
+      list.reload();
+    }catch(e){setNotice({type:'error',text:e.message})}
+    finally{setBusyId(null)}
+  }
+
+  const actionCell=(a,buttons)=><div style={{minWidth:230}}>
+    <input placeholder="Remark" maxLength={500} style={{width:'100%',marginBottom:6}} value={remarks[a.id]||''} onChange={e=>setRemarks(r=>({...r,[a.id]:e.target.value}))}/>
+    <div style={{display:'flex',gap:6}}>
+      {buttons.map(([decision,label,cls])=><button key={decision} type="button" className={`admin-btn small ${cls}`} disabled={busyId===a.id} onClick={()=>act(a,decision)}>{label}</button>)}
+    </div>
+  </div>;
+
   const allColumns=[
     {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}</>},
     {key:'customer',label:'Customer',render:a=><>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></>},
@@ -108,15 +134,23 @@ export default function LoanApplications() {
     ...(tab==='assign'?[]:[{key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)}]),
     ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
     ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
+    ...(tab==='do'?[{key:'do_action',label:'Action',locked:true,render:a=>a.application_status==='fi_done'
+      ? <>{actionCell(a,[['approved','Approve',''],['hold','Hold','secondary'],['rejected','Reject','danger']])}{a.do_hold_remarks&&<div className="muted">On Hold — {a.do_hold_remarks}</div>}</>
+      : <span className="muted">Pehle se approved · TVR review DO panel me</span>}]:[]),
+    ...(tab==='tvr'?[{key:'tvr_action',label:'Action',locked:true,render:a=>actionCell(a,[['positive','Positive',''],['negative','Negative','danger']])}]:[]),
     ...(tab==='bill'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
       ? <span className="muted">View only</span>
-      : statusFor(a).key==='bill'
+      : ['bill','ready'].includes(statusFor(a).key)
         ? <Link className="admin-btn small" to="/app/admin/create-loan">Open / Start EMI</Link>
         : null}]:[]),
   ];
   // AT FE tab: only these columns, in this order, all visible by default.
   const FE_KEYS=['application','customer','dealer','vehicle','loan_amount_requested','cibil_score','fe','assigned_at','created_at'];
-  const columns=tab==='fe'
+  // AT DO tab me ye columns nahi chahiye.
+  const DO_HIDDEN=['do_valid','status','loan_account_no','submitted_at'];
+  const columns=tab==='do'
+    ? allColumns.filter(c=>!DO_HIDDEN.includes(c.key))
+    : tab==='fe'
     ? FE_KEYS.map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
     : allColumns;
   return <div className="admin-page">

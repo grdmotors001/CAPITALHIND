@@ -65,32 +65,41 @@ export default async function handler(req, res) {
       ? 'dealer_master!inner ( dealer_name, dealer_code, grd_dealer_id )'
       : 'dealer_master ( dealer_name, dealer_code, grd_dealer_id )';
 
-    let query = supabase
-      .from('loan_applications')
-      .select(`
+    const searchIds = q ? await customerIdsMatching(supabase, q) : [];
+
+    // Naye columns (migration 0043 / 0044) abhi DB me na hon tab bhi list chalti rahe.
+    const OPTIONAL_COLS = 'tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks,';
+    const buildQuery = (optionalCols) => {
+      let query = supabase
+        .from('loan_applications')
+        .select(`
         id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
         loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
-        loan_account_no, case_status, lifecycle_status, approval_valid_until, tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, vehicle_model_id, vehicle_price, down_payment,
+        loan_account_no, case_status, lifecycle_status, approval_valid_until, ${optionalCols} vehicle_model_id, vehicle_price, down_payment,
         ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
         fi_reports ( recommendation, remarks, created_at )
       `, { count: 'exact' });
 
-    if (grdOnly) query = query.not('dealer_master.grd_dealer_id', 'is', null);
-    query = applyTab(query, tab);
+      if (grdOnly) query = query.not('dealer_master.grd_dealer_id', 'is', null);
+      query = applyTab(query, tab);
 
-    if (q) {
-      const ids = await customerIdsMatching(supabase, q);
-      const parts = [`application_no.ilike.%${q}%`, `physical_register_serial_no.ilike.%${q}%`];
-      if (ids.length) parts.push(`customer_id.in.(${ids.join(',')})`);
-      query = query.or(parts.join(','));
+      if (q) {
+        const parts = [`application_no.ilike.%${q}%`, `physical_register_serial_no.ilike.%${q}%`];
+        if (searchIds.length) parts.push(`customer_id.in.(${searchIds.join(',')})`);
+        query = query.or(parts.join(','));
+      }
+
+      query = query.order('created_at', { ascending: false });
+      return pg.hasPage ? query.range(pg.from, pg.to) : query.limit(200);
+    };
+
+    let { data, count, error } = await buildQuery(OPTIONAL_COLS);
+    if (error && /column|does not exist|schema cache/i.test(error.message || '')) {
+      console.warn('[admin/list-loan-applications] optional columns missing, retrying without them:', error.message);
+      ({ data, count, error } = await buildQuery(''));
     }
-
-    query = query.order('created_at', { ascending: false });
-    query = pg.hasPage ? query.range(pg.from, pg.to) : query.limit(200);
-
-    const { data, count, error } = await query;
     if (error) {
       console.error('[admin/list-loan-applications]', error.message);
       return sendError(res, 500, 'Could not load applications');
@@ -124,6 +133,7 @@ export default async function handler(req, res) {
         tvr_remarks: row.tvr_remarks ?? null,
         tvr_done_by_name: row.tvr_done_by_name ?? null,
         tvr_done_at: row.tvr_done_at ?? null,
+        do_hold_remarks: row.do_hold_remarks ?? null,
         vehicle_model_id: row.vehicle_model_id ?? null,
         vehicle_price: row.vehicle_price ?? null,
         down_payment: row.down_payment ?? null,

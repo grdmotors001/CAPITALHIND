@@ -58,8 +58,12 @@ import route_collection_risk_44 from '../lib/api/admin/collection-risk.js';
 import route_import_repo_cases_45 from '../lib/api/admin/import-repo-cases.js';
 import route_repo_fe_sync_46 from '../lib/api/admin/repo-fe-sync.js';
 import route_dealer_merge_47 from '../lib/api/admin/dealer-merge.js';
+import route_decide_application_48 from '../lib/api/admin/decide-application.js';
+import route_submit_tvr_49 from '../lib/api/admin/submit-tvr.js';
 
 const routes = {
+  '/decide-application': route_decide_application_48,
+  '/submit-tvr': route_submit_tvr_49,
   '/applicants': route_applicants_38,
   '/expense-master': route_expense_master_39,
   '/loan-ledger': route_loan_ledger_40,

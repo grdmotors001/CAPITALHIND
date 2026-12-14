@@ -389,3 +389,11 @@ export const getRiskConfig = () => collectionRiskRequest('GET', { view: 'config'
 export const updateRiskConfig = (patch) => collectionRiskRequest('POST', null, { action: 'update-config', ...patch });
 export const createRestructureRequest = (body) => collectionRiskRequest('POST', null, body);
 export const decideRestructureRequest = (id, status, remarks) => collectionRiskRequest('PATCH', null, { id, status, remarks });
+
+export function decideApplication(payload) {
+  return usersRequest('decide-application', { method: 'POST', body: payload });
+}
+
+export function submitTvr(payload) {
+  return usersRequest('submit-tvr', { method: 'POST', body: payload });
+}

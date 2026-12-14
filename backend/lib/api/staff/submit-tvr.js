@@ -8,6 +8,16 @@ export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
   const session = requireStaffAuth(req, res);
   if (!session) return;
+  return saveTvr(req, res, async (s) => {
+    const { data: staff, error } = await s.from('staff_accounts').select('id, username, is_active').eq('id', session.staff_user_id).maybeSingle();
+    if (error) throw error;
+    if (!staff || !staff.is_active) return null;
+    return { type: 'staff', userId: null, staffId: staff.id, name: staff.username };
+  });
+}
+
+// Staff aur Admin dono ka TVR isi logic se save hota hai.
+export async function saveTvr(req, res, getActor) {
   try {
     const { loan_application_id, decision, remarks } = req.body || {};
     const id = Number(loan_application_id);
@@ -17,9 +27,8 @@ export default async function handler(req, res) {
     if (!note) return sendError(res, 422, 'Remark likhna zaroori hai.');
 
     const s = getSupabase();
-    const { data: staff, error: stErr } = await s.from('staff_accounts').select('id, username, is_active').eq('id', session.staff_user_id).maybeSingle();
-    if (stErr) throw stErr;
-    if (!staff || !staff.is_active) return sendError(res, 401, 'Staff account active nahi hai.');
+    const actor = await getActor(s);
+    if (!actor) return sendError(res, 401, 'Account active nahi hai.');
 
     const { data: app, error: appErr } = await s.from('loan_applications')
       .select('id, application_status, tvr_status, tvr_done_by_name').eq('id', id).maybeSingle();
@@ -36,8 +45,8 @@ export default async function handler(req, res) {
       tvr_status: decision === 'positive' ? 'verified' : 'failed',
       tvr_remarks: note,
       do_tvr_remarks: note, // DO panel isi field se remark dikhata hai
-      tvr_done_by_staff_id: staff.id,
-      tvr_done_by_name: staff.username,
+      tvr_done_by_staff_id: actor.staffId,
+      tvr_done_by_name: actor.name,
       tvr_done_at: new Date().toISOString(),
     }).eq('id', id);
     if (upErr) {
@@ -47,8 +56,8 @@ export default async function handler(req, res) {
 
     await s.from('application_status_history').insert({
       loan_application_id: id, from_status: app.application_status, to_status: app.application_status,
-      changed_by: null, changed_by_type: 'staff',
-      remarks: `TVR ${decision.toUpperCase()} by ${staff.username}: ${note}`,
+      changed_by: actor.userId, changed_by_type: actor.type,
+      remarks: `TVR ${decision.toUpperCase()} by ${actor.name}: ${note}`,
     });
 
     return res.status(200).json({ success: true, message: decision === 'positive' ? 'TVR Positive save ho gaya.' : 'TVR Negative save ho gaya.' });

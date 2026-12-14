@@ -15,6 +15,11 @@ export default async function handler(req, res) {
   const session = requireUserAuth(req, res, ['do']);
   if (!session) return;
 
+  return decideApplication(req, res, session, 'do');
+}
+
+// DO aur Admin dono isi logic se Approve / Hold / Reject karte hain.
+export async function decideApplication(req, res, session, actorType) {
   try {
     const { loan_application_id, decision, remarks } = req.body || {};
 
@@ -57,7 +62,7 @@ export default async function handler(req, res) {
       if (error) throw error;
       await supabase.from('application_status_history').insert({
         loan_application_id, from_status: application.application_status, to_status: application.application_status,
-        changed_by: session.user_id, changed_by_type: 'do', remarks: `${decision.replace('_', ' ').toUpperCase()}: ${remarks}`,
+        changed_by: session.user_id, changed_by_type: actorType, remarks: `${decision.replace('_', ' ').toUpperCase()}: ${remarks}`,
       });
       return res.status(200).json({ success: true, message: isTvr ? 'TVR saved.' : 'Case hold par hai.' });
     }
@@ -85,7 +90,7 @@ export default async function handler(req, res) {
       from_status: 'fi_done',
       to_status: decision,
       changed_by: session.user_id,
-      changed_by_type: 'do',
+      changed_by_type: actorType,
       remarks: decision === 'approved'
         ? `${remarks || ''}${remarks ? ' · ' : ''}Approval valid for 30 days`
         : (remarks || null),
