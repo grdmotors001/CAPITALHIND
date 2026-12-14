@@ -27,10 +27,12 @@ export const DOC_SLOTS = {
   ],
   co_borrower: [
     ['photo', 'Photo'], ['aadhaar_front', 'Aadhaar front'], ['aadhaar_back', 'Aadhaar back'], ['pan', 'PAN'],
+    ['house_photo', 'House photo'],
   ],
   guarantor: [
     ['photo', 'Photo'], ['aadhaar_front', 'Aadhaar front'], ['aadhaar_back', 'Aadhaar back'],
     ['voter_front', 'Voter ID front'], ['voter_back', 'Voter ID back'], ['electricity_bill', 'Electricity bill'], ['pan', 'PAN'],
+    ['house_photo', 'House photo'],
   ],
   fe: [['fir_form', 'Field Investigation Report'], ['fe_supporting', 'Other FE papers']],
   vehicle: [

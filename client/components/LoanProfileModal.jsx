@@ -85,6 +85,7 @@ function Thumb({ doc, onOpen }) {
 }
 
 const LIVE_TYPES = ['photo', 'house_photo'];
+const BTN = { border: '1px solid currentColor', borderRadius: 8, padding: '2px 9px', marginLeft: 6, display: 'inline-block' };
 
 function Slot({ label, type, docs, onOpen, onPick, busy }) {
   return (
@@ -92,14 +93,14 @@ function Slot({ label, type, docs, onOpen, onPick, busy }) {
       <div className="lp-slot-label">
         <span className={docs.length ? '' : 'muted'}>{label}</span>
         {onPick && (
-          <label className="lp-plus" title="Upload">
+          <label className="lp-plus" title="Upload" style={BTN}>
             {busy ? '…' : '＋'}
             <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
           </label>
         )}
         {onPick && LIVE_TYPES.includes(type) && (
-          <label className="lp-plus" title="Live photo (camera)">
+          <label className="lp-plus" title="Live photo (camera)" style={BTN}>
             📷
             <input type="file" accept="image/*" capture="environment" hidden disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f, { live: true }); }} />
@@ -163,38 +164,36 @@ function Lightbox({ list, index, setIndex, onClose, onReplace, busy }) {
   );
 }
 
-export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClose, onEdit }) {
+// Documents + live photos (aur optionally details). Popup aur FI form dono me use hota hai.
+//   parties: kin parties ke documents dikhane hain (default: sab)
+//   showDetails: applicant/co-borrower/guarantor ke detail cards bhi dikhana
+export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_ORDER, showDetails = false, onLoaded }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [box, setBox] = useState(-1);
 
   const load = useCallback(async () => {
-    try { setData(await loadProfile(loanId)); setError(''); }
+    try { const d = await loadProfile(loanId); setData(d); setError(''); if (onLoaded) onLoaded(d); }
     catch (e) { setError(e.message || 'Could not load details'); }
-  }, [loadProfile, loanId]);
+  }, [loadProfile, loanId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape' && box < 0) onClose(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose, box]);
 
   const docs = data?.documents || [];
-  const flat = useMemo(() => PARTY_ORDER.flatMap((p) => docs.filter((d) => d.party === p)), [docs]);
+  const flat = useMemo(() => parties.flatMap((p) => docs.filter((d) => d.party === p)), [docs, parties]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sections = useMemo(() => {
     if (!data?.catalog) return [];
-    const { parties, slots } = data.catalog;
-    return PARTY_ORDER.map((party) => {
+    const { parties: titles, slots } = data.catalog;
+    return parties.map((party) => {
       const base = (slots[party] || []).map(([type, label]) => ({ type, label }));
       const known = new Set(base.map((s) => s.type));
       const extra = [...new Set(docs.filter((d) => d.party === party && !known.has(d.doc_type)).map((d) => d.doc_type))]
         .map((type) => ({ type, label: docs.find((d) => d.doc_type === type)?.doc_label || type }));
-      return { party, title: parties[party], slots: [...base, ...extra] };
+      return { party, title: titles[party], slots: [...base, ...extra] };
     });
-  }, [data, docs]);
+  }, [data, docs, parties]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function upload(party, type, original, opts = {}) {
     setBusy(party + ':' + type);
@@ -217,68 +216,89 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
   const hasCo = !!data?.co_borrower;
 
   return (
+    <>
+      {error && <div className="admin-alert error">⚠ {error}</div>}
+      {!data && !error && <div className="empty-cell">Loading…</div>}
+
+      {data && (
+        <>
+          {showDetails && (
+            <>
+              <div className="lp-card lp-grid">
+                <Field label="Loan amount">{money(loan.loan_amount_requested)}</Field>
+                <Field label="Tenure">{loan.tenure_months ? `${loan.tenure_months} months` : '—'}</Field>
+                <Field label="Vehicle">{val(loan.vehicle_model)}</Field>
+                <Field label="Vehicle no">{val(loan.vehicle_no)}</Field>
+                <Field label="FE">{val(loan.fi_executive_name)}</Field>
+                <Field label="FI / TVR">{val(loan.fi_status)} / {val(loan.tvr_status)}</Field>
+              </div>
+
+              <PersonCard title="Applicant" p={data.applicant} />
+              {hasCo && <PersonCard title="Co-borrower" p={data.co_borrower} />}
+              {data.guarantors.length === 0
+                ? <div className="muted lp-card">Guarantor ki detail abhi nahi hai.</div>
+                : data.guarantors.map((g, i) => (
+                  <PersonCard key={g.id || i} title={data.guarantors.length > 1 ? `Guarantor ${i + 1}` : 'Guarantor'} p={g} />
+                ))}
+            </>
+          )}
+
+          <h3 className="kyc-section-title" style={{ marginTop: showDetails ? 18 : 0 }}>Documents <span>({docs.length} uploaded · sab optional)</span></h3>
+          {uploadDoc && <div className="muted" style={{ marginBottom: 8 }}>📷 se camera khulta hai (live photo) · ＋ se file chunein · kisi document par click karke Replace / Retake karein.</div>}
+          {sections.map((sec) => {
+            if (sec.party === 'co_borrower' && !hasCo && !docs.some((d) => d.party === 'co_borrower')) return null;
+            const waiting = sec.party === 'vehicle' && !loan.approved;
+            return (
+              <div key={sec.party} className={`lp-card${waiting ? ' lp-waiting' : ''}`}>
+                <h3 className="kyc-section-title">
+                  {sec.title}
+                  {waiting && <span> — approval / invoice ke baad upload honge</span>}
+                </h3>
+                <div className="lp-slots">
+                  {sec.slots.map((s) => (
+                    <Slot key={s.type} type={s.type} label={s.label}
+                      docs={docs.filter((d) => d.party === sec.party && d.doc_type === s.type)}
+                      busy={busy === `${sec.party}:${s.type}`}
+                      onPick={uploadDoc ? (f, o) => upload(sec.party, s.type, f, o) : null}
+                      onOpen={(d) => setBox(flat.findIndex((x) => x.id === d.id))} />
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </>
+      )}
+      {box >= 0 && <Lightbox list={flat} index={box} setIndex={setBox} onClose={() => setBox(-1)} busy={!!busy}
+        onReplace={uploadDoc ? async (d, f, o) => { await upload(d.party, d.doc_type, f, { ...o, replaceId: d.id }); setBox(-1); } : null} />}
+    </>
+  );
+}
+
+export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClose, onEdit }) {
+  const [head, setHead] = useState(null);
+
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape' && !document.querySelector('.lp-lightbox')) onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+
+  const loan = head?.loan;
+  return (
     <div role="dialog" aria-modal="true" className="fe-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="fe-collection-modal lp-modal" onClick={(e) => e.stopPropagation()}>
         <div className="admin-card-title">
           <div>
-            <h2>{data?.applicant?.full_name || 'Loan details'}</h2>
+            <h2>{head?.applicant?.full_name || 'Loan details'}</h2>
             <span>{loan ? `${val(loan.application_no)} · ${val(loan.lifecycle_status || loan.application_status)}${loan.dealer_name ? ` · ${loan.dealer_name}` : ''}` : 'Loading…'}</span>
           </div>
-          <div style={{display:'flex',gap:8}}>
+          <div style={{ display: 'flex', gap: 8 }}>
             {onEdit && <button type="button" className="admin-btn" onClick={onEdit}>✎ Edit</button>}
             <button type="button" className="admin-btn secondary" onClick={onClose}>✕ Close</button>
           </div>
         </div>
-
-        {error && <div className="admin-alert error">⚠ {error}</div>}
-        {!data && !error && <div className="empty-cell">Loading…</div>}
-
-        {data && (
-          <>
-            <div className="lp-card lp-grid">
-              <Field label="Loan amount">{money(loan.loan_amount_requested)}</Field>
-              <Field label="Tenure">{loan.tenure_months ? `${loan.tenure_months} months` : '—'}</Field>
-              <Field label="Vehicle">{val(loan.vehicle_model)}</Field>
-              <Field label="Vehicle no">{val(loan.vehicle_no)}</Field>
-              <Field label="FE">{val(loan.fi_executive_name)}</Field>
-              <Field label="FI / TVR">{val(loan.fi_status)} / {val(loan.tvr_status)}</Field>
-            </div>
-
-            <PersonCard title="Applicant" p={data.applicant} />
-            {hasCo && <PersonCard title="Co-borrower" p={data.co_borrower} />}
-            {data.guarantors.length === 0
-              ? <div className="muted lp-card">Guarantor ki detail abhi nahi hai.</div>
-              : data.guarantors.map((g, i) => (
-                <PersonCard key={g.id || i} title={data.guarantors.length > 1 ? `Guarantor ${i + 1}` : 'Guarantor'} p={g} />
-              ))}
-
-            <h3 className="kyc-section-title" style={{ marginTop: 18 }}>Documents <span>({docs.length} uploaded · sab optional)</span></h3>
-            {sections.map((sec) => {
-              if (sec.party === 'co_borrower' && !hasCo && !docs.some((d) => d.party === 'co_borrower')) return null;
-              const waiting = sec.party === 'vehicle' && !loan.approved;
-              return (
-                <div key={sec.party} className={`lp-card${waiting ? ' lp-waiting' : ''}`}>
-                  <h3 className="kyc-section-title">
-                    {sec.title}
-                    {waiting && <span> — approval / invoice ke baad upload honge</span>}
-                  </h3>
-                  <div className="lp-slots">
-                    {sec.slots.map((s) => (
-                      <Slot key={s.type} type={s.type} label={s.label}
-                        docs={docs.filter((d) => d.party === sec.party && d.doc_type === s.type)}
-                        busy={busy === `${sec.party}:${s.type}`}
-                        onPick={uploadDoc ? (f, o) => upload(sec.party, s.type, f, o) : null}
-                        onOpen={(d) => setBox(flat.findIndex((x) => x.id === d.id))} />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </>
-        )}
+        <LoanDocsPanel loanId={loanId} loadProfile={loadProfile} uploadDoc={uploadDoc} showDetails onLoaded={setHead} />
       </div>
-      {box >= 0 && <Lightbox list={flat} index={box} setIndex={setBox} onClose={() => setBox(-1)} busy={!!busy}
-        onReplace={uploadDoc ? async (d, f, o) => { await upload(d.party, d.doc_type, f, { ...o, replaceId: d.id }); setBox(-1); } : null} />}
     </div>
   );
 }

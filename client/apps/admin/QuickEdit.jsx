@@ -39,6 +39,16 @@ const QE_CSS = `
 .qe-field input:focus,.qe-field select:focus{outline:none;border-color:var(--maroon,#1f6b3a);box-shadow:0 0 0 3px rgba(31,107,58,.14)}
 .qe-field.wide{grid-column:1/-1}
 .qe-foot{position:sticky;bottom:0;z-index:3;display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;background:var(--surface,#fff);border-top:1px solid var(--line,#e2d9f2)}
+.qe-acc{border:1px solid var(--line,#e2d9f2);border-radius:12px;margin-top:12px;overflow:hidden;background:var(--surface,#fff)}
+.qe-acc-bar{display:flex;align-items:center;gap:8px;padding-right:12px;background:var(--bg,#f6f1fb)}
+.qe-acc-head{flex:1;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.qe-acc-head b{font-size:13px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--maroon-heading,#1f6b3a);white-space:nowrap}
+.qe-acc-head small{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-soft,#6b6478);font-size:12px}
+.qe-chev{display:inline-block;transition:transform .18s;font-size:12px}
+.qe-acc.open .qe-chev{transform:rotate(90deg)}
+.qe-acc-body{padding:16px;border-top:1px solid var(--line,#e2d9f2)}
+.qe-tools{display:flex;justify-content:flex-end;gap:14px;margin-top:6px}
+.qe-tools button{border:0;background:transparent;color:var(--maroon,#1f6b3a);font-weight:700;font-size:12px;cursor:pointer}
 .qe-rm{border:0;background:transparent;color:#a71919;font-weight:700;font-size:12px;cursor:pointer}
 @media(max-width:640px){.qe-grid{grid-template-columns:1fr}.qe-top,.qe-body,.qe-foot{padding-left:16px;padding-right:16px}}
 `;
@@ -61,6 +71,8 @@ export default function QuickEdit({ row, onClose, onSaved }) {
   const [model, setModel] = useState({ id: row.vehicle_model_id ? String(row.vehicle_model_id) : '', name: row.vehicle_model || '' });
   const [cb, setCb] = useState(blank(CO_FIELDS));
   const [gs, setGs] = useState([]);
+  const [open, setOpen] = useState({});
+  const toggle = (k) => setOpen((p) => ({ ...p, [k]: !p[k] }));
 
   useEffect(() => {
     listDealers().then((d) => setDealers(d.dealers || [])).catch((e) => setError(e.message));
@@ -83,7 +95,17 @@ export default function QuickEdit({ row, onClose, onSaved }) {
   const set = (k, val) => setF((p) => ({ ...p, [k]: val }));
   const field = (label, control, wide) => <div className={`qe-field${wide ? ' wide' : ''}`}><label>{label}</label>{control}</div>;
   const input = (k, label, type = 'text') => field(label, <input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />);
-  const head = (t, extra) => <h3 className="qe-sec"><span>{t}</span>{extra}</h3>;
+  const section = (k, title, summary, body, extra) => (
+    <div className={`qe-acc${open[k] ? ' open' : ''}`} key={k}>
+      <div className="qe-acc-bar">
+        <button type="button" className="qe-acc-head" aria-expanded={!!open[k]} onClick={() => toggle(k)}>
+          <span className="qe-chev">▶</span><b>{title}</b><small>{summary}</small>
+        </button>
+        {extra}
+      </div>
+      {open[k] && <div className="qe-acc-body"><div className="qe-grid">{body}</div></div>}
+    </div>
+  );
   const render = (fields, obj, onChange) => fields.map(([k, label, type = 'text', wide]) => (
     <div key={k} style={{ display: 'contents' }}>{field(label, <input type={type} value={obj[k]} onChange={(e) => onChange(k, e.target.value)} />, wide)}</div>
   ));
@@ -121,12 +143,15 @@ export default function QuickEdit({ row, onClose, onSaved }) {
     <div className="qe-body">
       {error && <div className="admin-alert error">⚠ {error}</div>}
       {loading && <div className="admin-alert">Details load ho rahi hain…</div>}
-      <div className="qe-grid">
-        {head('Applicant')}
+      <div className="qe-tools">
+        <button type="button" onClick={() => setOpen(Object.fromEntries(['applicant', 'vehicle', 'co', ...gs.map((_, i) => `g${i}`)].map((k) => [k, true])))}>Sab kholo</button>
+        <button type="button" onClick={() => setOpen({})}>Sab band karo</button>
+      </div>
+      {section('applicant', 'Applicant', [app.full_name, app.phone].filter(Boolean).join(' · ') || '—', <>
         {render(APPLICANT_FIELDS, app, (k, val) => setApp((p) => ({ ...p, [k]: val })))}
         {field(`Dealer (abhi: ${row.dealer_name || '—'})`, <select value={f.grd_dealer_id} onChange={(e) => set('grd_dealer_id', e.target.value)}><option value="">Change nahi karna</option>{dealers.map((d) => <option key={d.id} value={d.grd_dealer_id}>{d.dealer_name}</option>)}</select>, true)}
-
-        {head('Vehicle & Loan')}
+      </>)}
+      {section('vehicle', 'Vehicle & Loan', [model.name, f.loan_amount_requested ? `₹${Number(f.loan_amount_requested).toLocaleString('en-IN')}` : '', f.tenure_months ? `${f.tenure_months} months` : ''].filter(Boolean).join(' · ') || '—', <>
         {field('Old / New', <select value={f.vehicle_condition} onChange={(e) => set('vehicle_condition', e.target.value)}><option value="">Select…</option><option value="new">New</option><option value="old">Old</option></select>)}
         {field('Vehicle Model', <select value={model.id} onChange={(e) => pickModel(e.target.value)}>
           <option value="">{model.name ? `${model.name} (current)` : 'Select…'}</option>
@@ -136,17 +161,12 @@ export default function QuickEdit({ row, onClose, onSaved }) {
         {input('vehicle_price', 'Vehicle Price (₹)', 'number')}{input('down_payment', 'Down Payment (₹)', 'number')}
         {input('loan_amount_requested', 'Loan Amount (₹)', 'number')}{input('tenure_months', 'Tenure (months)', 'number')}
         {input('vehicle_no', 'Vehicle No.')}{input('chassis_no', 'Chassis No.')}
-
-        {head('Co-borrower')}
-        {render(CO_FIELDS, cb, (k, val) => setCb((p) => ({ ...p, [k]: val })))}
-
-        {gs.map((g, i) => <div key={g.id ?? `new-${i}`} style={{ display: 'contents' }}>
-          {head(`Guarantor ${i + 1}${g.id ? '' : ' (new)'}`, !g.id && <button type="button" className="qe-rm" onClick={() => setGs(gs.filter((_, j) => j !== i))}>Remove</button>)}
-          {render(G_FIELDS, g, (k, val) => setGs(gs.map((x, j) => (j === i ? { ...x, [k]: val } : x))))}
-        </div>)}
-        {!loading && gs.length === 0 && <div className="muted" style={{ gridColumn: '1 / -1' }}>Koi guarantor nahi hai.</div>}
-        <div style={{ gridColumn: '1 / -1' }}><button type="button" className="admin-btn small secondary" onClick={() => setGs([...gs, blankG()])}>＋ Guarantor add karein</button></div>
-      </div>
+      </>)}
+      {section('co', 'Co-borrower', cb.full_name || 'Add nahi hua', render(CO_FIELDS, cb, (k, val) => setCb((p) => ({ ...p, [k]: val }))))}
+      {gs.map((g, i) => section(`g${i}`, `Guarantor ${i + 1}${g.id ? '' : ' (new)'}`, [g.full_name, g.phone].filter(Boolean).join(' · ') || 'Naya', render(G_FIELDS, g, (k, val) => setGs(gs.map((x, j) => (j === i ? { ...x, [k]: val } : x)))),
+        !g.id && <button type="button" className="qe-rm" onClick={() => setGs(gs.filter((_, j) => j !== i))}>Remove</button>))}
+      {!loading && gs.length === 0 && <div className="muted" style={{ marginTop: 12 }}>Koi guarantor nahi hai.</div>}
+      <div style={{ marginTop: 12 }}><button type="button" className="admin-btn small secondary" onClick={() => { setGs([...gs, blankG()]); setOpen((p) => ({ ...p, [`g${gs.length}`]: true })); }}>＋ Guarantor add karein</button></div>
     </div>
     <div className="qe-foot">
       <button type="button" className="admin-btn secondary" onClick={onClose}>Cancel</button>
