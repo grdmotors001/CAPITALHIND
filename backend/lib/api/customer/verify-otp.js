@@ -102,7 +102,14 @@ export default async function handler(req, res) {
         .single();
 
       if (createError) {
-        console.error('[customer/verify-otp] user create', createError.message);
+        console.error('[customer/verify-otp] user create', createError.code, createError.message);
+        if (createError.code === '23505') {
+          return sendError(
+            res,
+            409,
+            'Ye mobile number staff/admin account se registered hai, customer login nahi ho sakta. Branch se sampark karein.'
+          );
+        }
         return sendError(res, 500, 'Account create nahi ho paya. Please try again.');
       }
       user = created;
