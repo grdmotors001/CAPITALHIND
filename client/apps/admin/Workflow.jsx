@@ -1,6 +1,6 @@
 export const statusLabel = s => String(s || 'draft').replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
 
-const FLOW = ['Application', 'FI', 'DO', 'TVR', 'Approved', 'Create Loan', 'EMI Active'];
+const FLOW = ['Application', 'FI', 'TVR', 'DO', 'Approved', 'Create Loan', 'EMI Active'];
 
 function flowState(app) {
   const status = String(app.application_status || '').toLowerCase();
@@ -8,6 +8,7 @@ function flowState(app) {
   const lifecycle = String(app.lifecycle_status || '').toLowerCase();
   if (status === 'rejected') return { current: 'Application', next: 'Rejected', rejected: true };
   if (['draft','submitted','fi_pending'].includes(status)) return { current: 'FI', next: 'FI / Assignment' };
+  if (status === 'fi_done' && tvr !== 'verified') return { current: 'TVR', next: 'TVR Verification' };
   if (status === 'fi_done') return { current: 'DO', next: 'DO / Approval' };
   if (['approved','sanctioned'].includes(status) && tvr !== 'verified') return { current: 'TVR', next: 'TVR Verification' };
   if (['approved','sanctioned'].includes(status) && tvr === 'verified' && lifecycle !== 'active') return { current: 'Create Loan', next: 'Create Loan & Start EMI' };

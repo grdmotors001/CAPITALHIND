@@ -33,9 +33,9 @@ function applyTab(query, tab) {
     case 'fe':
       return open().in('application_status', ['fi_pending', 'submitted']).not('assigned_fe_id', 'is', null);
     case 'do':
-      return open().or(`application_status.eq.fi_done,and(application_status.eq.approved,tvr_status.eq.submitted,or(${valid}))`);
+      return open().or(`and(application_status.eq.fi_done,tvr_status.eq.verified),and(application_status.eq.approved,tvr_status.eq.submitted,or(${valid}))`);
     case 'tvr':
-      return open().eq('application_status', 'approved').in('tvr_status', ['hold', 'failed']).or(valid);
+      return open().or(`and(application_status.eq.fi_done,or(tvr_status.is.null,tvr_status.neq.verified)),and(application_status.eq.approved,tvr_status.in.(hold,failed),or(${valid}))`);
     case 'bill':
       return open().eq('application_status', 'approved').not('tvr_status', 'in', '(submitted,hold,failed)').or(valid);
     case 'expired':

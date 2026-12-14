@@ -14,7 +14,8 @@ const statusFor = (a) => {
   if (s === 'disbursed') return { key:'disbursed', label:'Disbursed', cls:'field_executive' };
   if (['approved','sanctioned'].includes(s) && !a.loan_account_no && a.approval_valid_until && a.approval_valid_until < new Date().toISOString().slice(0,10)) return { key:'expired', label:'DO Expired', cls:'staff' };
   if (s === 'fi_pending' || s === 'submitted') return { key:'fe', label:'Pending at FE', cls:'staff' };
-  if (s === 'fi_done') return { key:'do', label:'Pending at DO', cls:'staff' };
+  if (s === 'fi_done' && tvr === 'verified') return { key:'do', label:'Pending at DO', cls:'staff' };
+  if (s === 'fi_done') return { key:'tvr', label:tvr === 'failed' ? 'TVR Failed' : 'Pending at TVR', cls:'staff' };
   if (s === 'approved' && tvr === 'submitted') return { key:'do', label:'Pending at DO — TVR', cls:'staff' };
   if (s === 'approved' && tvr === 'hold') return { key:'tvr', label:'TVR On Hold', cls:'staff' };
   if (s === 'approved' && tvr === 'failed') return { key:'tvr', label:'TVR Failed', cls:'staff' };
@@ -31,8 +32,8 @@ const TABS = [
   ['assign','ASSIGN PENDING','Kise assign karna hai'],
   ['pending','ALL PENDING','Saari pending applications (rejected nahi)'],
   ['fe','AT FE','Field Executive ke paas'],
-  ['do','AT DO','Disbursement Officer ke paas'],
-  ['tvr','AT TVR','TVR hold / failed'],
+  ['do','AT DO','TVR ke baad DO approval'],
+  ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
   ['bill','PENDING FOR BILL','Approved, disbursement baaki'],
   ['expired','DO EXPIRED','30 din me disburse nahi hua'],
   ['rejected','REJECTED','Rejected applications'],
