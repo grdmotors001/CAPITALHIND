@@ -16,6 +16,8 @@ export default function CustomerLogin() {
   const navigate = useNavigate();
   const [step, setStep] = useState('phone'); // 'phone' | 'code'
   const [phone, setPhone] = useState('');
+  const [vehicle, setVehicle] = useState('');
+  const [pan, setPan] = useState('');
   const [code, setCode] = useState('');
   const [resendIn, setResendIn] = useState(0);
   const [error, setError] = useState('');
@@ -59,13 +61,21 @@ export default function CustomerLogin() {
       setError('Valid 10-digit mobile number daalein.');
       return;
     }
+    if (!vehicle.trim()) {
+      setError('Vehicle number daalein.');
+      return;
+    }
+    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) {
+      setError('Valid PAN number daalein (e.g. ABCDE1234F).');
+      return;
+    }
     if (step === 'phone' && !captchaRef.current?.validate()) {
       setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
       return;
     }
     setLoading(true);
     try {
-      const res = await requestCustomerOtp(phone);
+      const res = await requestCustomerOtp(phone, vehicle, pan);
       setInfo(res.message || 'OTP bhej diya gaya hai.');
       setStep('code');
       setResendIn(RESEND_SECONDS);
@@ -120,7 +130,7 @@ export default function CustomerLogin() {
           <h1>
             Welcome <span className="accent">Back!</span>
           </h1>
-          <p className="subtitle">Apne registered mobile number par WhatsApp OTP se login karein.</p>
+          <p className="subtitle">Mobile number, vehicle number aur PAN daalein — phir WhatsApp OTP se login karein.</p>
           <div className="login-divider" />
 
           {pinStage ? (
@@ -144,6 +154,30 @@ export default function CustomerLogin() {
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
                       placeholder="10-digit mobile number"
                       autoComplete="tel"
+                    />
+                  </div>
+                  <label htmlFor="c-vehicle">Vehicle number</label>
+                  <div className="login-field">
+                    <span className="icon">🚗</span>
+                    <input
+                      id="c-vehicle"
+                      type="text"
+                      value={vehicle}
+                      onChange={(e) => setVehicle(e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 15))}
+                      placeholder="e.g. DL10ER1697"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <label htmlFor="c-pan">PAN number</label>
+                  <div className="login-field">
+                    <span className="icon">🪪</span>
+                    <input
+                      id="c-pan"
+                      type="text"
+                      value={pan}
+                      onChange={(e) => setPan(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+                      placeholder="ABCDE1234F"
+                      autoComplete="off"
                     />
                   </div>
                   <Captcha ref={captchaRef} />
@@ -181,7 +215,7 @@ export default function CustomerLogin() {
                 </form>
               )}
 
-              <p className="hint">Sirf wahi mobile number kaam karega jo aapki loan application mein register hai.</p>
+              <p className="hint">Mobile number, vehicle number aur PAN teeno aapki loan application ke record se match hone chahiye.</p>
               <p className="login-footnote">
                 Staff / Dealer? <a href="/login">Yahan login karein</a>
               </p>

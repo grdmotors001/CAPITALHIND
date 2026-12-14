@@ -1,11 +1,8 @@
 // POST /api/customer/request-otp
-// Body: { phone }  — 10-digit Indian mobile number, no country code.
+// Body: { phone, vehicle_no, pan }  — 10-digit Indian mobile number (no country code).
 //
-// Only phone numbers that already exist in `customer_profiles` (i.e. a
-// dealer has actually filed a loan application for this person) can log in.
-// This stops a random phone number from self-registering a customer
-// account. If your business wants open self-signup instead, remove the
-// customer_profiles lookup below.
+// Login needs Mobile + Vehicle No. + PAN to match the same customer / loan record
+// (checked below) before any OTP is sent.
 
 import bcrypt from 'bcryptjs';
 import { getSupabase } from '../_lib/supabase.js';
@@ -15,38 +12,59 @@ import { sendOtpSms, generateOtp } from '../_lib/sms.js';
 const OTP_TTL_MINUTES = 5;
 const MAX_REQUESTS_PER_WINDOW = 3;
 const WINDOW_MINUTES = 10;
+const MAX_DETAIL_FAILS = 5;
+const normVehicle = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
 
   try {
-    const { phone } = req.body || {};
+    const { phone, vehicle_no, pan } = req.body || {};
 
     if (!phone || !/^[6-9]\d{9}$/.test(phone)) {
       return sendError(res, 422, 'Valid 10-digit mobile number required');
     }
+    const vehicleNo = normVehicle(vehicle_no);
+    const panNo = String(pan || '').trim().toUpperCase();
+    if (!vehicleNo) return sendError(res, 422, 'Vehicle number daalein.');
+    if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(panNo)) return sendError(res, 422, 'Valid PAN number daalein (e.g. ABCDE1234F).');
 
     const supabase = getSupabase();
 
-    // Must belong to a known customer (loan filed by a dealer) OR an
-    // already-provisioned customer login account.
-    const { data: knownProfile } = await supabase
+    // Too many wrong detail attempts for this phone -> temporarily block (stops guessing PAN / vehicle).
+    const failStart = new Date(Date.now() - WINDOW_MINUTES * 60 * 1000).toISOString();
+    const { count: failCount } = await supabase
+      .from('otp_codes')
+      .select('id', { count: 'exact', head: true })
+      .eq('phone', phone)
+      .eq('purpose', 'customer_detail_fail')
+      .gte('created_at', failStart);
+    if ((failCount || 0) >= MAX_DETAIL_FAILS) {
+      return sendError(res, 429, 'Bahut zyada galat attempts. Kuch der baad try karein.');
+    }
+
+    // Mobile + PAN + Vehicle No. teeno ek hi customer / loan ke match hone chahiye.
+    const { data: profiles } = await supabase
       .from('customer_profiles')
-      .select('id')
-      .eq('phone', phone)
-      .limit(1)
-      .maybeSingle();
+      .select('id, pan')
+      .eq('phone', phone);
+    const profileIds = (profiles || []).filter((p) => String(p.pan || '').trim().toUpperCase() === panNo).map((p) => p.id);
 
-    const { data: knownUser } = await supabase
-      .from('users')
-      .select('id')
-      .eq('phone', phone)
-      .eq('role', 'customer')
-      .limit(1)
-      .maybeSingle();
+    let matched = false;
+    if (profileIds.length) {
+      const { data: loans } = await supabase
+        .from('loan_applications')
+        .select('vehicle_no')
+        .in('customer_id', profileIds);
+      matched = (loans || []).some((l) => normVehicle(l.vehicle_no) === vehicleNo);
+    }
 
-    if (!knownProfile && !knownUser) {
-      return sendError(res, 404, 'Ye mobile number hamare records mein nahi mila. Apne dealer ya branch se sampark karein.');
+    if (!matched) {
+      await supabase.from('otp_codes').insert({
+        phone, otp_hash: 'x', purpose: 'customer_detail_fail',
+        expires_at: new Date(Date.now() + WINDOW_MINUTES * 60 * 1000).toISOString(),
+      });
+      return sendError(res, 404, 'Details match nahi hui. Mobile number, vehicle number aur PAN loan record ke hisaab se sahi daalein, ya branch se sampark karein.');
     }
 
     // Rate-limit: max MAX_REQUESTS_PER_WINDOW OTP requests per phone per window.

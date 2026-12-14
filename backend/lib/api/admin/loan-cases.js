@@ -21,7 +21,7 @@ export default async function handler(req,res){
    let query=s.from('loan_applications').select(`id,application_no,loan_account_no,application_status,case_status,cibil_report,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,approved_at,approval_valid_until,disbursement_date,disbursed_amount,
       hypothecation,do_no,engine_no,loan_remarks,security_type,loan_product,case_type,priority,branch,vehicle_price,down_payment,case_received_date,fi_send_date,fi_received_date,fi_status,fi_executive_name,sanction_date,approved_by,file_received_date,file_check_date,
       interest_rate,interest_amount,principal_amount,emi_no,emi_amount,vehicle_registration_date,
-      loan_amount_requested,tenure_months,created_at,customer_profiles(full_name,phone,address,city,state,pincode),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`,{count:'exact'}).not('loan_account_no','is',null);
+      loan_amount_requested,tenure_months,created_at,customer_profiles(id,full_name,phone,pan,address,city,state,pincode),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`,{count:'exact'}).not('loan_account_no','is',null);
    if(caseStatus)query=query.eq('case_status',caseStatus);
    if(q){
     const ids=await customerIdsMatching(s,q);
@@ -66,6 +66,16 @@ export default async function handler(req,res){
     const {count}=await s.from('emi_schedule').select('id',{count:'exact',head:true}).eq('loan_application_id',loan_application_id);
     if(count>0)return sendError(res,422,'Is loan ka EMI schedule ban chuka hai, isliye loan amount / tenure / interest / EMI yahan se nahi badal sakte.');
    }
+  }
+  // ---- Customer mobile / PAN (customer_profiles) — login ke liye ye details chahiye ----
+  if(has('customer_phone')||has('customer_pan')){
+   const cp={};
+   if(has('customer_phone')&&String(b.customer_phone||'').trim()){const ph=String(b.customer_phone??'').replace(/\D/g,'').slice(-10);if(!/^[6-9]\d{9}$/.test(ph))return sendError(res,422,'Valid 10-digit mobile number daalein.');cp.phone=ph;}
+   if(has('customer_pan')){const pn=String(b.customer_pan??'').trim().toUpperCase();if(pn&&!/^[A-Z]{5}\d{4}[A-Z]$/.test(pn))return sendError(res,422,'PAN format galat hai (e.g. ABCDE1234F).');cp.pan=pn||null;}
+   const {data:ln,error:le}=await s.from('loan_applications').select('customer_id').eq('id',loan_application_id).maybeSingle();
+   if(le||!ln?.customer_id)return sendError(res,500,'Could not load customer.');
+   const {error:ce2}=await s.from('customer_profiles').update(cp).eq('id',ln.customer_id);
+   if(ce2){console.error('[admin/loan-cases] customer update',ce2.message);return sendError(res,500,'Could not update customer mobile / PAN.');}
   }
   const {data,error}=await s.from('loan_applications').update(update).eq('id',loan_application_id).not('loan_account_no','is',null).select('id,loan_account_no,case_status,ledger_no,vehicle_seized_at').single();
   if(error)return sendError(res,500,'Could not update loan case.');

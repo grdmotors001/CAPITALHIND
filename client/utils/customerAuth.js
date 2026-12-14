@@ -19,8 +19,8 @@ async function postJson(path, body) {
   return data;
 }
 
-export function requestCustomerOtp(phone) {
-  return postJson('request-otp', { phone });
+export function requestCustomerOtp(phone, vehicle_no, pan) {
+  return postJson('request-otp', { phone, vehicle_no, pan });
 }
 
 export async function verifyCustomerOtp(phone, otp) {

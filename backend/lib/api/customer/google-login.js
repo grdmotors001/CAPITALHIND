@@ -17,6 +17,9 @@ export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
 
   try {
+    // Customer login now needs Mobile + Vehicle No. + PAN (see request-otp). Google sign-in skips that check, so it is switched off.
+    return sendError(res, 403, 'Google login band hai. Mobile number, vehicle number aur PAN se OTP login karein.');
+    // eslint-disable-next-line no-unreachable
     const { credential } = req.body || {};
     if (!credential) {
       return sendError(res, 422, 'Google credential missing');

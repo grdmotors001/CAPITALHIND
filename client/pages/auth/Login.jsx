@@ -295,11 +295,7 @@ export default function Login() {
             <button
               type="button"
               className={`login-tab ${mode === 'otp' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('otp');
-                setError('');
-                setInfo('');
-              }}
+              onClick={() => navigate('/customer-login')}
             >
               📱 Customer Login
             </button>
