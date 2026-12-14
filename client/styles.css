@@ -2213,3 +2213,19 @@ body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
 .rc-table table{width:100%;border-collapse:collapse;min-width:560px}
 .rc-table th,.rc-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
 .rc-table th{font-size:10px;text-transform:uppercase;color:var(--maroon-heading)}
+
+/* Unified tab header (same look as Loan Application tabs): flat bold uppercase tabs, active = filled pill */
+.admin-shell .admin-header{background:var(--soft,#f3eefb)}
+.admin-shell .admin-subnav{gap:8px;padding:8px 24px;align-items:center}
+.admin-shell .admin-subnav a{border:0;background:transparent;color:var(--text,var(--ink));font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.2px;padding:11px 16px;border-radius:9px;cursor:pointer;white-space:nowrap}
+.admin-shell .admin-subnav a:hover{background:rgba(255,255,255,.7);color:var(--text,var(--ink));border:0}
+.admin-shell .admin-subnav a.active{background:var(--maroon,#8b1238);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.admin-shell .admin-subnav a span{margin-left:7px;font-size:12px;opacity:.85}
+html[data-theme="dark"] .admin-shell .admin-header{background:var(--surface)}
+html[data-theme="dark"] .admin-shell .admin-subnav a{background:transparent;border:0;color:var(--ink)}
+html[data-theme="dark"] .admin-shell .admin-subnav a:hover{background:rgba(255,255,255,.08)}
+html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--maroon);color:#0f1115}
+/* Loan Application bar sits inside the header: no extra box */
+.admin-shell .loan-app-top-tabs{background:transparent;border:0;padding:8px 24px}
+.admin-shell .loan-app-top-tabs button{text-transform:uppercase;font-size:13px;letter-spacing:.2px}
+@media(max-width:850px){.admin-shell .admin-subnav,.admin-shell .loan-app-top-tabs{padding:8px 16px}}
