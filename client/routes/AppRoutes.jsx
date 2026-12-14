@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 
 import Login from '../pages/auth/Login';
+import CustomerLogin from '../pages/auth/CustomerLogin';
 import MyAttendance from '../pages/MyAttendance';
 import RoleGuard from './RoleGuard';
 import { ROLE_KEYS } from '../utils/roleRedirect';
@@ -30,6 +31,8 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/customer-login" element={<CustomerLogin />} />
+        <Route path="/my-account" element={<CustomerLogin />} />
         <Route path="/" element={<Navigate to="/login" replace />} />
 
         {/* --- Role-based apps --- */}

@@ -23,7 +23,8 @@
 // numbers or want the OTP-storage/rate-limiting handled for you instead of
 // the otp_codes table below.
 
-const PROVIDER = (process.env.SMS_PROVIDER || 'console').toLowerCase();
+// SMS_PROVIDER not set but WhatsApp env vars present -> use WhatsApp automatically.
+const PROVIDER = (process.env.SMS_PROVIDER || (process.env.WHATSAPP_TOKEN ? 'whatsapp' : 'console')).toLowerCase();
 
 export async function sendOtpSms(phone, otp) {
   switch (PROVIDER) {
@@ -31,6 +32,8 @@ export async function sendOtpSms(phone, otp) {
       return sendViaMsg91(phone, otp);
     case 'twilio':
       return sendViaTwilio(phone, otp);
+    case 'whatsapp':
+      return sendViaWhatsApp(phone, otp);
     default:
       // Dev fallback — no SMS provider configured yet.
       console.log(`[sms:console] OTP for ${phone} is ${otp} (SMS_PROVIDER not set — this is only logged, not sent)`);
@@ -97,6 +100,46 @@ async function sendViaTwilio(phone, otp) {
     throw new Error(data.message || 'Twilio send failed');
   }
   return { ok: true, provider: 'twilio' };
+}
+
+// WhatsApp Cloud API (Meta) — approved "Authentication" template.
+// Env (same names as the GRD app):
+//   SMS_PROVIDER=whatsapp  (optional if WHATSAPP_TOKEN is set)
+//   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OTP_TEMPLATE, WHATSAPP_OTP_LANG (default en)
+async function sendViaWhatsApp(phone, otp) {
+  const token = process.env.WHATSAPP_TOKEN;
+  const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const template = process.env.WHATSAPP_OTP_TEMPLATE;
+  if (!token || !phoneId || !template) {
+    throw new Error('WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_OTP_TEMPLATE env vars are not set');
+  }
+
+  const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: `91${phone}`,
+      type: 'template',
+      template: {
+        name: template,
+        language: { code: process.env.WHATSAPP_OTP_LANG || 'en' },
+        components: [
+          { type: 'body', parameters: [{ type: 'text', text: otp }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: otp }] },
+        ],
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    console.error('[whatsapp-otp]', res.status, t.slice(0, 300));
+    let why = '';
+    try { const j = JSON.parse(t); why = String(j?.error?.message || ''); } catch (_) {}
+    throw new Error('WhatsApp OTP send failed' + (why ? `: ${why.slice(0, 200)}` : ''));
+  }
+  return { ok: true, provider: 'whatsapp' };
 }
 
 export function generateOtp() {
