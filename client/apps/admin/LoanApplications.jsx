@@ -25,6 +25,7 @@ const statusFor = (a) => {
   return { key:'other', label:s.replaceAll('_',' ') || 'Pending', cls:'staff' };
 };
 
+const label = s => String(s||'').charAt(0).toUpperCase()+String(s||'').slice(1);
 const fmt = v => v ? new Date(v).toLocaleDateString('en-IN') : '—';
 const inr = v => `₹${Number(v||0).toLocaleString('en-IN')}`;
 const daysLeft = d => Math.round((new Date(d) - new Date(new Date().toISOString().slice(0,10))) / 86400000);
@@ -37,6 +38,7 @@ const TABS = [
   ['hold','HOLD','DO ne hold kiye hue cases'],
   ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
   ['bill','APPROVED DO','Approved, disbursement baaki'],
+  ['loan','LOAN','EMI start ho chuke loans (Loan Register me bhi)'],
   ['expired','DO EXPIRED','30 din me disburse nahi hua'],
   ['rejected','REJECTED','Rejected applications'],
   ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
@@ -118,15 +120,15 @@ export default function LoanApplications() {
       <button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Assigning…':'Assign'}</button>
     </div>}]:[]),
     ...(tab==='pending'?[{key:'workflow',label:'Workflow',render:a=><Workflow app={a}/>}]:[]),
-    ...(tab==='bill'?[{key:'approved_at',label:'Date of Approved',render:a=>fmt(a.approved_at)}]:[]),
+    ...(['bill','loan'].includes(tab)?[{key:'approved_at',label:'Date of Approved',render:a=>fmt(a.approved_at)}]:[]),
     ...(tab==='hold'?[{key:'hold_remarks',label:'Hold Remark',render:a=>a.do_hold_remarks||'—'}]:[]),
     ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'}]),
-    ...(['pending','do','hold','tvr'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">Pending</span>}}]:[]),
+    ...(['pending','do','hold','tvr','bill','loan'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">Pending</span>}}]:[]),
     ...(tab==='assign'?[]:[{key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}}]),
     ...(tab==='assign'?[]:[{key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'}]),
     ...(tab==='assign'?[]:[{key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true}]),
     ...(tab==='assign'?[]:[{key:'fi_remarks',label:'FI Remarks',defaultHidden:true}]),
-    ...(tab==='assign'?[]:[{key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true}]),
+    ...(tab==='assign'?[]:[{key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true,render:a=>a.loan_account_no?<strong>{a.loan_account_no}</strong>:'—'}]),
     ...(tab==='assign'?[]:[{key:'fe',label:'FE',render:a=>tab==='fe'&&!isGrd
       ? (()=>{const cur=a.assigned_fe_id?String(a.assigned_fe_id):'';const sel=pick[a.id]?.fe??cur;const changed=sel&&sel!==cur;
           return <div style={{display:'flex',gap:6,alignItems:'center'}}>
@@ -138,7 +140,9 @@ export default function LoanApplications() {
             {changed&&<><button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Saving…':'Reassign'}</button>
               <button type="button" className="admin-btn small secondary" onClick={()=>setPick(p=>{const n={...p};delete n[a.id];return n})}>✕</button></>}
           </div>})()
-      : (a.assigned_fe_name||'Not assigned')}]),
+      : tab==='bill'||tab==='loan'
+        ? <>{a.fi_recommendation&&<span className={`role-pill ${a.fi_recommendation==='positive'?'field_executive':'staff'}`}>{label(a.fi_recommendation)}</span>}<div className="muted">{a.assigned_fe_name||'Not assigned'}</div></>
+        : (a.assigned_fe_name||'Not assigned')}]),
     ...(tab==='assign'?[]:[{key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)}]),
     ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
     ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
@@ -158,6 +162,8 @@ export default function LoanApplications() {
   ];
   // AT FE tab: only these columns, in this order, all visible by default.
   const FE_KEYS=['application','customer','dealer','vehicle','loan_amount_requested','cibil_score','fe','assigned_at','created_at'];
+  const BILL_KEYS=['application','approved_at','customer','dealer','vehicle','loan_amount_requested','do_valid','cibil_score','fi_remarks','fe','tvr_info','action'];
+  const LOAN_KEYS=['loan_account_no','application','approved_at','customer','dealer','vehicle','loan_amount_requested','cibil_score','fi_remarks','fe','tvr_info'];
   const SORT_KEYS={application:'application',customer:'customer',dealer:'dealer',vehicle:'vehicle',loan_amount_requested:'amount',approved_at:'approved_at',do_valid:'do_valid',tvr_info:'tvr',status:'status',workflow:'status',cibil_score:'cibil',fi_recommendation:'fi_recommendation',fi_remarks:'fi_remarks',loan_account_no:'loan_account_no',fe:'fe',assigned_at:'assigned_at',submitted_at:'submitted_at',created_at:'created_at',hold_remarks:'hold_remarks'};
   allColumns.forEach(c=>{if(SORT_KEYS[c.key])c.sortKey=SORT_KEYS[c.key]});
   // AT DO tab me ye columns nahi chahiye.
@@ -166,9 +172,8 @@ export default function LoanApplications() {
     ? allColumns.filter(c=>!DO_HIDDEN.includes(c.key))
     : tab==='fe'
     ? FE_KEYS.map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
-    : tab==='bill'
-    // APPROVED DO: Date of Approved, Application No. ke turant baad.
-    ? allColumns.filter(c=>c.key!=='approved_at').flatMap(c=>c.key==='application'?[c,allColumns.find(x=>x.key==='approved_at')]:[c])
+    : tab==='bill'||tab==='loan'
+    ? (tab==='bill'?BILL_KEYS:LOAN_KEYS).map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
     : allColumns;
   return <div className="admin-page">
     <div className="admin-page-head">
@@ -210,8 +215,8 @@ export default function LoanApplications() {
       </div>
 
       <DataTable
-        key={tab==='assign'||tab==='fe'?tab:'o'}
-        storageKey={tab==='assign'?'chfpl:cols:loan-app-assign':tab==='fe'?'chfpl:cols:loan-app-fe':'chfpl:cols:loan-app-v2'}
+        key={['assign','fe','bill','loan'].includes(tab)?tab:'o'}
+        storageKey={['assign','fe','bill','loan'].includes(tab)?`chfpl:cols:loan-app-${tab}`:'chfpl:cols:loan-app-v2'}
         columns={columns}
         sort={sort}
         onSort={toggleSort}

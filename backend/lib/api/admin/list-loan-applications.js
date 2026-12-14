@@ -62,6 +62,8 @@ function applyTab(query, tab) {
       return open().or(`and(application_status.eq.fi_done,or(tvr_status.is.null,tvr_status.neq.verified)),and(application_status.eq.approved,tvr_status.in.(hold,failed),or(${valid}))`);
     case 'bill':
       return open().eq('application_status', 'approved').not('tvr_status', 'in', '(submitted,hold,failed)').or(valid);
+    case 'loan':
+      return query.not('loan_account_no', 'is', null);
     case 'expired':
       return open().in('application_status', ['approved', 'sanctioned']).lt('approval_valid_until', today);
     case 'rejected':
@@ -185,7 +187,7 @@ export default async function handler(req, res) {
     let counts = null;
     if (pg.hasPage) {
       const head = () => supabase.from('loan_applications').select('id', { count: 'exact', head: true });
-      const keys = ['assign', 'pending', 'fe', 'do', 'hold', 'tvr', 'bill', 'expired', 'rejected'];
+      const keys = ['assign', 'pending', 'fe', 'do', 'hold', 'tvr', 'bill', 'loan', 'expired', 'rejected'];
       const results = await Promise.all([
         ...keys.map((k) => applyTab(head(), k)),
         supabase.from('loan_applications')

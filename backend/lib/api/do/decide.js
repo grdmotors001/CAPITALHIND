@@ -3,7 +3,7 @@
 // Approves or rejects a loan application that has a completed FI report.
 // DO-only (JWT).
 // Body: { loan_application_id, decision ('tvr_positive'|'tvr_negative'|'hold'|'approved'|'rejected'), remarks }
-// TVR is done by DO. DO No. is generated on approval.
+// TVR is done by DO. DO No. = Application No. on approval.
 
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
@@ -38,7 +38,7 @@ export async function decideApplication(req, res, session, actorType) {
 
     const { data: application, error: appErr } = await supabase
       .from('loan_applications')
-      .select('id, application_status, tvr_status, do_no')
+      .select('id, application_no, application_status, tvr_status, do_no')
       .eq('id', loan_application_id)
       .maybeSingle();
     if (appErr) {
@@ -69,12 +69,8 @@ export async function decideApplication(req, res, session, actorType) {
       return res.status(200).json({ success: true, message: isTvr ? 'TVR saved.' : 'Case hold par hai.' });
     }
 
-    let doNo = application.do_no;
-    if (decision === 'approved' && !doNo) {
-      const { data, error } = await supabase.rpc('next_do_no');
-      if (error) throw error;
-      doNo = data;
-    }
+    // DO No. = Application No. (jab tak case par pehle se alag DO No. na ho).
+    const doNo = application.do_no || application.application_no;
 
     const { error: updateErr } = await supabase
       .from('loan_applications')
