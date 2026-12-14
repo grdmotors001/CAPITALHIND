@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { listApprovedLoans, createLoan, listRegisters, listLoanTypes, getLoanProfile, uploadLoanProfileDocument } from './api';
+import { listApprovedLoans, createLoan, listRegisters, listHP, getLoanProfile, uploadLoanProfileDocument } from './api';
 import PartyPreview from './PartyPreview';
 import { LoanDocsPanel } from '../../components/LoanProfileModal';
 import LoanCalcFields, { calcDefaults } from './LoanCalcFields';
 import { CASE_STATUS } from './caseStatus';
 import { remainingPages } from './masters/ManageRegisters';
+import { stateFromPincode } from './pincodeState';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -57,7 +58,8 @@ export default function CreateLoan() {
   const loadRegisters = () => listRegisters().then((d) => setRegisters(d.registers)).catch((e) => setError(e.message));
   useEffect(() => {
     loadRegisters();
-    listLoanTypes().then((d) => setFinancers(d.items || [])).catch((e) => setError(e.message));
+    // HP / Financer: Masters -> Hypothecation me bane active HP records (pehle galti se GRD loan-type list se aa raha tha, isliye dropdown khali rehta tha).
+    listHP().then((d) => setFinancers((d.items || []).filter((h) => h.is_active !== false))).catch((e) => setError(e.message));
   }, []);
 
   async function load() {
@@ -85,7 +87,8 @@ export default function CreateLoan() {
       loan_amount: app.loan_amount_requested ?? '',
       duration: app.tenure_months ?? '',
       interest_rate: app.interest_rate ?? '',
-      branch: app.dealer_state || '',
+      // Branch (State): customer ke address ke pincode se; pincode na ho to customer state, phir dealer state.
+      branch: stateFromPincode(app.customer?.pincode) || stateFromPincode(app.customer?.address) || app.customer?.state || app.dealer_state || '',
       case_type: app.vehicle_condition || '',
       hypothecation: app.hypothecation || '',
     });
@@ -202,20 +205,24 @@ export default function CreateLoan() {
               <h2 style={{ marginTop: 22 }}>Loan Details</h2>
               <div className="form-grid">
                 <div><label>Loan No. *</label><input required maxLength={40} value={entry.loan_account_no} onChange={e=>setEntry({...entry,loan_account_no:e.target.value.toUpperCase()})} /></div>
-                <div><label>Register *</label><select required value={entry.register_id} onChange={e=>setEntry({...entry,register_id:e.target.value,register_page_no:''})}>
-                  <option value="">{registers.length ? 'Select register…' : 'Pehle Masters → Registers me register banayein'}</option>
-                  {registers.map(r => <option key={r.id} value={r.id} disabled={!remainingPages(r).length}>{r.code} ({remainingPages(r).length} pages baaki)</option>)}
-                </select></div>
-                <div><label>Page No. *</label><select required disabled={!register} {...field('register_page_no')}>
-                  <option value="">Select page…</option>
-                  {register && remainingPages(register).map(p => <option key={p} value={p}>{p}</option>)}
-                </select></div>
+                <div><label>Register / Page No. *</label>
+                  <div className="register-page-row">
+                    <select required aria-label="Register" value={entry.register_id} onChange={e=>setEntry({...entry,register_id:e.target.value,register_page_no:''})}>
+                      <option value="">{registers.length ? 'Register…' : 'Pehle Masters → Registers me register banayein'}</option>
+                      {registers.map(r => <option key={r.id} value={r.id} disabled={!remainingPages(r).length}>{r.code} · {remainingPages(r).length} baaki</option>)}
+                    </select>
+                    <select required aria-label="Page No." disabled={!register} {...field('register_page_no')}>
+                      <option value="">Page…</option>
+                      {register && remainingPages(register).map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
+                </div>
                 <div><label>Dealer Name</label><input readOnly value={selected.dealer_name || ''} /></div>
                 <div><label>Branch (State) *</label><input required {...field('branch')} /></div>
                 <div><label>HP / Financer *</label><select required {...field('hypothecation')}>
                   <option value="">Select HP…</option>
-                  {entry.hypothecation && !financers.some(f => f.financer_name === entry.hypothecation) && <option>{entry.hypothecation}</option>}
-                  {financers.map(f => <option key={f.id}>{f.financer_name}</option>)}
+                  {entry.hypothecation && !financers.some(f => f.hp_name === entry.hypothecation) && <option>{entry.hypothecation}</option>}
+                  {financers.map(f => <option key={f.id} value={f.hp_name}>{f.hp_name}</option>)}
                 </select></div>
                 {choose('Loan Type', 'security_type', [['secure','Secure'],['unsecure','Unsecure']])}
                 {choose('Type of Loan', 'loan_product', ['Rickshaw','Loader','3 Wheeler','Personal','Property'].map(v => [v, v]))}

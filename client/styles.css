@@ -2132,3 +2132,13 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .sb-hover-btn{background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:8px;padding:4px 7px;font-size:12px;cursor:pointer}
 body .admin-shell .admin-sidebar.sb.hovering{width:252px;z-index:200}
 body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
+
+
+/* ---- Loans: Create Loan register/page box + Loan Cases edit modal fixes ---- */
+.register-page-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px}
+.register-page-row select{min-width:0;padding:10px 8px}
+.loan-edit-modal{overflow:auto !important;max-height:92vh !important}
+.loan-edit-body label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:var(--maroon-heading)}
+.loan-edit-body input,.loan-edit-body select{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;font-family:var(--font-body);outline:none;background:var(--surface);color:var(--ink)}
+.loan-edit-body input:focus,.loan-edit-body select:focus{border-color:var(--maroon);box-shadow:0 0 0 3px rgba(111,19,41,.09)}
+.loan-edit-body .form-grid>div{min-width:0}

@@ -17,7 +17,8 @@ export default async function handler(req, res) {
       if (!['Delhi', 'UP'].includes(state) || !['new', 'old'].includes(register_type)) return sendError(res, 422, 'State aur New/Old select karein.');
       if (!Number.isInteger(total) || total < 1 || total > 5000) return sendError(res, 422, 'Total pages 1 se 5000 ke beech likhein.');
       if (!Number.isInteger(used) || used < 0 || used > total) return sendError(res, 422, 'Pehle se bhare pages total se zyada nahi ho sakte.');
-      const code = `${state === 'Delhi' ? 'DL' : 'UP'}-${register_type.toUpperCase()}-${no}`;
+      // 'ER/154' jaisa likha ho to wahi register ka naam rahega.
+      const code = no.includes('/') ? no : `${state === 'Delhi' ? 'DL' : 'UP'}-${register_type.toUpperCase()}-${no}`;
       const { error } = await s.from('loan_registers').insert({ register_no: no, state, register_type, total_pages: total, used_upto: used, code });
       if (error) return sendError(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? `Register ${code} pehle se hai.` : 'Register save nahi hua.');
       return res.status(200).json({ success: true, message: `Register ${code} ban gaya.` });

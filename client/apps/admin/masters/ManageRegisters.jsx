@@ -50,7 +50,7 @@ export default function ManageRegisters() {
             <thead><tr><th>Register</th><th>State</th><th>Type</th><th>Total pages</th><th>Baaki pages</th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan="5" className="empty-cell">Abhi koi register nahi hai.</td></tr>}
-              {rows.map((r) => <tr key={r.id}><td><strong>{r.code}</strong></td><td>{r.state}</td><td>{r.register_type === 'new' ? 'New' : 'Old'}</td><td>{r.total_pages}</td><td>{remainingPages(r).length}</td></tr>)}
+              {rows.map((r) => <tr key={r.id}><td><strong>{r.code}</strong></td><td>{r.state || '—'}</td><td>{r.register_type ? (r.register_type === 'new' ? 'New' : 'Old') : '—'}</td><td>{r.total_pages}</td><td>{remainingPages(r).length}</td></tr>)}
             </tbody>
           </table>
         </div>

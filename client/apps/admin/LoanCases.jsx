@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import ExcelJS from 'exceljs';
-import { listReceiptLoans, listReceipts, listLoanCasesPaged } from './api';
+import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts } from './api';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import { CASE_STATUS, caseStatusLabel } from './caseStatus';
@@ -16,8 +18,16 @@ export default function LoanCases(){
  const [preview,setPreview]=useState(null),[previewLoading,setPreviewLoading]=useState(false);
  const [ledgerExtras,setLedgerExtras]=useState({expenses:[],charges:[]}),[nocOpen,setNocOpen]=useState(false),[nocForm,setNocForm]=useState({amount:'',date:new Date().toISOString().slice(0,10),remarks:''}),[nocSaving,setNocSaving]=useState(false);
  const [importing,setImporting]=useState(false),[importResult,setImportResult]=useState(null);
- const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25});
- const loans=list.rows, loading=list.loading, load=list.reload;
+ // Header tabs: All + sirf wahi Loan Status jinme kam se kam ek case ho (Running, Theft, Legal...).
+ const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);
+ useEffect(()=>{setTabSlot(document.getElementById('loan-cases-header-tabs'))},[]);
+ const loadCounts=()=>listLoanCaseCounts().then(d=>{setCounts(d.counts||{});setStatusFilter(cur=>cur&&!(d.counts||{})[cur]?'':cur)}).catch(()=>{});
+ useEffect(()=>{loadCounts()},[]);
+ const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter]});
+ const loans=list.rows, loading=list.loading;
+ const load=()=>{loadCounts();return list.reload()};
+ const totalAll=Object.values(counts).reduce((n,c)=>n+c,0);
+ const statusTabs=[['', 'All Loans', totalAll],...CASE_STATUS.filter(([v])=>counts[v]>0).map(([v,t])=>[v,t,counts[v]])];
 
  const IMPORT_HEADERS=[
   ['application_no','Application No.'],['loan_account_no','Loan Account No.*'],['application_status','Application Status'],['case_status','Case Status'],
@@ -111,9 +121,10 @@ export default function LoanCases(){
  ];
  return <div className="admin-page">
    <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Loan No. par click karke side panel me complete detail dekhein aur print karein.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><div className="admin-count">{list.total} loans</div><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
+   {tabSlot&&createPortal(<nav className="admin-subnav" aria-label="Loan status">{statusTabs.map(([v,t,n])=><a key={v||'all'} href="#loan-status" className={statusFilter===v?'active':''} aria-current={statusFilter===v?'page':undefined} onClick={e=>{e.preventDefault();setStatusFilter(v)}}>{t}<span style={{marginLeft:6,opacity:.8,fontWeight:700}}>{n}</span></a>)}</nav>,tabSlot)}
    {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
-   <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Loan Register</h2><span>Loan account wise case information</span></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{maxWidth:340}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div></div>
+   <section className="admin-card staff-list-card"><div className="admin-card-title"><div><h2>Loan Register</h2><span>Loan account wise case information</span></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{maxWidth:340}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button><Link className="admin-btn" to="/app/admin/create-loan">＋ Create Loan</Link></div></div>
     <DataTable storageKey="chfpl:cols:loan-cases" columns={columns} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
    {docsLoan&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setDocsLoan(null)}><section className="admin-modal large">

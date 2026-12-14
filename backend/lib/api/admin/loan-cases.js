@@ -8,6 +8,13 @@ export default async function handler(req,res){
   if(req.method==='GET'){
    // ?page=1&limit=25&q=text&case_status=active
    // No `page` param => old behaviour (first 500 rows) so nothing else breaks.
+   // ?counts=1 => { counts: { active: 120, theft: 3, ... }, total } (header tabs ke liye; sirf jin status me case hain unka count aata hai)
+   if(req.query?.counts){
+    const STATUSES=['active','hold','theft','recovery','suit_filed','closed','written_off','settled','termination','vehicle_seized','rejected'];
+    const results=await Promise.all(STATUSES.map(async st=>{const {count,error}=await s.from('loan_applications').select('id',{count:'exact',head:true}).not('loan_account_no','is',null).eq('case_status',st);if(error)throw error;return [st,count||0];}));
+    const counts=Object.fromEntries(results.filter(([,n])=>n>0));
+    return res.status(200).json({success:true,counts,total:results.reduce((n,[,c])=>n+c,0)});
+   }
    const pg=parsePaging(req.query,{defaultLimit:25,maxLimit:200});
    const q=cleanSearch(req.query?.q);
    const caseStatus=String(req.query?.case_status||'').trim();
@@ -37,7 +44,7 @@ export default async function handler(req,res){
   if (loan_status === 'disbursed' && !update.disbursement_date) update.disbursement_date = new Date().toISOString().slice(0,10);
   if(case_status==='vehicle_seized')update.vehicle_seized_at=new Date().toISOString(); else update.vehicle_seized_at=null;
   if(typeof req.body.cibil_report==='boolean')update.cibil_report=req.body.cibil_report;
-  if(ledger_no)update.physical_register_serial_no=String(ledger_no).trim().toUpperCase().replace(/^((DL|UP)-(NEW|OLD)-.+)\/\d+$/,'$1');
+  if(ledger_no)update.physical_register_serial_no=String(ledger_no).trim().toUpperCase().replace(/^((DL|UP)-(NEW|OLD)-.+)\/\d+$/,'$1').replace(/^([A-Z]+\/\d+)-\d+$/,'$1');
   const {data,error}=await s.from('loan_applications').update(update).eq('id',loan_application_id).not('loan_account_no','is',null).select('id,loan_account_no,case_status,ledger_no,vehicle_seized_at').single();
   if(error)return sendError(res,500,'Could not update loan case.');
   await s.from('application_status_history').insert({loan_application_id,from_status:null,to_status:case_status,changed_by:session.user_id,changed_by_type:'admin',remarks:`Loan case status updated to ${case_status}`});

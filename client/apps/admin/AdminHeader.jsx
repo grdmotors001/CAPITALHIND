@@ -10,6 +10,10 @@ export default function AdminHeader() {
   if (section?.key === 'loan-applications') {
     return pathname.endsWith('/loan-applications') ? <header className="admin-header"><div id="loan-app-header-tabs" /></header> : null;
   }
+  // Loans: header me Loan Cases ke status tabs (page khud portal se lagata hai).
+  if (section?.key === 'loans') {
+    return pathname.endsWith('/loan-cases') ? <header className="admin-header"><div id="loan-cases-header-tabs" /></header> : null;
+  }
   if (!section || section.tabs.length < 2) return null; // no tab bar for single pages
 
   return (

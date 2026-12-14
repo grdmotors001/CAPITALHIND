@@ -30,11 +30,12 @@ export const NAV_SECTIONS = [
   },
   {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,
+    // Create Loan ab header tab nahi hai: Loan Cases page par "+ Create Loan" button se khulta hai.
+    // Header me Loan Cases ke status tabs (All / Running / Theft / Legal...) page khud lagata hai.
     tabs: [
       [`${A}/loan-cases`, 'Loan Cases'],
-      [`${A}/create-loan`, 'Create Loan'],
-      [`${A}/manual-create-loan`, 'Manual Create Loan'],
     ],
+    extra: [[`${A}/create-loan`, 'Create Loan'], [`${A}/manual-create-loan`, 'New Application']],
   },
   {
     key: 'repo', label: 'Repo', icon: 'car', base: `${A}/repo-cases`,
@@ -110,6 +111,8 @@ export function resolvePage(pathname) {
   for (const s of NAV_SECTIONS) {
     const hit = s.tabs.find(([to]) => isPath(pathname, to));
     if (hit) return { section: s, tab: hit, title: hit[1] };
+    const ex = s.extra?.find(([to]) => isPath(pathname, to));
+    if (ex) return { section: s, tab: null, title: ex[1] };
     if (s.base && isPath(pathname, s.base)) return { section: s, tab: null, title: s.label };
   }
   const single = SINGLE_PAGES.find(([p]) => isPath(pathname, p));

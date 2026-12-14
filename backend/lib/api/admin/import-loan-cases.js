@@ -111,7 +111,7 @@ export default async function handler(req,res){
           dealer_id:dealerId, vehicle_model_id:vehicleModelId,
           vehicle_price:num(r.vehicle_price), down_payment:num(r.down_payment),
           loan_amount_requested:num(r.loan_amount_requested), tenure_months:num(r.tenure_months),
-          physical_register_serial_no:nullable(ledger)?.toUpperCase()||null,
+          physical_register_serial_no:nullable(ledger)?.toUpperCase().replace(/^([A-Z]+\/\d+)-\d+$/,'$1')||null,
           cibil_score:cibil, cibil_checked_at:iso(r.cibil_checked_at), approved_at:approvedAt,
           approval_valid_until:approvalValidUntil, vehicle_no:nullable(r.vehicle_no)?.toUpperCase()||null,
           hypothecation:nullable(r.hypothecation), do_no:nullable(r.do_no)||loanNo, case_received_date:date(r.case_received_date),

@@ -148,10 +148,16 @@ export function importRepoCases({ rows, dryRun = false, includeReleased = false 
   return usersRequest('import-repo-cases', { method: 'POST', body: { rows, dry_run: dryRun, include_released: includeReleased } });
 }
 
-export function listLoanCasesPaged({ page = 1, limit = 25, q = '' } = {}) {
+export function listLoanCasesPaged({ page = 1, limit = 25, q = '', caseStatus = '' } = {}) {
   const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) qs.set('q', q);
+  if (caseStatus) qs.set('case_status', caseStatus);
   return usersRequest(`loan-cases?${qs.toString()}`);
+}
+
+// Header status tabs: { counts: { active: n, theft: n, ... }, total }
+export function listLoanCaseCounts() {
+  return usersRequest('loan-cases?counts=1');
 }
 
 export function assignFieldExecutive(payload) {

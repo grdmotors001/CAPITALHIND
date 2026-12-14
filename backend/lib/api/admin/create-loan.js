@@ -137,7 +137,7 @@ export default async function handler(req, res) {
       vehicle_no: String(vehicle_no || '').trim() || null,
       chassis_no: String(chassis_no || '').trim() || null,
       engine_no: String(engine_no || '').trim() || null,
-      ledger_no: `${register.code}/${page}`,
+      ledger_no: register.code.includes('/') ? `${register.code}-${String(page).padStart(3, '0')}` : `${register.code}/${page}`,
       // Telecaller ko poora register assign hota hai, isliye yahan sirf register code.
       physical_register_serial_no: register.code,
       register_id: register.id,
