@@ -1,5 +1,6 @@
 import ProfileMenu from '../../components/ProfileMenu';
 import RoleNavigation from '../../components/RoleNavigation';
+import Leaderboard from '../../components/Leaderboard';
 import CollectionActivity from '../../components/CollectionActivity';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +36,7 @@ export default function TeleCallerDashboard(){
     <div><span>Assigned Registers</span><strong>{loading?'—':data.stats.registers||0}</strong></div><div><span>Calling Queue</span><strong>{loading?'—':data.stats.queue||0}</strong></div><div><span>Calls Today</span><strong>{loading?'—':data.stats.calls_today||0}</strong></div><div><span>Connected Today</span><strong>{loading?'—':data.stats.connected_today||0}</strong></div><div><span>Callback Due</span><strong className="tele-danger-num">{loading?'—':data.stats.callbacks_due||0}</strong></div><div><span>PTP Today</span><strong>{loading?'—':data.stats.ptp_today||0}</strong></div>
    </section>
    <section className="tele-kpis tele-kpis-4 tele-kpis-secondary"><div><span>PTP Amount Open</span><strong>{loading?'—':money(data.stats.ptp_amount)}</strong></div><div><span>Broken PTP</span><strong className="tele-danger-num">{loading?'—':data.stats.ptp_broken||0}</strong></div><div><span>Not Contacted</span><strong>{loading?'—':data.stats.new_cases||0}</strong></div><div><span>Contact Rate</span><strong>{loading?'—':`${data.stats.contact_rate||0}%`}</strong></div></section>
+   <Leaderboard base="/api/tele-caller"/>
    <section className="tele-grid tele-work-grid">
     <div className="tele-card"><div className="tele-card-head"><div><h2>Today's worklist</h2><p>Sabse pehle due aur risk cases handle karein.</p></div></div><div className="tele-work-list"><button onClick={()=>setFilter('today')}><b>🟠 Today's follow-ups</b><strong>{data.stats.callbacks||0}</strong></button><button onClick={()=>setFilter('overdue_callback')}><b>🔴 Overdue callbacks</b><strong>{data.stats.callbacks_due||0}</strong></button><button onClick={()=>setFilter('ptp')}><b>🟡 Open PTP</b><strong>{data.ptp_broken?.length||0} broken</strong></button><button onClick={()=>setFilter('uncalled')}><b>🔵 New / not contacted</b><strong>{data.stats.new_cases||0}</strong></button></div></div>
     <div className="tele-card"><div className="tele-card-head"><div><h2>My registers</h2><p>Team Leader se assigned physical ledgers.</p></div></div><div className="tele-registers">{data.registers.length?data.registers.map(r=><div className="tele-register" key={r.id}><strong>{r.register_serial_no}</strong><span>{dateOnly(r.assigned_at)}</span></div>):<div className="tele-empty">No register assigned yet.</div>}</div></div>

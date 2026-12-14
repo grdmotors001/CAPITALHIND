@@ -1,8 +1,10 @@
 // Hobby-plan grouped Vercel Function. One function per API domain/role.
 import route_dashboard_0 from '../lib/api/tele-caller/dashboard.js';
 import route_log_call_1 from '../lib/api/tele-caller/log-call.js';
+import route_leaderboard from '../lib/api/_lib/leaderboard.js';
 
 const routes = {
+  '/leaderboard': route_leaderboard,
   '/dashboard': route_dashboard_0,
   '/log-call': route_log_call_1,
 };

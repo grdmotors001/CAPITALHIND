@@ -55,6 +55,14 @@ export default function RoleNavigation({ role, onLogout }) {
   };
 
   const items = [{ label: 'Dashboard', icon: '⌂', action: scrollTop }];
+  if (role === 'team_leader') {
+    [['top', 'Top Collector', '🏆'], ['loans', 'Loans', '▤'], ['collection', 'Collection', '◈'], ['repo', 'Vehicle Repo', '🚗'], ['calls', 'Call Report', '☎'], ['emi', 'Upcoming EMI', '₹'], ['ptp', 'Promise to Pay', '✓']]
+      .forEach(([tab, label, icon]) => items.push({ label, icon, desktopOnly: true, action: () => navigate(`/app/team-leader?tab=${tab}`) }));
+    items[0].action = () => navigate('/app/team-leader');
+  }
+  if (role === 'tele_caller') {
+    items.push({ label: 'Top Collector', icon: '🏆', action: () => document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' }) });
+  }
   const hasAttendance = !['dealer', 'customer'].includes(role);
   if (role === 'field_executive') {
     items.push(
@@ -99,7 +107,7 @@ export default function RoleNavigation({ role, onLogout }) {
 
       {role !== 'field_executive' && (
         <nav className="role-bottom-nav">
-          {items.slice(0, 5).map((item) => (
+          {items.filter((item) => !item.desktopOnly).slice(0, 5).map((item) => (
             <button key={item.label} type="button" onClick={item.action}>
               <span>{item.icon}</span><span>{item.label}</span>
             </button>

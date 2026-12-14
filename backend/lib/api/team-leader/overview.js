@@ -2,6 +2,7 @@
 // Team Leader: active Tele Callers + physical register/ledger assignments.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { fetchAllRows } from '../_lib/fetchAllRows.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -25,11 +26,7 @@ export default async function handler(req, res) {
     }
     const normalizeSerial = value => String(value || '').trim().toUpperCase();
     const existingSerials = (registers || []).map(r => normalizeSerial(r.register_serial_no)).filter(Boolean);
-    const { data: loanRows, error: loanErr } = await supabase.from('loan_applications').select('physical_register_serial_no').not('physical_register_serial_no', 'is', null);
-    if (loanErr) {
-      console.error('[team-leader/overview] loan register query', loanErr.message);
-      return sendError(res, 500, 'Could not load loan register data');
-    }
+    const loanRows = await fetchAllRows(() => supabase.from('loan_applications').select('id, physical_register_serial_no').not('physical_register_serial_no', 'is', null).order('id'));
     const loanCounts = {};
     for (const row of loanRows || []) {
       const serial = normalizeSerial(row.physical_register_serial_no);

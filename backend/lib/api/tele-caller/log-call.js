@@ -13,6 +13,7 @@ export default async function handler(req,res){
     if(callbackAt && Number.isNaN(new Date(callbackAt).getTime()))return sendError(res,422,'Invalid callback date');
     if(ptpDate && !/^\d{4}-\d{2}-\d{2}$/.test(ptpDate))return sendError(res,422,'Invalid PTP date');
     if(ptpAmount!=null && (!Number.isFinite(ptpAmount)||ptpAmount<0))return sendError(res,422,'Invalid PTP amount');
+    if(outcome==='promise_to_pay'&&(!ptpDate||ptpAmount==null||ptpAmount<=0))return sendError(res,422,'PTP date and PTP amount are required for Promise to Pay');
     const supabase=getSupabase();
     const {data:reg}=await supabase.from('telecaller_registers').select('register_serial_no').eq('assigned_telecaller_id',session.user_id).eq('is_active',true);
     const serials=(reg||[]).map(x=>x.register_serial_no).filter(Boolean);
@@ -23,8 +24,7 @@ export default async function handler(req,res){
     if(error)return sendError(res,500,'Could not save call details');
     let ptp=null;
     if(outcome==='promise_to_pay'){
-      if(!ptpDate||ptpAmount==null||ptpAmount<=0)return sendError(res,422,'PTP date and PTP amount are required for Promise to Pay');
-      const {data:p,error:pe}=await supabase.from('telecaller_ptp').insert({loan_application_id:loanId,telecaller_id:session.user_id,promised_date:ptpDate,promised_amount:ptpAmount,status:'open',remarks}).select('*').single();
+      const {data:p,error:pe}=await supabase.from('telecaller_ptp').insert({loan_application_id:loanId,telecaller_id:session.user_id,promised_date:ptpDate,promised_amount:ptpAmount,status:'open',remarks:notes}).select('*').single();
       if(pe)return sendError(res,500,'Call saved but PTP could not be created'); ptp=p;
     }
     return res.status(200).json({success:true,message:'Call details saved.',call:data,ptp});

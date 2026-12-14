@@ -2143,3 +2143,47 @@ body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
 .loan-edit-body input:focus,.loan-edit-body select:focus{border-color:var(--maroon);box-shadow:0 0 0 3px rgba(111,19,41,.09)}
 .loan-edit-body .form-grid>div{min-width:0}
 .register-page-row.ledger-picked{grid-template-columns:minmax(0,1fr) auto}
+
+/* Team Leader reports */
+.team-tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:18px;padding-bottom:4px}
+.team-tabs button{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--maroon-heading);border-radius:999px;padding:9px 16px;font-weight:800;font-size:12px;cursor:pointer}
+.team-tabs button.active{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.team-filters{display:flex;flex-wrap:wrap;gap:10px;padding:16px 20px;align-items:center}
+.team-card.team-filters{margin-bottom:20px}
+.team-filters input,.team-filters select{border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;background:var(--surface);color:inherit}
+.team-filters input:not([type=date]){flex:1;min-width:220px}
+.team-actions{display:flex;gap:8px}
+.team-block{margin-bottom:20px}
+.team-link{border:0;background:none;padding:0;color:var(--maroon);font-weight:900;text-decoration:underline;cursor:pointer;font-size:12px}
+.team-bad{color:#b32020}
+.team-selected td{background:rgba(120,70,200,.1)}
+.team-pager{display:flex;justify-content:center;gap:14px;align-items:center;padding:14px;font-size:12px}
+.team-card .team-table-wrap{max-height:560px}
+.team-table thead th{position:sticky;top:0}
+
+/* Top Collector leaderboard */
+.lb{background:var(--surface);border-radius:16px;box-shadow:0 7px 25px rgba(36,16,20,.06);padding:20px;margin-bottom:20px;scroll-margin-top:16px}
+.lb-head{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;align-items:center}
+.lb-head h2{margin:0;color:var(--maroon-heading);font-size:20px}
+.lb-head p{margin:4px 0 0;color:var(--ink-soft);font-size:12px}
+.lb-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lb-chips span{font-size:12px;color:var(--ink-soft);font-weight:800}
+.lb-chips button{border:1px solid var(--line);background:var(--surface);color:var(--maroon-heading);border-radius:999px;padding:7px 13px;font-size:12px;font-weight:800;cursor:pointer}
+.lb-chips button.active{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.lb-metrics{margin:14px 0}
+.lb-podium{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.lb-winner{flex:1;min-width:150px;text-align:center;border-radius:14px;padding:16px;border:2px solid var(--line)}
+.lb-winner span{display:block;font-size:34px}
+.lb-winner strong{display:block;color:var(--maroon-heading);margin-top:4px}
+.lb-winner b{display:block;font-size:22px;margin-top:6px;color:var(--maroon-heading)}
+.lb-winner.rank-1{border-color:#d9a41c;background:rgba(217,164,28,.12)}
+.lb-winner.rank-2{border-color:#9aa3ad;background:rgba(154,163,173,.12)}
+.lb-winner.rank-3{border-color:#b87333;background:rgba(184,115,51,.12)}
+.lb-table{overflow-x:auto}
+.lb table{width:100%;border-collapse:collapse;min-width:680px}
+.lb th,.lb td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+.lb th{font-size:10px;text-transform:uppercase;color:var(--maroon-heading)}
+.lb tr.me td{background:rgba(120,70,200,.12)}
+.lb-bar{height:5px;border-radius:5px;background:var(--line);margin-top:6px;min-width:120px}
+.lb-bar i{display:block;height:100%;border-radius:5px;background:var(--maroon)}
+.lb-note{padding:20px;text-align:center;color:var(--ink-soft);font-size:13px}
