@@ -2204,3 +2204,12 @@ body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
 .fe-notes-result{margin:10px 0;padding:11px;border-radius:9px;text-align:center;font-weight:800;font-size:13px;background:var(--line)}
 .fe-notes-result.ok{background:#e9f7ed;color:#236b38}
 .fe-notes-result.bad{background:#fdeaea;color:#8b1d1d}
+
+/* Receipts popup */
+.rc-backdrop{z-index:3000}
+.tele-modal.rc-modal{width:min(780px,100%);max-height:88vh;overflow:auto}
+.rc-total{font-size:13px;margin:0 0 12px}
+.rc-table{overflow-x:auto}
+.rc-table table{width:100%;border-collapse:collapse;min-width:560px}
+.rc-table th,.rc-table td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;font-size:12px}
+.rc-table th{font-size:10px;text-transform:uppercase;color:var(--maroon-heading)}

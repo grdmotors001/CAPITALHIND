@@ -1,6 +1,7 @@
 // GET /api/tele-caller/dashboard
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { registerPage } from '../_lib/registerPage.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -19,7 +20,7 @@ export default async function handler(req, res) {
     let loanRows = [];
     if (serials.length) {
       const { data, error } = await supabase.from('loan_applications')
-        .select(`id, application_no, loan_account_no, application_status, physical_register_serial_no, ledger_no, loan_amount_requested, tenure_months, submitted_at, created_at, customer_id, customer_profiles(id, full_name, phone, address, city, state, pincode, pan, aadhaar_masked, occupation, monthly_income), vehicle_model_master(model_name)`)
+        .select(`id, application_no, loan_account_no, application_status, physical_register_serial_no, ledger_no, register_page_no, loan_amount_requested, tenure_months, submitted_at, created_at, customer_id, customer_profiles(id, full_name, phone, address, city, state, pincode, pan, aadhaar_masked, occupation, monthly_income), vehicle_model_master(model_name)`)
         .in('physical_register_serial_no', serials).not('loan_account_no', 'is', null)
         .order('created_at', { ascending: false }).limit(2000);
       if (error) return sendError(res, 500, 'Could not load assigned loan cases');
@@ -31,12 +32,14 @@ export default async function handler(req, res) {
       application_status: row.application_status,
       physical_register_serial_no: row.physical_register_serial_no || row.ledger_no || null,
       loan_amount_requested: row.loan_amount_requested, tenure_months: row.tenure_months,
+      page_no: registerPage(row),
       submitted_at: row.submitted_at, customer_id: row.customer_id,
       customer: row.customer_profiles || null,
       customer_name: row.customer_profiles?.full_name || null,
       customer_phone: row.customer_profiles?.phone || null,
       vehicle_model: row.vehicle_model_master?.model_name || null,
     }));
+    applications.sort((a,b)=>String(a.physical_register_serial_no||'').localeCompare(String(b.physical_register_serial_no||''),'en',{numeric:true}) || (a.page_no??Infinity)-(b.page_no??Infinity));
     const appIds = applications.map(a => a.id);
     let logs = [], ptps = [];
     if (appIds.length) {

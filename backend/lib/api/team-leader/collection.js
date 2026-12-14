@@ -2,6 +2,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { fetchAllRows, fetchByIds } from '../_lib/fetchAllRows.js';
+import { registerPage } from '../_lib/registerPage.js';
 
 const norm = v => String(v || '').trim().toUpperCase();
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
       fetchAllRows(() => s.from('telecaller_registers').select('id, register_serial_no, assigned_telecaller_id').eq('is_active', true).order('id')),
       fetchAllRows(() => s.from('users').select('id, full_name, role, is_active').order('full_name').order('id')),
       fetchAllRows(() => s.from('loan_applications')
-        .select('id, loan_account_no, physical_register_serial_no, customer_profiles(full_name, phone)')
+        .select('id, loan_account_no, physical_register_serial_no, register_page_no, ledger_no, customer_profiles(full_name, phone)')
         .not('physical_register_serial_no', 'is', null).order('id')),
       fetchAllRows(() => s.from('loan_receipts')
         .select('id, loan_application_id, receipt_no, receipt_date, amount, payment_mode, entered_by, remarks')
@@ -34,7 +35,7 @@ export default async function handler(req, res) {
     for (const l of loans) {
       const telecaller_id = tcBySerial[norm(l.physical_register_serial_no)];
       if (telecaller_id) loanById.set(l.id, {
-        telecaller_id, loan_id: l.id, register: norm(l.physical_register_serial_no), loan_account_no: l.loan_account_no,
+        telecaller_id, loan_id: l.id, register: norm(l.physical_register_serial_no), loan_account_no: l.loan_account_no, page_no: registerPage(l),
         customer_name: l.customer_profiles?.full_name || null, customer_phone: l.customer_profiles?.phone || null,
       });
     }

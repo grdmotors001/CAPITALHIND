@@ -2,6 +2,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { fetchAllRows, fetchByIds } from '../_lib/fetchAllRows.js';
+import { registerPage } from '../_lib/registerPage.js';
 
 const norm = v => String(v || '').trim().toUpperCase();
 const istDate = d => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);
@@ -15,18 +16,20 @@ export default async function handler(req, res) {
     const s = getSupabase();
     const [loanRows, registers, users] = await Promise.all([
       fetchAllRows(() => s.from('loan_applications')
-        .select('id, application_no, loan_account_no, case_status, physical_register_serial_no, vehicle_no, customer_profiles(full_name, phone), vehicle_model_master(model_name)')
+        .select('id, application_no, loan_account_no, case_status, physical_register_serial_no, register_page_no, ledger_no, vehicle_no, customer_profiles(full_name, phone), vehicle_model_master(model_name)')
         .not('loan_account_no', 'is', null).not('physical_register_serial_no', 'is', null).order('id')),
       fetchAllRows(() => s.from('telecaller_registers').select('id, register_serial_no, assigned_telecaller_id').eq('is_active', true).order('id')),
       fetchAllRows(() => s.from('users').select('id, full_name').eq('role', 'tele_caller').order('id')),
     ]);
-    const ids = loanRows.map(l => l.id);
-    const [schedule, receipts, logs, ptps] = await Promise.all([
-      fetchByIds(ids, c => s.from('emi_schedule').select('id, loan_application_id, emi_no, due_date, emi_amount, paid_amount').in('loan_application_id', c).order('id')),
-      fetchByIds(ids, c => s.from('loan_receipts').select('id, loan_application_id, amount').in('loan_application_id', c).order('id')),
-      fetchByIds(ids, c => s.from('telecaller_call_logs').select('id, loan_application_id, outcome, called_at, notes, callback_at').in('loan_application_id', c).order('id')),
-      fetchByIds(ids, c => s.from('telecaller_ptp').select('id, loan_application_id, promised_date, promised_amount, status, created_at').in('loan_application_id', c).order('id')),
+    // Poori table ek saath (kam requests). Receipts bahut hain, isliye sirf EMI schedule wale loans ki.
+    const [schedule, logs, ptps] = await Promise.all([
+      fetchAllRows(() => s.from('emi_schedule').select('id, loan_application_id, emi_no, due_date, emi_amount, paid_amount').order('id')),
+      fetchAllRows(() => s.from('telecaller_call_logs').select('id, loan_application_id, outcome, called_at, notes, callback_at').order('id')),
+      fetchAllRows(() => s.from('telecaller_ptp').select('id, loan_application_id, promised_date, promised_amount, status, created_at').order('id')),
     ]);
+    const listed = new Set(loanRows.map(l => l.id));
+    const scheduled = [...new Set(schedule.map(e => e.loan_application_id))].filter(id => listed.has(id));
+    const receipts = await fetchByIds(scheduled, c => s.from('loan_receipts').select('id, loan_application_id, amount').in('loan_application_id', c).order('id'));
 
     const group = rows => rows.reduce((m, r) => ((m[r.loan_application_id] ||= []).push(r), m), {});
     const emiBy = group(schedule), rcBy = group(receipts), logBy = group(logs), ptpBy = group(ptps);
@@ -56,7 +59,7 @@ export default async function handler(req, res) {
       const serial = norm(l.physical_register_serial_no);
       const telecallerId = tcBySerial[serial] || null;
       return {
-        id: l.id, register: serial, loan_account_no: l.loan_account_no, application_no: l.application_no,
+        id: l.id, register: serial, page_no: registerPage(l), loan_account_no: l.loan_account_no, application_no: l.application_no,
         case_status: l.case_status, vehicle_no: l.vehicle_no, vehicle_model: l.vehicle_model_master?.model_name || null,
         customer_name: l.customer_profiles?.full_name || null, customer_phone: l.customer_profiles?.phone || null,
         telecaller_id: telecallerId, telecaller_name: names[telecallerId] || null,
@@ -67,6 +70,8 @@ export default async function handler(req, res) {
         call_count: calls.length, last_call: calls[0] || null, ptp,
       };
     });
+    // Register aur page ke order me, jaise physical register.
+    loans.sort((a, b) => a.register.localeCompare(b.register, 'en', { numeric: true }) || (a.page_no ?? Infinity) - (b.page_no ?? Infinity));
     return res.status(200).json({ success: true, today, loans });
   } catch (err) {
     console.error('[team-leader/loans]', err);

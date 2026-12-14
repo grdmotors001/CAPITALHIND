@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '../../utils/appUserAuth';
+import ReceiptsModal, { pageLabel } from '../../components/ReceiptsModal';
 
 const money = v => `₹${Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 const date = v => (v ? new Date(v).toLocaleDateString('en-IN') : '—');
@@ -15,6 +16,8 @@ function downloadCsv(name, head, rows) {
   a.href = URL.createObjectURL(blob); a.download = `${name}-${istDay()}.csv`; a.click();
   URL.revokeObjectURL(a.href);
 }
+
+const reg = x => `${x.register || '—'} · ${pageLabel(x.page_no)}`;
 
 function Table({ head, rows, empty }) {
   const [page, setPage] = useState(1);
@@ -39,6 +42,7 @@ export function LoanReports({ tab, initialCaller = '', initialSearch = '' }) {
   const [caller, setCaller] = useState(initialCaller);
   const [days, setDays] = useState(7);
   const [status, setStatus] = useState('all');
+  const [receiptLoan, setReceiptLoan] = useState(null);
 
   async function load() {
     setLoading(true); setError('');
@@ -51,7 +55,7 @@ export function LoanReports({ tab, initialCaller = '', initialSearch = '' }) {
   const callers = [...new Map(loans.filter(l => l.telecaller_id).map(l => [l.telecaller_id, l.telecaller_name])).entries()];
   const q = search.trim().toLowerCase();
   let rows = loans.filter(l => (!caller || (caller === 'none' ? !l.telecaller_id : l.telecaller_id === caller))
-    && (!q || [l.register, l.loan_account_no, l.customer_name, l.customer_phone, l.vehicle_no].some(v => String(v || '').toLowerCase().includes(q))));
+    && (!q || [l.register, reg(l), l.loan_account_no, l.customer_name, l.customer_phone, l.vehicle_no].some(v => String(v || '').toLowerCase().includes(q))));
   if (tab === 'loans') {
     if (status === 'overdue') rows = rows.filter(l => l.overdue > 0);
     if (status === 'uncalled') rows = rows.filter(l => !l.call_count);
@@ -60,28 +64,30 @@ export function LoanReports({ tab, initialCaller = '', initialSearch = '' }) {
   if (tab === 'emi') rows = rows.filter(l => l.days_to_emi !== null && l.days_to_emi <= days).sort((a, b) => a.days_to_emi - b.days_to_emi);
   if (tab === 'ptp') rows = rows.filter(l => l.ptp?.status === 'open').sort((a, b) => String(a.ptp.promised_date).localeCompare(String(b.ptp.promised_date)));
 
+  const receiptBtn = l => <button className="team-link" onClick={() => setReceiptLoan(l)}>Receipts</button>;
+
   const views = {
     loans: {
-      title: 'Loans', head: ['Register', 'Customer', 'Loan / Vehicle', 'Tele Caller', 'Overdue', 'Next EMI', 'Last call'],
-      row: l => <tr key={l.id}><td><strong>{l.register}</strong></td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{l.vehicle_no || l.vehicle_model || '—'}</small></td><td>{l.telecaller_name || <span className="team-muted">Unassigned</span>}</td>
+      title: 'Loans', head: ['Register / Page', 'Customer', 'Loan / Vehicle', 'Tele Caller', 'Overdue', 'Next EMI', 'Last call', 'Receipts'],
+      row: l => <tr key={l.id}><td><strong>{l.register}</strong><small>{pageLabel(l.page_no)}</small></td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{l.vehicle_no || l.vehicle_model || '—'}</small></td><td>{l.telecaller_name || <span className="team-muted">Unassigned</span>}</td>
         <td>{l.overdue > 0 ? <><b className="team-bad">{money(l.overdue)}</b><small>{l.overdue_count} EMI · {l.overdue_days} din</small></> : l.has_schedule ? '—' : <span className="team-muted">No schedule</span>}</td>
-        <td>{l.next_emi_date ? <><b>{money(l.next_emi_amount)}</b><small>{date(l.next_emi_date)}</small></> : '—'}</td>{lastCall(l)}</tr>,
+        <td>{l.next_emi_date ? <><b>{money(l.next_emi_amount)}</b><small>{date(l.next_emi_date)}</small></> : '—'}</td>{lastCall(l)}<td>{receiptBtn(l)}</td></tr>,
     },
     emi: {
-      title: 'Upcoming EMI', head: ['EMI date', 'Customer', 'Loan', 'EMI amount', 'Old overdue', 'Tele Caller', 'Last call'],
-      row: l => <tr key={l.id}><td><strong>{date(l.next_emi_date)}</strong><small>{l.days_to_emi === 0 ? 'Aaj' : `${l.days_to_emi} din baad`}</small></td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{l.register} · EMI #{l.next_emi_no}</small></td><td>{money(l.next_emi_amount)}</td><td className={l.overdue > 0 ? 'team-bad' : ''}>{l.overdue > 0 ? money(l.overdue) : '—'}</td><td>{l.telecaller_name || 'Unassigned'}</td>{lastCall(l)}</tr>,
+      title: 'Upcoming EMI', head: ['EMI date', 'Customer', 'Loan', 'EMI amount', 'Old overdue', 'Tele Caller', 'Last call', 'Receipts'],
+      row: l => <tr key={l.id}><td><strong>{date(l.next_emi_date)}</strong><small>{l.days_to_emi === 0 ? 'Aaj' : `${l.days_to_emi} din baad`}</small></td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{reg(l)} · EMI #{l.next_emi_no}</small></td><td>{money(l.next_emi_amount)}</td><td className={l.overdue > 0 ? 'team-bad' : ''}>{l.overdue > 0 ? money(l.overdue) : '—'}</td><td>{l.telecaller_name || 'Unassigned'}</td>{lastCall(l)}<td>{receiptBtn(l)}</td></tr>,
     },
     ptp: {
-      title: 'Promise to Pay', head: ['Promise date', 'Customer', 'Loan', 'Promised', 'Overdue', 'Tele Caller'],
-      row: l => <tr key={l.id}><td><strong>{date(l.ptp.promised_date)}</strong>{String(l.ptp.promised_date) < istDay() && <small className="team-bad">Date nikal gayi</small>}</td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{l.register}</small></td><td>{money(l.ptp.promised_amount)}</td><td>{money(l.overdue)}</td><td>{l.telecaller_name || 'Unassigned'}</td></tr>,
+      title: 'Promise to Pay', head: ['Promise date', 'Customer', 'Loan', 'Promised', 'Overdue', 'Tele Caller', 'Receipts'],
+      row: l => <tr key={l.id}><td><strong>{date(l.ptp.promised_date)}</strong>{String(l.ptp.promised_date) < istDay() && <small className="team-bad">Date nikal gayi</small>}</td>{customer(l)}<td><strong>{l.loan_account_no}</strong><small>{reg(l)}</small></td><td>{money(l.ptp.promised_amount)}</td><td>{money(l.overdue)}</td><td>{l.telecaller_name || 'Unassigned'}</td><td>{receiptBtn(l)}</td></tr>,
     },
   };
   const view = views[tab];
   const total = rows.reduce((n, l) => n + (tab === 'emi' ? l.next_emi_amount : tab === 'ptp' ? Number(l.ptp.promised_amount) : l.overdue), 0);
 
   function exportCsv() {
-    downloadCsv(`team-${tab}`, ['Register', 'Loan No', 'Customer', 'Mobile', 'Tele Caller', 'Overdue', 'Next EMI Date', 'Next EMI Amount', 'Last Call', 'PTP Date', 'PTP Amount'],
-      rows.map(l => [l.register, l.loan_account_no, l.customer_name, l.customer_phone, l.telecaller_name, l.overdue, l.next_emi_date, l.next_emi_amount, label(l.last_call?.outcome), l.ptp?.promised_date, l.ptp?.promised_amount]));
+    downloadCsv(`team-${tab}`, ['Register', 'Page', 'Loan No', 'Customer', 'Mobile', 'Tele Caller', 'Overdue', 'Next EMI Date', 'Next EMI Amount', 'Last Call', 'PTP Date', 'PTP Amount'],
+      rows.map(l => [l.register, l.page_no, l.loan_account_no, l.customer_name, l.customer_phone, l.telecaller_name, l.overdue, l.next_emi_date, l.next_emi_amount, label(l.last_call?.outcome), l.ptp?.promised_date, l.ptp?.promised_amount]));
   }
 
   return <section className="team-card">
@@ -94,6 +100,7 @@ export function LoanReports({ tab, initialCaller = '', initialSearch = '' }) {
       {tab === 'emi' && <select value={days} onChange={e => setDays(Number(e.target.value))}><option value={0}>Aaj</option><option value={3}>Agle 3 din</option><option value={7}>Agle 7 din</option><option value={15}>Agle 15 din</option><option value={30}>Agle 30 din</option></select>}
     </div>
     <Table key={`${tab}-${q}-${caller}-${days}-${status}`} head={view.head} rows={rows.map(view.row)} empty={loading ? 'Loading…' : 'Koi record nahi.'} />
+    {receiptLoan && <ReceiptsModal base="/api/team-leader" loan={receiptLoan} onClose={() => setReceiptLoan(null)} />}
   </section>;
 }
 
@@ -131,9 +138,9 @@ export function CallReport() {
       <Table head={['Tele Caller', 'Total calls', 'Customers', 'Connected', 'Not connected', 'Callback', 'PTP', 'Paid', 'Wrong no.']} empty="Koi Tele Caller nahi."
         rows={data.summary.map(t => <tr key={t.telecaller_id} className={caller === t.telecaller_id ? 'team-selected' : ''}><td><button className="team-link" onClick={() => setCaller(caller === t.telecaller_id ? '' : t.telecaller_id)}>{t.telecaller_name}</button></td><td><strong>{t.total}</strong></td><td>{t.customers}</td><td>{t.connected}</td><td>{t.not_connected}</td><td>{t.callback}</td><td>{t.promise_to_pay}</td><td>{t.paid}</td><td>{t.wrong_number}</td></tr>)} />
     </section>
-    <section className="team-card"><div className="team-card-head"><div><h2>Call details</h2><p>{loading ? 'Loading…' : `${calls.length} calls`}</p></div><button className="team-primary" disabled={!calls.length} onClick={() => downloadCsv('call-report', ['Time', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Outcome', 'Notes', 'Callback'], calls.map(c => [dateTime(c.called_at), c.telecaller_name, c.customer_name, c.customer_phone, c.loan_account_no, c.register, label(c.outcome), c.notes, c.callback_at ? dateTime(c.callback_at) : '']))}>Excel (CSV)</button></div>
+    <section className="team-card"><div className="team-card-head"><div><h2>Call details</h2><p>{loading ? 'Loading…' : `${calls.length} calls`}</p></div><button className="team-primary" disabled={!calls.length} onClick={() => downloadCsv('call-report', ['Time', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Page', 'Outcome', 'Notes', 'Callback'], calls.map(c => [dateTime(c.called_at), c.telecaller_name, c.customer_name, c.customer_phone, c.loan_account_no, c.register, c.page_no, label(c.outcome), c.notes, c.callback_at ? dateTime(c.callback_at) : '']))}>Excel (CSV)</button></div>
       <Table key={`${caller}-${data.from}-${data.to}`} head={['Time', 'Tele Caller', 'Customer', 'Loan', 'Outcome', 'Notes', 'Callback']} empty={loading ? 'Loading…' : 'Is date me koi call nahi.'}
-        rows={calls.map(c => <tr key={c.id}><td>{dateTime(c.called_at)}</td><td>{c.telecaller_name}</td>{customer(c)}<td><strong>{c.loan_account_no || '—'}</strong><small>{c.register}</small></td><td><b>{label(c.outcome)}</b></td><td>{c.notes || '—'}</td><td>{dateTime(c.callback_at)}</td></tr>)} />
+        rows={calls.map(c => <tr key={c.id}><td>{dateTime(c.called_at)}</td><td>{c.telecaller_name}</td>{customer(c)}<td><strong>{c.loan_account_no || '—'}</strong><small>{reg(c)}</small></td><td><b>{label(c.outcome)}</b></td><td>{c.notes || '—'}</td><td>{dateTime(c.callback_at)}</td></tr>)} />
     </section>
   </>;
 }
@@ -151,6 +158,7 @@ export function CollectionReport({ tab }) {
   const [range, setRange] = useState(() => { const [, from, to] = periods()[tab === 'repo' ? 3 : 0]; return { from, to }; });
   const [data, setData] = useState({ telecallers: [], receipts: [], repos: [] });
   const [selected, setSelected] = useState('');
+  const [receiptLoan, setReceiptLoan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -183,10 +191,10 @@ export function CollectionReport({ tab }) {
   const pick = (value, text) => <button className="team-link" onClick={() => setSelected(selected === value ? '' : value)}>{text}</button>;
 
   function exportCsv() {
-    if (isRepo) downloadCsv('repo', ['Repo Date', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Vehicle No', 'Model', 'Repo By', 'Parked At', 'Status'],
-      details.map(r => [r.repo_date, callerName(r), r.customer_name, r.customer_phone, r.loan_account_no, r.register, r.vehicle_no, r.model_name, r.seized_by, r.parked_at, label(r.status)]));
-    else downloadCsv('collection', ['Date', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Receipt No', 'Mode', 'Amount', 'Collected By', 'Remarks'],
-      details.map(r => [r.receipt_date, callerName(r), r.customer_name, r.customer_phone, r.loan_account_no, r.register, r.receipt_no, r.payment_mode, r.amount, r.collected_by, r.remarks]));
+    if (isRepo) downloadCsv('repo', ['Repo Date', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Page', 'Vehicle No', 'Model', 'Repo By', 'Parked At', 'Status'],
+      details.map(r => [r.repo_date, callerName(r), r.customer_name, r.customer_phone, r.loan_account_no, r.register, r.page_no, r.vehicle_no, r.model_name, r.seized_by, r.parked_at, label(r.status)]));
+    else downloadCsv('collection', ['Date', 'Tele Caller', 'Customer', 'Mobile', 'Loan No', 'Register', 'Page', 'Receipt No', 'Mode', 'Amount', 'Collected By', 'Remarks'],
+      details.map(r => [r.receipt_date, callerName(r), r.customer_name, r.customer_phone, r.loan_account_no, r.register, r.page_no, r.receipt_no, r.payment_mode, r.amount, r.collected_by, r.remarks]));
   }
 
   return <>
@@ -211,9 +219,10 @@ export function CollectionReport({ tab }) {
     <section className="team-card"><div className="team-card-head"><div><h2>{name || 'Sabhi Tele Caller'} — detail</h2><p>{loading ? 'Loading…' : `${details.length} ${isRepo ? 'vehicles' : `receipts · ${money(sum(details))}`}${all ? ' · ab tak total' : ` · ${date(data.from)} se ${date(data.to)}`}`}</p></div><div className="team-actions">{selected && <button className="team-refresh" onClick={() => setSelected('')}>Sabhi dekhein</button>}<button className="team-primary" onClick={exportCsv} disabled={!details.length}>Excel (CSV)</button></div></div>
       <Table key={`${tab}-${selected}-${data.from}-${data.to}`} empty={loading ? 'Loading…' : isRepo ? 'Is selection me koi repo nahi.' : 'Is date me koi collection nahi.'}
         head={isRepo ? ['Repo date', 'Customer', 'Loan', 'Vehicle', 'Tele Caller', 'Repo by', 'Parked at', 'Status'] : ['Date', 'Customer', 'Loan', 'Receipt', 'Amount', 'Tele Caller', 'Collected by']}
-        rows={details.map(r => <tr key={r.id}><td>{date(isRepo ? r.repo_date : r.receipt_date)}</td>{customer(r)}<td><strong>{r.loan_account_no || '—'}</strong><small>{r.register}</small></td>
+        rows={details.map(r => <tr key={r.id}><td>{date(isRepo ? r.repo_date : r.receipt_date)}</td>{customer(r)}<td><strong>{r.loan_account_no || '—'}</strong><small>{reg(r)}</small><button className="team-link" onClick={() => setReceiptLoan({ ...r, id: r.loan_id })}>Receipts</button></td>
           {isRepo ? <><td><strong>{r.vehicle_no}</strong><small>{r.model_name || ''}</small></td><td>{callerName(r)}</td><td>{r.seized_by}</td><td>{r.parked_at || '—'}</td><td>{label(r.status)}</td></>
             : <><td>{r.receipt_no}<small>{r.payment_mode?.toUpperCase()}</small></td><td><strong>{money(r.amount)}</strong></td><td>{callerName(r)}</td><td>{r.collected_by}</td></>}</tr>)} />
     </section>
+    {receiptLoan && <ReceiptsModal base="/api/team-leader" loan={receiptLoan} onClose={() => setReceiptLoan(null)} />}
   </>;
 }

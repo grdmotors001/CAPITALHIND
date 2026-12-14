@@ -2,6 +2,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { fetchAllRows } from '../_lib/fetchAllRows.js';
+import { registerPage } from '../_lib/registerPage.js';
 
 const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -15,7 +16,7 @@ export default async function handler(req, res) {
     const s = getSupabase();
     const [rows, users] = await Promise.all([
       fetchAllRows(() => s.from('telecaller_call_logs')
-        .select('id, telecaller_id, outcome, notes, callback_at, called_at, loan_application_id, loan_applications(loan_account_no, physical_register_serial_no, customer_profiles(full_name, phone))')
+        .select('id, telecaller_id, outcome, notes, callback_at, called_at, loan_application_id, loan_applications(loan_account_no, physical_register_serial_no, register_page_no, ledger_no, customer_profiles(full_name, phone))')
         .gte('called_at', `${from}T00:00:00+05:30`).lte('called_at', `${to}T23:59:59.999+05:30`)
         .order('called_at', { ascending: false }).order('id')),
       fetchAllRows(() => s.from('users').select('id, full_name, is_active').eq('role', 'tele_caller').order('full_name').order('id')),
@@ -26,6 +27,7 @@ export default async function handler(req, res) {
       outcome: c.outcome, notes: c.notes, callback_at: c.callback_at, called_at: c.called_at, loan_id: c.loan_application_id,
       loan_account_no: c.loan_applications?.loan_account_no || null,
       register: c.loan_applications?.physical_register_serial_no || null,
+      page_no: registerPage(c.loan_applications || {}),
       customer_name: c.loan_applications?.customer_profiles?.full_name || null,
       customer_phone: c.loan_applications?.customer_profiles?.phone || null,
     }));

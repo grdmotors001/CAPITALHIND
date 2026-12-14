@@ -7,8 +7,10 @@ import route_loans_3 from '../lib/api/team-leader/loans.js';
 import route_calls_4 from '../lib/api/team-leader/calls.js';
 import route_collection_5 from '../lib/api/team-leader/collection.js';
 import route_leaderboard from '../lib/api/_lib/leaderboard.js';
+import route_receipts from '../lib/api/_lib/loanReceipts.js';
 
 const routes = {
+  '/receipts': route_receipts,
   '/leaderboard': route_leaderboard,
   '/collection': route_collection_5,
   '/loans': route_loans_3,
