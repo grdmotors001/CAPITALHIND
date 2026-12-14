@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { listApprovedLoans, createLoan } from './api';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -25,6 +26,9 @@ const emptyEntry = {
 };
 
 export default function CreateLoan() {
+  // Loan Application list se "Open / Start EMI" par id URL me aati hai.
+  const [params] = useSearchParams();
+  const requestedId = params.get('application') || '';
   const [applications, setApplications] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [entry, setEntry] = useState(emptyEntry);
@@ -37,7 +41,7 @@ export default function CreateLoan() {
     setLoading(true);
     setError('');
     try {
-      const data = await listApprovedLoans();
+      const data = await listApprovedLoans(requestedId);
       setApplications(data.applications || []);
       setSelectedId((current) =>
         current && (data.applications || []).some((a) => String(a.id) === String(current)) ? current : ''
@@ -49,22 +53,34 @@ export default function CreateLoan() {
     }
   }
 
+  function fillForm(app) {
+    setSelectedId(String(app.id));
+    setEntry({
+      ...emptyEntry,
+      disbursement_date: today(),
+      disbursed_amount: app.loan_amount_requested ?? '',
+      interest_rate: app.interest_rate ?? '',
+    });
+  }
+
   useEffect(() => { load(); }, []);
+
+  // Jis case se aaye hain, uska form seedha khol do (sirf ek baar).
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !requestedId || loading) return;
+    const app = applications.find((a) => String(a.id) === requestedId);
+    if (app) { opened.current = true; fillForm(app); }
+  }, [applications, loading, requestedId]);
 
   const selected = applications.find((a) => String(a.id) === String(selectedId)) || null;
 
   function selectApplication(id) {
     const app = applications.find((a) => String(a.id) === String(id));
-    setSelectedId(id);
     setMessage('');
     setError('');
-    setEntry({
-      ...emptyEntry,
-      disbursement_date: today(),
-      disbursed_amount: app?.loan_amount_requested ?? '',
-      interest_rate: app?.interest_rate ?? '',
-      first_emi_date: '',
-    });
+    if (app) fillForm(app);
+    else { setSelectedId(''); setEntry(emptyEntry); }
   }
 
   async function handleCreate(e) {

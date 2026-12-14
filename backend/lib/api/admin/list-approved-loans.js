@@ -10,9 +10,7 @@ export default async function handler(req, res) {
 
   try {
     const supabase = getSupabase();
-    const { data, error } = await supabase
-      .from('loan_applications')
-      .select(`
+    const columns = `
         id, application_no, loan_account_no, application_status,
         loan_amount_requested, tenure_months, vehicle_price, down_payment,
         submitted_at, created_at, physical_register_serial_no, approval_valid_until, approved_at, tvr_status,
@@ -20,10 +18,17 @@ export default async function handler(req, res) {
         customer_profiles ( full_name, phone, email, address, city, state, pincode, pan, occupation, monthly_income ),
         vehicle_model_master ( model_name ),
         dealer_master ( dealer_name )
-      `)
-      .eq('application_status', 'approved')
-      .order('created_at', { ascending: false })
-      .limit(200);
+      `;
+    const approved = () => supabase.from('loan_applications').select(columns).eq('application_status', 'approved');
+    let { data, error } = await approved().order('created_at', { ascending: false }).limit(200);
+
+    // List sirf latest 200 ki hai; jo case khola gaya hai wo purana ho to alag se jodo.
+    const id = Number(req.query?.id);
+    if (!error && Number.isInteger(id) && id > 0 && !(data || []).some((r) => r.id === id)) {
+      const one = await approved().eq('id', id);
+      error = one.error;
+      data = [...(one.data || []), ...(data || [])];
+    }
 
     if (error) {
       console.error('[admin/list-approved-loans]', error.message);

@@ -158,8 +158,8 @@ export function assignFieldExecutive(payload) {
   return usersRequest('assign-fe', { method: 'POST', body: payload });
 }
 
-export function listApprovedLoans() {
-  return usersRequest('list-approved-loans');
+export function listApprovedLoans(id) {
+  return usersRequest(id ? `list-approved-loans?id=${encodeURIComponent(id)}` : 'list-approved-loans');
 }
 
 export function createLoan(payload) {
