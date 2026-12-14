@@ -67,6 +67,7 @@ export default function LoanApplications() {
     try{
       const d=await assignFieldExecutive({loan_application_id:a.id,fe_user_id:fe,cibil_score:cibil});
       setNotice({type:'success',text:`${a.application_no}: ${d.message||'Assigned.'}`});
+      setPick(p=>{const n={...p};delete n[a.id];return n});
       list.reload();
     }catch(e){setNotice({type:'error',text:e.message})}
     finally{setBusyId(null)}
@@ -90,7 +91,18 @@ export default function LoanApplications() {
     ...(tab==='assign'?[]:[{key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true}]),
     ...(tab==='assign'?[]:[{key:'fi_remarks',label:'FI Remarks',defaultHidden:true}]),
     ...(tab==='assign'?[]:[{key:'loan_account_no',label:'Loan A/c No.',defaultHidden:true}]),
-    ...(tab==='assign'?[]:[{key:'fe',label:'FE',render:a=>a.assigned_fe_name||'Not assigned'}]),
+    ...(tab==='assign'?[]:[{key:'fe',label:'FE',render:a=>tab==='fe'&&!isGrd
+      ? (()=>{const cur=a.assigned_fe_id?String(a.assigned_fe_id):'';const sel=pick[a.id]?.fe??cur;const changed=sel&&sel!==cur;
+          return <div style={{display:'flex',gap:6,alignItems:'center'}}>
+            <select style={{width:170}} value={sel} onChange={e=>setP(a.id,'fe',e.target.value)}>
+              {cur&&!fes.some(f=>String(f.id)===cur)&&<option value={cur}>{a.assigned_fe_name||'Current FE'}</option>}
+              {!cur&&<option value="">Select FE…</option>}
+              {fes.map(f=><option key={f.id} value={String(f.id)}>{f.full_name}</option>)}
+            </select>
+            {changed&&<><button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Saving…':'Reassign'}</button>
+              <button type="button" className="admin-btn small secondary" onClick={()=>setPick(p=>{const n={...p};delete n[a.id];return n})}>✕</button></>}
+          </div>})()
+      : (a.assigned_fe_name||'Not assigned')}]),
     ...(tab==='assign'?[]:[{key:'assigned_at',label:'Assigned At',defaultHidden:true,render:a=>fmt(a.assigned_at)}]),
     ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
     ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
