@@ -135,9 +135,10 @@ export function listGrdLoanApplicationsAdmin() {
 }
 
 // Server-side paginated lists. tab: 'all' | 'bill' | 'fe' | 'do' | 'tvr' | 'grd'
-export function listLoanApplicationsPaged({ page = 1, limit = 25, q = '', tab = 'all' } = {}) {
+export function listLoanApplicationsPaged({ page = 1, limit = 25, q = '', tab = 'all', sort = '', dir = 'asc' } = {}) {
   const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) qs.set('q', q);
+  if (sort) { qs.set('sort', sort); qs.set('dir', dir); }
   if (tab === 'grd') qs.set('grd_only', '1');
   else if (tab && tab !== 'all') qs.set('tab', tab);
   return usersRequest(`list-loan-applications?${qs.toString()}`);

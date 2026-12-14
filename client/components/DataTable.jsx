@@ -12,6 +12,7 @@ const DT_CSS = `
 .dt .admin-table th,.dt .admin-table td{white-space:nowrap}
 .admin-shell .dt .admin-table-wrap{max-height:calc(100vh - 420px);min-height:320px;overflow:auto}
 .dt .admin-table thead th{position:sticky;top:0;z-index:2;background:var(--bg,#f6f1fb);box-shadow:0 1px 0 var(--line,#e2d9f2)}
+.dt-sort{background:none;border:0;padding:0;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap}
 .dt-dim{opacity:.55;transition:opacity .15s}
 .dt-pager{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;padding:14px 0 2px}
 .dt-pager .admin-btn[disabled]{opacity:.4;cursor:not-allowed}
@@ -24,6 +25,7 @@ const DT_CSS = `
 // Hidden columns are remembered per `storageKey` in localStorage.
 export default function DataTable({
   storageKey, columns, rows, loading, page, totalPages, total, limit, setPage, setLimit, emptyText = 'No records found',
+  sort, onSort, // optional: columns with `sortKey` get clickable headers (sorting is done by the caller)
   toolbarPortalId, // optional: id of an element elsewhere on the page where the Columns button should be rendered
 }) {
   const [slot, setSlot] = useState(null);
@@ -105,7 +107,17 @@ export default function DataTable({
 
       <div className="admin-table-wrap">
         <table className="admin-table">
-          <thead><tr>{visible.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+          <thead><tr>{visible.map((c) => {
+            if (!c.sortKey || !onSort) return <th key={c.key}>{c.label}</th>;
+            const dir = sort?.key === c.sortKey ? sort.dir : '';
+            return (
+              <th key={c.key} aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}>
+                <button type="button" className="dt-sort" title="Sort" onClick={() => onSort(c.sortKey)}>
+                  {c.label} <span aria-hidden="true">{dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : '↕'}</span>
+                </button>
+              </th>
+            );
+          })}</tr></thead>
           <tbody className={loading ? 'dt-dim' : ''}>
             {loading && rows.length === 0
               ? <tr><td colSpan={visible.length} className="empty-cell">Loading…</td></tr>

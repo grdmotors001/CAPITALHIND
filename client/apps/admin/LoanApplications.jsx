@@ -14,6 +14,7 @@ const statusFor = (a) => {
   if (s === 'disbursed') return { key:'disbursed', label:'Disbursed', cls:'field_executive' };
   if (['approved','sanctioned'].includes(s) && !a.loan_account_no && a.approval_valid_until && a.approval_valid_until < new Date().toISOString().slice(0,10)) return { key:'expired', label:'DO Expired', cls:'staff' };
   if (s === 'fi_pending' || s === 'submitted') return { key:'fe', label:'Pending at FE', cls:'staff' };
+  if (s === 'fi_done' && a.do_hold_remarks) return { key:'hold', label:'On Hold', cls:'staff' };
   if (s === 'fi_done' && tvr === 'verified') return { key:'do', label:'Pending at DO', cls:'staff' };
   if (s === 'fi_done') return { key:'tvr', label:tvr === 'failed' ? 'TVR Failed' : 'Pending at TVR', cls:'staff' };
   if (s === 'approved' && tvr === 'submitted') return { key:'do', label:'Pending at DO — TVR', cls:'staff' };
@@ -29,10 +30,11 @@ const inr = v => `₹${Number(v||0).toLocaleString('en-IN')}`;
 const daysLeft = d => Math.round((new Date(d) - new Date(new Date().toISOString().slice(0,10))) / 86400000);
 
 const TABS = [
-  ['assign','ASSIGN PENDING','Kise assign karna hai'],
+  ['assign','NEW CASE','Kise assign karna hai'],
   ['pending','ALL PENDING','Saari pending applications (rejected nahi)'],
   ['fe','AT FE','Field Executive ke paas'],
   ['do','AT DO','TVR ke baad DO approval'],
+  ['hold','HOLD','DO ne hold kiye hue cases'],
   ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
   ['bill','APPROVED DO','Approved, disbursement baaki'],
   ['expired','DO EXPIRED','30 din me disburse nahi hua'],
@@ -51,11 +53,15 @@ export default function LoanApplications() {
   const [profileId,setProfileId]=useState(null);
   const [editRow,setEditRow]=useState(null);
 
+  const [sort,setSort]=useState({key:'',dir:'asc'});
+  // Header click: ascending -> descending -> default order.
+  const toggleSort=key=>setSort(s=>s.key!==key?{key,dir:'asc'}:s.dir==='asc'?{key,dir:'desc'}:{key:'',dir:'asc'});
+
   // Server-side pagination + search + tab filter. Silent refresh every 15s (current page only).
   const list=usePagedList(async({page,limit,q})=>{
-    const d=await listLoanApplicationsPaged({page,limit,q,tab});
+    const d=await listLoanApplicationsPaged({page,limit,q,tab,sort:sort.key,dir:sort.dir});
     return {rows:d.applications||[],total:d.total||0,extra:d.counts||null};
-  },{initialLimit:25,deps:[tab],refreshMs:15000});
+  },{initialLimit:25,deps:[tab,sort.key,sort.dir],refreshMs:15000});
 
   const counts=list.extra||{};
   const isGrd=tab==='grd';
@@ -112,8 +118,10 @@ export default function LoanApplications() {
       <button type="button" className="admin-btn small" disabled={busyId===a.id} onClick={()=>assign(a)}>{busyId===a.id?'Assigning…':'Assign'}</button>
     </div>}]:[]),
     ...(tab==='pending'?[{key:'workflow',label:'Workflow',render:a=><Workflow app={a}/>}]:[]),
+    ...(tab==='bill'?[{key:'approved_at',label:'Date of Approved',render:a=>fmt(a.approved_at)}]:[]),
+    ...(tab==='hold'?[{key:'hold_remarks',label:'Hold Remark',render:a=>a.do_hold_remarks||'—'}]:[]),
     ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'}]),
-    ...(['pending','do','tvr'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">Pending</span>}}]:[]),
+    ...(['pending','do','hold','tvr'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">Pending</span>}}]:[]),
     ...(tab==='assign'?[]:[{key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}}]),
     ...(tab==='assign'?[]:[{key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'}]),
     ...(tab==='assign'?[]:[{key:'fi_recommendation',label:'FI Recommendation',defaultHidden:true}]),
@@ -135,8 +143,12 @@ export default function LoanApplications() {
     ...(tab==='assign'?[]:[{key:'submitted_at',label:'Submitted',render:a=>fmt(a.submitted_at)}]),
     ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
     ...(tab==='do'?[{key:'do_action',label:'Action',locked:true,render:a=>a.application_status==='fi_done'
-      ? <>{actionCell(a,[['approved','Approve',''],['hold','Hold','secondary'],['rejected','Reject','danger']])}{a.do_hold_remarks&&<div className="muted">On Hold — {a.do_hold_remarks}</div>}</>
+      ? <>{actionCell(a,[['approved','Approve',''],['hold','Hold','secondary'],['rejected','Reject','danger']])}</>
       : <span className="muted">Pehle se approved · TVR review DO panel me</span>}]:[]),
+    ...(tab==='hold'?[{key:'hold_action',label:'Action',locked:true,render:a=><>
+      {actionCell(a,[...(a.tvr_status==='verified'?[['approved','Approve','']]:[]),['rejected','Reject','danger']])}
+      {a.tvr_status!=='verified'&&<div className="muted">Approve ke liye pehle TVR Positive karein</div>}
+    </>}]:[]),
     ...(tab==='tvr'?[{key:'tvr_action',label:'Action',locked:true,render:a=>actionCell(a,[['positive','Positive',''],['negative','Negative','danger']])}]:[]),
     ...(tab==='bill'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
       ? <span className="muted">View only</span>
@@ -146,9 +158,11 @@ export default function LoanApplications() {
   ];
   // AT FE tab: only these columns, in this order, all visible by default.
   const FE_KEYS=['application','customer','dealer','vehicle','loan_amount_requested','cibil_score','fe','assigned_at','created_at'];
+  const SORT_KEYS={application:'application',customer:'customer',dealer:'dealer',vehicle:'vehicle',loan_amount_requested:'amount',approved_at:'approved_at',do_valid:'do_valid',tvr_info:'tvr',status:'status',workflow:'status',cibil_score:'cibil',fi_recommendation:'fi_recommendation',fi_remarks:'fi_remarks',loan_account_no:'loan_account_no',fe:'fe',assigned_at:'assigned_at',submitted_at:'submitted_at',created_at:'created_at',hold_remarks:'hold_remarks'};
+  allColumns.forEach(c=>{if(SORT_KEYS[c.key])c.sortKey=SORT_KEYS[c.key]});
   // AT DO tab me ye columns nahi chahiye.
   const DO_HIDDEN=['do_valid','status','loan_account_no','submitted_at'];
-  const columns=tab==='do'
+  const columns=tab==='do'||tab==='hold'
     ? allColumns.filter(c=>!DO_HIDDEN.includes(c.key))
     : tab==='fe'
     ? FE_KEYS.map(k=>allColumns.find(c=>c.key===k)).filter(Boolean).map(c=>({...c,defaultHidden:false}))
@@ -171,7 +185,7 @@ export default function LoanApplications() {
 
     <div className="loan-app-top-tabs" style={{flexWrap:'wrap'}}>
       {TABS.map(([key,label])=>
-        <button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);list.setPage(1)}}>
+        <button key={key} className={tab===key?'active':''} onClick={()=>{setTab(key);setSort({key:'',dir:'asc'});list.setPage(1)}}>
           {label}<b>{counts[key]??'…'}</b>
         </button>
       )}
@@ -196,6 +210,8 @@ export default function LoanApplications() {
         key={tab==='assign'||tab==='fe'?tab:'o'}
         storageKey={tab==='assign'?'chfpl:cols:loan-app-assign':tab==='fe'?'chfpl:cols:loan-app-fe':'chfpl:cols:loan-app-v2'}
         columns={columns}
+        sort={sort}
+        onSort={toggleSort}
         rows={list.rows}
         loading={list.loading}
         page={list.page}
@@ -204,7 +220,7 @@ export default function LoanApplications() {
         limit={list.limit}
         setPage={list.setPage}
         setLimit={list.setLimit}
-        emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'Assign ke liye koi application pending nahi.':'No applications in this tab.'}
+        emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'Koi new case nahi hai.':'No applications in this tab.'}
       />
     </section>
     {editRow&&<QuickEdit row={editRow} onClose={()=>setEditRow(null)} onSaved={()=>{setEditRow(null);list.reload()}}/>}

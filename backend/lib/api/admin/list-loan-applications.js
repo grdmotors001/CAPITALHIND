@@ -16,6 +16,28 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
 
+// Header sorting: UI sort key -> DB order column (whitelist).
+const SORT_COLUMNS = {
+  application: 'application_no',
+  customer: 'customer_profiles(full_name)',
+  dealer: 'dealer_master(dealer_name)',
+  vehicle: 'vehicle_model_master(model_name)',
+  amount: 'loan_amount_requested',
+  approved_at: 'approved_at',
+  do_valid: 'approval_valid_until',
+  tvr: 'tvr_done_at',
+  status: 'application_status',
+  cibil: 'cibil_score',
+  fi_recommendation: 'fi_reports(recommendation)',
+  fi_remarks: 'fi_reports(remarks)',
+  loan_account_no: 'loan_account_no',
+  fe: 'users(full_name)',
+  assigned_at: 'assigned_at',
+  submitted_at: 'submitted_at',
+  created_at: 'created_at',
+  hold_remarks: 'do_hold_remarks',
+};
+
 const TVR_DONE_OR_PENDING = '(submitted,hold,failed,verified)';
 
 // Same bucket logic as statusFor() in client/apps/admin/LoanApplications.jsx
@@ -33,7 +55,9 @@ function applyTab(query, tab) {
     case 'fe':
       return open().in('application_status', ['fi_pending', 'submitted']).not('assigned_fe_id', 'is', null);
     case 'do':
-      return open().or(`and(application_status.eq.fi_done,tvr_status.eq.verified),and(application_status.eq.approved,tvr_status.eq.submitted,or(${valid}))`);
+      return open().or(`and(application_status.eq.fi_done,tvr_status.eq.verified,do_hold_remarks.is.null),and(application_status.eq.approved,tvr_status.eq.submitted,or(${valid}))`);
+    case 'hold':
+      return open().eq('application_status', 'fi_done').not('do_hold_remarks', 'is', null);
     case 'tvr':
       return open().or(`and(application_status.eq.fi_done,or(tvr_status.is.null,tvr_status.neq.verified)),and(application_status.eq.approved,tvr_status.in.(hold,failed),or(${valid}))`);
     case 'bill':
@@ -59,6 +83,9 @@ export default async function handler(req, res) {
     const pg = parsePaging(req.query, { defaultLimit: 25, maxLimit: 200 });
     const q = cleanSearch(req.query?.q);
     const tab = String(req.query?.tab || '');
+    const sortKey = String(req.query?.sort || '');
+    const sortColumn = Object.hasOwn(SORT_COLUMNS, sortKey) ? SORT_COLUMNS[sortKey] : null;
+    const ascending = req.query?.dir !== 'desc';
 
     // !inner makes the GRD filter really filter the applications (not only blank the embedded dealer)
     const dealerEmbed = grdOnly
@@ -75,11 +102,11 @@ export default async function handler(req, res) {
         .select(`
         id, application_no, application_status, tvr_status, physical_register_serial_no, cibil_score, cibil_checked_at,
         loan_amount_requested, tenure_months, submitted_at, created_at, assigned_fe_id, assigned_at,
-        loan_account_no, case_status, lifecycle_status, approval_valid_until, ${optionalCols} vehicle_model_id, vehicle_price, down_payment,
+        loan_account_no, case_status, lifecycle_status, approval_valid_until, approved_at, ${optionalCols} vehicle_model_id, vehicle_price, down_payment,
         ${dealerEmbed},
         customer_profiles ( full_name, phone ),
         vehicle_model_master ( model_name ),
-        fi_reports ( recommendation, remarks, created_at )
+        fi_reports ( recommendation, remarks, created_at )${sortKey === 'fe' ? ', users!assigned_fe_id ( full_name )' : ''}
       `, { count: 'exact' });
 
       if (grdOnly) query = query.not('dealer_master.grd_dealer_id', 'is', null);
@@ -91,7 +118,8 @@ export default async function handler(req, res) {
         query = query.or(parts.join(','));
       }
 
-      query = query.order('created_at', { ascending: false });
+      if (sortColumn) query = query.order(sortColumn, { ascending, nullsFirst: false }).order('id', { ascending: false });
+      else query = query.order('created_at', { ascending: false });
       return pg.hasPage ? query.range(pg.from, pg.to) : query.limit(200);
     };
 
@@ -138,6 +166,7 @@ export default async function handler(req, res) {
         vehicle_price: row.vehicle_price ?? null,
         down_payment: row.down_payment ?? null,
         approval_valid_until: row.approval_valid_until ?? null,
+        approved_at: row.approved_at ?? null,
         dealer_name: row.dealer_master?.dealer_name ?? null,
         dealer_code: row.dealer_master?.dealer_code ?? null,
         grd_dealer_id: row.dealer_master?.grd_dealer_id ?? null,
@@ -156,7 +185,7 @@ export default async function handler(req, res) {
     let counts = null;
     if (pg.hasPage) {
       const head = () => supabase.from('loan_applications').select('id', { count: 'exact', head: true });
-      const keys = ['assign', 'pending', 'fe', 'do', 'tvr', 'bill', 'expired', 'rejected'];
+      const keys = ['assign', 'pending', 'fe', 'do', 'hold', 'tvr', 'bill', 'expired', 'rejected'];
       const results = await Promise.all([
         ...keys.map((k) => applyTab(head(), k)),
         supabase.from('loan_applications')
