@@ -2187,3 +2187,20 @@ body.sidebar-collapsed .admin-sidebar.sb.hovering nav a span{display:inline}
 .lb-bar{height:5px;border-radius:5px;background:var(--line);margin-top:6px;min-width:120px}
 .lb-bar i{display:block;height:100%;border-radius:5px;background:var(--maroon)}
 .lb-note{padding:20px;text-align:center;color:var(--ink-soft);font-size:13px}
+
+/* Field Executive tabs + note ginti */
+.fe-body .fe-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.fe-tabs button,.fe-tabs a{border:1px solid var(--line);background:var(--surface);color:var(--maroon-heading);border-radius:10px;padding:11px 18px;font-weight:800;font-size:13px;cursor:pointer;text-decoration:none}
+.fe-body .fe-tabs button.active{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.fe-body .fe-tabs.sub{margin-bottom:4px}
+.fe-body .fe-tabs.sub button{border-radius:999px;padding:7px 14px;font-size:12px}
+.fe-tabs em{font-style:normal;background:#b32020;color:#fff;border-radius:999px;font-size:10px;padding:1px 7px;margin-left:7px}
+.fe-search{display:block;box-sizing:border-box;width:calc(100% - 40px);margin:14px 20px;border:1px solid var(--line);border-radius:9px;padding:11px 13px;font:inherit;background:var(--surface);color:inherit}
+.fe-notes{padding:16px 20px;max-width:460px}
+.fe-notes label{display:grid;grid-template-columns:110px 16px 1fr 100px;gap:8px;align-items:center;margin-bottom:8px}
+.fe-notes input{min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px;background:var(--surface);color:inherit}
+.fe-notes label strong{text-align:right;font-size:13px}
+.fe-notes-total{display:flex;justify-content:space-between;border-top:2px solid var(--line);padding-top:12px;font-weight:900;font-size:18px}
+.fe-notes-result{margin:10px 0;padding:11px;border-radius:9px;text-align:center;font-weight:800;font-size:13px;background:var(--line)}
+.fe-notes-result.ok{background:#e9f7ed;color:#236b38}
+.fe-notes-result.bad{background:#fdeaea;color:#8b1d1d}

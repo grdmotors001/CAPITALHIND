@@ -41,19 +41,6 @@ export default function RoleNavigation({ role, onLogout }) {
   };
 
   const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-  const openCollect = () => {
-    const el = document.querySelector('.fe-collect-top');
-    if (el) el.click();
-  };
-  const openHistory = () => {
-    const el = document.getElementById('fe-history');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
-  };
-  const openRepo = () => {
-    const el = document.querySelector('.fe-bottom-nav button:nth-child(4)');
-    if (el) el.click();
-  };
-
   const items = [{ label: 'Dashboard', icon: '⌂', action: scrollTop }];
   if (role === 'team_leader') {
     [['top', 'Top Collector', '🏆'], ['loans', 'Loans', '▤'], ['collection', 'Collection', '◈'], ['repo', 'Vehicle Repo', '🚗'], ['calls', 'Call Report', '☎'], ['emi', 'Upcoming EMI', '₹'], ['ptp', 'Promise to Pay', '✓']]
@@ -65,11 +52,9 @@ export default function RoleNavigation({ role, onLogout }) {
   }
   const hasAttendance = !['dealer', 'customer'].includes(role);
   if (role === 'field_executive') {
-    items.push(
-      { label: 'Collect EMI', icon: '₹', action: openCollect },
-      { label: 'History', icon: '▣', action: openHistory },
-      { label: 'Repo', icon: '🚗', action: openRepo },
-    );
+    items.length = 0;
+    [['fi', 'FI', '📋'], ['repo', 'Repo', '🚗'], ['emi', 'EMI Collection', '₹'], ['cash', 'Cash in Hand', '💵']]
+      .forEach(([tab, label, icon]) => items.push({ label, icon, action: () => navigate(`/app/field-executive?tab=${tab}`) }));
   }
 
   if (hasAttendance) items.push({ label: 'My Attendance', icon: '🗓', action: () => navigate('/app/my-attendance') });

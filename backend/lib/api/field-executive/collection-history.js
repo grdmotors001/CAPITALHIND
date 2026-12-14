@@ -2,6 +2,7 @@
 // Returns the logged-in FE's cash receipts, handovers and live cash-in-hand.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { fetchAllRows } from '../_lib/fetchAllRows.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -9,18 +10,15 @@ export default async function handler(req, res) {
   if (!session) return;
   try {
     const supabase = getSupabase();
-    const [{ data: receipts, error: rErr }, { data: handovers, error: hErr }] = await Promise.all([
-      supabase.from('loan_receipts')
+    // Saari rows chahiye, warna purani entries chhootne se Cash in Hand galat ho jata hai.
+    const [receipts, handovers] = await Promise.all([
+      fetchAllRows(() => supabase.from('loan_receipts')
         .select('id, receipt_no, receipt_date, amount, payment_mode, remarks, collected_at, created_at, loan_applications(application_no, loan_account_no, vehicle_no, customer_profiles(full_name, phone))')
-        .eq('entered_by', session.user_id)
-        .order('created_at', { ascending: false }).limit(200),
-      supabase.from('cash_handovers')
+        .eq('entered_by', session.user_id).order('created_at', { ascending: false }).order('id')),
+      fetchAllRows(() => supabase.from('cash_handovers')
         .select('id, amount, handover_date, remarks, created_at, cashier_staff_id, staff_accounts(username)')
-        .eq('fe_user_id', session.user_id)
-        .order('created_at', { ascending: false }).limit(200),
+        .eq('fe_user_id', session.user_id).order('created_at', { ascending: false }).order('id')),
     ]);
-    if (rErr) { console.error('[field-executive/collection-history receipts]', rErr.message); return sendError(res, 500, 'Could not load collection history'); }
-    if (hErr) { console.error('[field-executive/collection-history handovers]', hErr.message); return sendError(res, 500, 'Could not load collection history'); }
     const totalCollected = (receipts || []).reduce((s, r) => s + Number(r.amount || 0), 0);
     const totalHandedOver = (handovers || []).reduce((s, h) => s + Number(h.amount || 0), 0);
     const cashInHand = Math.max(0, totalCollected - totalHandedOver);
