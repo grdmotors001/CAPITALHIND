@@ -5,7 +5,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 
-const CASE_STATUSES = new Set(['active','suit_filed','vehicle_seized','closed','written_off']);
+const CASE_STATUSES = new Set(['active','hold','theft','recovery','suit_filed','closed','written_off','settled','termination','vehicle_seized','rejected']);
 const APP_STATUSES = new Set(['submitted','fi_pending','fi_done','approved','rejected','sanctioned','disbursed']);
 
 function clean(v) { return v === undefined || v === null ? '' : String(v).trim(); }

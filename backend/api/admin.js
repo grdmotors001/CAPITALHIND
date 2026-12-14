@@ -2,6 +2,7 @@
 import route_add_receipt_0 from '../lib/api/admin/add-receipt.js';
 import route_assign_fe_1 from '../lib/api/admin/assign-fe.js';
 import route_create_loan_2 from '../lib/api/admin/create-loan.js';
+import route_registers from '../lib/api/admin/registers.js';
 import route_create_manual_loan_2b from '../lib/api/admin/create-manual-loan.js';
 import route_create_loan_application_2d from '../lib/api/admin/create-loan-application.js';
 import route_upload_kyc_document_2e from '../lib/api/admin/upload-kyc-document.js';
@@ -82,6 +83,7 @@ const routes = {
   '/add-receipt': route_add_receipt_0,
   '/assign-fe': route_assign_fe_1,
   '/create-loan': route_create_loan_2,
+  '/registers': route_registers,
   '/create-manual-loan': route_create_manual_loan_2b,
   '/create-loan-application': route_create_loan_application_2d,
   '/upload-kyc-document': route_upload_kyc_document_2e,

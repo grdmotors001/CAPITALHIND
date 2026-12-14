@@ -162,6 +162,14 @@ export function listApprovedLoans(id) {
   return usersRequest(id ? `list-approved-loans?id=${encodeURIComponent(id)}` : 'list-approved-loans');
 }
 
+export function listRegisters() {
+  return usersRequest('registers');
+}
+
+export function createRegister(payload) {
+  return usersRequest('registers', { method: 'POST', body: payload });
+}
+
 export function createLoan(payload) {
   return usersRequest('create-loan', { method: 'POST', body: payload });
 }

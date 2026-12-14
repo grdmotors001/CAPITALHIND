@@ -72,6 +72,7 @@ export const NAV_SECTIONS = [
     tabs: [
       [`${A}/masters/oem`, 'OEM'],
       [`${A}/masters/hp`, 'Hypothecation'],
+      [`${A}/masters/registers`, 'Registers'],
       [`${A}/masters/batteries`, 'Battery Master'],
       [`${A}/masters/expense`, 'Expense Master'],
     ],

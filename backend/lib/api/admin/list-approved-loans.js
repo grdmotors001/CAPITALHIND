@@ -14,10 +14,10 @@ export default async function handler(req, res) {
         id, application_no, loan_account_no, application_status,
         loan_amount_requested, tenure_months, vehicle_price, down_payment,
         submitted_at, created_at, physical_register_serial_no, approval_valid_until, approved_at, tvr_status,
-        interest_rate, sanction_date, do_no, hypothecation_master(hp_name), loan_type_master(loan_type_name),
+        interest_rate, sanction_date, do_no, vehicle_condition, hypothecation, hypothecation_master(hp_name), loan_type_master(loan_type_name),
         customer_profiles ( full_name, phone, email, address, city, state, pincode, pan, occupation, monthly_income ),
         vehicle_model_master ( model_name ),
-        dealer_master ( dealer_name )
+        dealer_master ( dealer_name, state )
       `;
     const approved = () => supabase.from('loan_applications').select(columns).eq('application_status', 'approved');
     let { data, error } = await approved().order('created_at', { ascending: false }).limit(200);
@@ -49,7 +49,8 @@ export default async function handler(req, res) {
       physical_register_serial_no: row.physical_register_serial_no,
       approval_valid_until: row.approval_valid_until,
       approved_at: row.approved_at, tvr_status: row.tvr_status,
-      loan_type: row.loan_type_master?.loan_type_name || null, hypothecation: row.hypothecation_master?.hp_name || null,
+      loan_type: row.loan_type_master?.loan_type_name || null, hypothecation: row.hypothecation || row.hypothecation_master?.hp_name || null,
+      vehicle_condition: row.vehicle_condition || null, dealer_state: row.dealer_master?.state || null,
       interest_rate: row.interest_rate ?? null, sanction_date: row.sanction_date || null, do_no: row.do_no || null,
       customer: row.customer_profiles || null,
       vehicle_model: row.vehicle_model_master?.model_name || null,

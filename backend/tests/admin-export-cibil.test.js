@@ -60,6 +60,7 @@ function makeFakeSupabase({ data = [], error = null } = {}) {
     in: () => builder,
     eq: () => builder,
     order: () => builder,
+    range: () => builder,
     then: (resolve) => resolve({ data, error }),
   };
   return { from: () => builder };

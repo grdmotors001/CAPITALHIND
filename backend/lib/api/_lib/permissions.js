@@ -47,6 +47,7 @@ const ADMIN_RULES = {
   '/decide-application': (r) => `loan_applications.${DECISION[r.body?.decision] || 'approve'}`,
   '/loan-cases': (r) => (r.method === 'GET' ? 'loans.view' : 'loans.edit'),
   '/create-loan': 'loans.create',
+  '/registers': (r) => (r.method === 'GET' ? null : 'masters.create'),
   '/create-manual-loan': 'loans.create',
   '/loan-ledger': (r) => (r.method === 'GET' ? null : 'loans.edit'),
   '/repo-cases': (r) => (r.method === 'GET' ? 'repo.view' : 'repo.edit'),

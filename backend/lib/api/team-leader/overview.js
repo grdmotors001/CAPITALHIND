@@ -35,7 +35,9 @@ export default async function handler(req, res) {
       const serial = normalizeSerial(row.physical_register_serial_no);
       if (serial) loanCounts[serial] = (loanCounts[serial] || 0) + 1;
     }
-    const allSerials = [...new Set([...existingSerials, ...Object.keys(loanCounts)])];
+    // Masters → Registers wale register loan aane se pehle bhi assign ho sakein.
+    const { data: masters } = await supabase.from('loan_registers').select('code');
+    const allSerials = [...new Set([...existingSerials, ...Object.keys(loanCounts), ...(masters || []).map(m => m.code)])];
     const assignedBySerial = {};
     for (const r of registers || []) assignedBySerial[normalizeSerial(r.register_serial_no)] = r;
     const mergedRegisters = allSerials.map(serial => assignedBySerial[serial] || ({

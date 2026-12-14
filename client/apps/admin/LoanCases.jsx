@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import { listReceiptLoans, listReceipts, listLoanCasesPaged } from './api';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
+import { CASE_STATUS, caseStatusLabel } from './caseStatus';
 import { printLoanDetail } from './printUtils';
 
 function money(v){return `₹${Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`}
@@ -100,7 +101,7 @@ export default function LoanCases(){
   {key:'vehicle_registration_date',label:'Vehicle Reg. Date',defaultHidden:true,render:l=>dt(l.vehicle_registration_date)},
   {key:'disbursement_date',label:'Disbursed On',defaultHidden:true,render:l=>dt(l.disbursement_date)},
   {key:'disbursed_amount',label:'Disbursed Amt',defaultHidden:true,render:l=>money(l.disbursed_amount)},
-  {key:'case_status',label:'Case Status',render:l=><span className="role-pill admin">{String(l.case_status||'active').replaceAll('_',' ')}</span>},
+  {key:'case_status',label:'Loan Status',render:l=><span className="role-pill admin">{caseStatusLabel(l.case_status)}</span>},
   {key:'repo',label:'Repo',render:l=>l.vehicle_repossessions?.[0]?<span className="role-pill admin">Repo Done</span>:<span className="muted">—</span>},
   {key:'repo_date',label:'Repo Date',defaultHidden:true,render:l=>dt(l.vehicle_repossessions?.[0]?.repo_date)},
   {key:'actions',label:'Action',locked:true,render:l=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>editRow(l)}>Edit</button></div>},
@@ -125,7 +126,8 @@ export default function LoanCases(){
       </div></div>
       <div className="loan-edit-section"><div className="loan-edit-section-title"><span className="section-icon">📌</span> Loan & Case Status</div><div className="form-grid">
         <div><label>Loan Stage</label><select value={editing.loan_status} onChange={e=>setEditing({...editing,loan_status:e.target.value})}><option value="sanctioned">Sanctioned</option><option value="disbursed">Disbursed</option></select></div>
-        <div><label>Case Status</label><select value={editing.case_status} onChange={e=>setEditing({...editing,case_status:e.target.value})}><option value="active">Active</option><option value="suit_filed">Suit Filed</option><option value="vehicle_seized">Vehicle Seized</option><option value="closed">Closed</option><option value="written_off">Written Off</option></select></div>
+        <div><label>Loan Status</label><select value={editing.case_status} onChange={e=>setEditing({...editing,case_status:e.target.value})}>{CASE_STATUS.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></div>
+        <div><label>CIBIL</label><select value={editing.cibil_report?'yes':'no'} onChange={e=>setEditing({...editing,cibil_report:e.target.value==='yes'})}><option value="yes">Yes</option><option value="no">No</option></select></div>
         <div><label>Disbursement Date</label><input type="date" value={editing.disbursement_date} onChange={e=>setEditing({...editing,disbursement_date:e.target.value})}/></div>
         <div><label>Disbursed Amount</label><input type="number" min="0" value={editing.disbursed_amount} onChange={e=>setEditing({...editing,disbursed_amount:e.target.value})} placeholder="Amount"/></div>
       </div></div>

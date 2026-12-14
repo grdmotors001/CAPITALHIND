@@ -6,60 +6,10 @@ import crypto from 'node:crypto';
 // physical-file, disbursement and EMI-start fields from the Create Loan form.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
-
-function makeAccountNo(count) {
-  const year = new Date().getFullYear();
-  return `CHF-${year}-LN-${String(count + 1).padStart(5, '0')}`;
-}
+import { calculateLoan } from '../../emi/loanCalc.js';
 
 function dateOnly(value) {
   return String(value || '').slice(0, 10);
-}
-
-function addMonths(dateString, months) {
-  const [y, m, d] = dateString.split('-').map(Number);
-  const target = new Date(Date.UTC(y, m - 1 + months, 1));
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(d, lastDay));
-  return target.toISOString().slice(0, 10);
-}
-
-function buildEmiSchedule({ loanId, applicationId, amount, tenure, annualRate, firstEmiDate }) {
-  const principal = Number(amount);
-  const n = Number(tenure);
-  const rate = Number(annualRate || 0) / 100 / 12;
-  if (!(principal > 0) || !(n > 0) || !firstEmiDate) return [];
-
-  let emi = rate > 0
-    ? principal * rate * Math.pow(1 + rate, n) / (Math.pow(1 + rate, n) - 1)
-    : principal / n;
-  emi = Number(emi.toFixed(2));
-
-  let opening = principal;
-  const rows = [];
-  for (let i = 1; i <= n; i += 1) {
-    const interest = rate > 0 ? Number((opening * rate).toFixed(2)) : 0;
-    const principalPart = i === n
-      ? Number(opening.toFixed(2))
-      : Number(Math.min(opening, Math.max(0, emi - interest)).toFixed(2));
-    const payment = Number((principalPart + interest).toFixed(2));
-    const closing = Number(Math.max(0, opening - principalPart).toFixed(2));
-    rows.push({
-      loan_id: loanId,
-      loan_application_id: applicationId,
-      emi_no: i,
-      due_date: addMonths(firstEmiDate, i - 1),
-      emi_amount: payment,
-      principal_amount: principalPart,
-      interest_amount: interest,
-      opening_balance: Number(opening.toFixed(2)),
-      closing_balance: closing,
-      paid_amount: 0,
-      status: 'PENDING',
-    });
-    opening = closing;
-  }
-  return rows;
 }
 
 export default async function handler(req, res) {
@@ -75,13 +25,20 @@ export default async function handler(req, res) {
       vehicle_no,
       chassis_no,
       engine_no,
-      ledger_no,
+      loan_account_no,
+      register_id,
+      register_page_no,
+      security_type,
+      loan_product,
+      case_type,
+      priority,
+      branch,
+      hypothecation,
       file_no,
       cheques_qty,
       file_record_no,
       case_status,
       disbursement_date,
-      disbursed_amount,
       interest_rate,
       first_emi_date,
       remarks,
@@ -130,31 +87,38 @@ export default async function handler(req, res) {
       return res.status(409).json({ success: false, error: `Loan already created: ${application.loan_account_no || 'EMI loan already exists'}` });
     }
 
-    const rate = interest_rate !== undefined && interest_rate !== '' ? Number(interest_rate) : Number(application.interest_rate || 0);
-    if (!Number.isFinite(rate) || rate < 0) return sendError(res, 422, 'Valid annual interest rate is required.');
-    const tenure = Number(application.tenure_months || 0);
-    if (!Number.isInteger(tenure) || tenure <= 0) return sendError(res, 422, 'Approved loan tenure is invalid.');
-
+    const body = req.body;
     const disbDate = dateOnly(disbursement_date) || new Date().toISOString().slice(0, 10);
     const firstEmiDate = dateOnly(first_emi_date);
-    if (!firstEmiDate) return sendError(res, 422, 'First EMI Date is required.');
+    if (!firstEmiDate) return sendError(res, 422, 'EMI Start Date select karein.');
+    const rate = Number(interest_rate);
+    if (interest_rate === '' || !Number.isFinite(rate) || rate < 0) return sendError(res, 422, 'Valid annual interest rate is required.');
+    if (!(Number(body.asset_cost) > 0)) return sendError(res, 422, 'Assets Cost likhein.');
+    if (!['yes', 'no'].includes(body.cibil_report)) return sendError(res, 422, 'CIBIL Yes/No select karein.');
 
-    const disbursed = disbursed_amount !== undefined && disbursed_amount !== ''
-      ? Number(disbursed_amount)
-      : Number(application.loan_amount_requested || 0);
-    if (!(disbursed > 0)) return sendError(res, 422, 'Disbursed Amount must be greater than zero.');
+    // Schedule server par dobara calculate hota hai; browser ke totals par bharosa nahi.
+    const calc = calculateLoan({ ...body, interest_rate: rate, duration: Number(body.duration), first_emi_date: firstEmiDate });
+    if (!calc) return sendError(res, 422, 'Loan amount, duration aur EMI amounts check karein.');
+    const disbursed = Number(body.loan_amount);
+    const emiRows = calc.rows.map((row) => ({ ...row, loan_id: application.id, loan_application_id: application.id, paid_amount: 0, status: 'PENDING' }));
+    const loanTerms = Object.fromEntries(['finance_type', 'method', 'frequency', 'duration', 'ex_duration', 'pay_mode', 'tds_percent', 'od_basis', 'od_interest', 'incd_interest', 'commission_percent', 'other_amount', 'other_emi_1', 'other_emi_2', 'other_emi_3', 'process_fee_percent', 'process_fee', 'other_irr', 'multi_emi', 'multi_charge'].map((k) => [k, body[k] ?? null]));
+    Object.assign(loanTerms, { insurance_amount: calc.insurance_amount, irr: calc.irr, total_amount: calc.total_amount, first_emi_amount: calc.first_emi_amount, other_emi_amount: calc.other_emi_amount, last_emi_amount: calc.last_emi_amount, final_date: calc.final_date });
 
-    let accountNo = String(application.loan_account_no || '').trim();
-    if (!accountNo) {
-      const { count, error: countErr } = await supabase
-        .from('loan_applications')
-        .select('id', { count: 'exact', head: true })
-        .not('loan_account_no', 'is', null);
-      if (countErr) {
-        console.error('[admin/create-loan] account count', countErr.message);
-        return sendError(res, 500, 'Could not generate loan account number.');
-      }
-      accountNo = makeAccountNo(count || 0);
+    const accountNo = String(loan_account_no || '').trim().toUpperCase();
+    if (!accountNo || accountNo.length > 40) return sendError(res, 422, 'Loan No. likhein.');
+    if (!['secure', 'unsecure'].includes(security_type)) return sendError(res, 422, 'Loan Type select karein.');
+    if (!['Rickshaw', 'Loader', '3 Wheeler', 'Personal', 'Property'].includes(loan_product)) return sendError(res, 422, 'Type of Loan select karein.');
+    if (!['new', 'old'].includes(case_type)) return sendError(res, 422, 'Case Type select karein.');
+    if (!['normal', 'high'].includes(priority)) return sendError(res, 422, 'Priority select karein.');
+    if (!String(branch || '').trim()) return sendError(res, 422, 'Branch likhein.');
+    if (!String(hypothecation || '').trim()) return sendError(res, 422, 'HP select karein.');
+
+    const { data: register, error: regErr } = await supabase.from('loan_registers')
+      .select('id, code, total_pages, used_upto').eq('id', Number(register_id) || 0).maybeSingle();
+    if (regErr) return sendError(res, 500, 'Register load nahi hua.');
+    const page = Number(register_page_no);
+    if (!register || !Number.isInteger(page) || page <= register.used_upto || page > register.total_pages) {
+      return sendError(res, 422, 'Register aur khaali page select karein.');
     }
 
     const { data: existing, error: existingErr } = await supabase
@@ -165,22 +129,7 @@ export default async function handler(req, res) {
     if (existingErr) return sendError(res, 500, 'Could not validate loan account number.');
     if (existing) return sendError(res, 409, 'Loan account number already exists.');
 
-    // emi_schedule.loan_id and loan_disbursement_events.loan_id are BIGINT
-    // foreign keys to loan_applications.id. emi_loan_id remains the UUID
-    // generated above as the separate EMI-system linkage key.
     const emiLoanId = crypto.randomUUID();
-    const loanId = application.id;
-    const emiRows = buildEmiSchedule({
-      loanId,
-      applicationId: application.id,
-      amount: Number(application.loan_amount_requested || 0),
-      tenure,
-      annualRate: rate,
-      firstEmiDate,
-    });
-    if (!emiRows.length) return sendError(res, 422, 'Could not build EMI schedule from approved loan details.');
-
-    const ledgerValue = String(ledger_no || '').trim().toUpperCase();
     const loanUpdate = {
       loan_account_no: accountNo,
       application_status: 'disbursed',
@@ -188,7 +137,17 @@ export default async function handler(req, res) {
       vehicle_no: String(vehicle_no || '').trim() || null,
       chassis_no: String(chassis_no || '').trim() || null,
       engine_no: String(engine_no || '').trim() || null,
-      ledger_no: ledgerValue || null,
+      ledger_no: `${register.code}/${page}`,
+      // Telecaller ko poora register assign hota hai, isliye yahan sirf register code.
+      physical_register_serial_no: register.code,
+      register_id: register.id,
+      register_page_no: page,
+      security_type,
+      loan_product,
+      case_type,
+      priority,
+      branch: String(branch).trim(),
+      hypothecation: String(hypothecation).trim(),
       file_no: String(file_no || '').trim() || null,
       cheques_qty: Math.max(0, Number(cheques_qty || 0)),
       file_record_no: String(file_record_no || '').trim() || null,
@@ -200,9 +159,14 @@ export default async function handler(req, res) {
       emi_loan_id: emiLoanId,
       loan_remarks: String(remarks || '').trim() || null,
       emi_no: 0,
-      emi_amount: emiRows[0].emi_amount,
+      emi_amount: emiRows[Math.min(1, emiRows.length - 1)].emi_amount,
+      vehicle_price: Number(body.asset_cost),
+      principal_amount: disbursed,
+      interest_amount: calc.interest_amount,
+      loan_terms: loanTerms,
+      cibil_report: body.cibil_report === 'yes',
     };
-    if (ledgerValue) loanUpdate.physical_register_serial_no = ledgerValue;
+    if (body.frequency === 'M') loanUpdate.tenure_months = Number(body.duration);
 
     const { error: updateErr } = await supabase
       .from('loan_applications')
@@ -212,6 +176,7 @@ export default async function handler(req, res) {
 
     if (updateErr) {
       console.error('[admin/create-loan] loan update', updateErr.message);
+      if (updateErr.code === '23505') return sendError(res, 409, 'Ye page ya Loan No. pehle hi use ho chuka hai.');
       return sendError(res, 500, 'Could not activate loan account.');
     }
 
@@ -225,6 +190,10 @@ export default async function handler(req, res) {
         emi_loan_id: null,
         first_emi_date: null,
         loan_remarks: null,
+        register_id: null,
+        register_page_no: null,
+        ledger_no: null,
+        physical_register_serial_no: null,
       }).eq('id', application.id);
       return sendError(res, 500, 'Loan was not activated because EMI schedule could not be created.');
     }

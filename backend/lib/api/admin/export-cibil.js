@@ -37,28 +37,30 @@ export default async function handler(req, res) {
 
     const supabase = getSupabase();
 
-    let query = supabase
-      .from('loan_applications')
-      .select(
+    // Sirf wahi loans jinme CIBIL = Yes hai. Supabase ek baar me 1000 rows deta hai, isliye pages me.
+    const applications = [];
+    for (let from = 0; ; from += 1000) {
+      let query = supabase
+        .from('loan_applications')
+        .select(
+          `
+          id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status,
+          customer:customer_profiles(full_name, dob, gender, pan, aadhaar_masked, phone, email, address, pincode, occupation, monthly_income),
+          dealer:dealer_master(dealer_name, dealer_code),
+          guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_masked)
         `
-        id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status,
-        customer:customer_profiles(full_name, dob, gender, pan, aadhaar_masked, phone, email, address, pincode, occupation, monthly_income),
-        dealer:dealer_master(dealer_name, dealer_code),
-        guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_masked)
-      `
-      )
-      .in('application_status', REPORTABLE_STATUSES)
-      .order('id', { ascending: true });
-
-    if (dealerId) {
-      query = query.eq('dealer_id', dealerId);
-    }
-
-    const { data: applications, error } = await query;
-
-    if (error) {
-      console.error('[admin/export-cibil]', error.message);
-      return sendError(res, 500, 'Failed to load loan applications for export.');
+        )
+        .in('application_status', REPORTABLE_STATUSES)
+        .eq('cibil_report', true)
+        .order('id', { ascending: true });
+      if (dealerId) query = query.eq('dealer_id', dealerId);
+      const { data, error } = await query.range(from, from + 999);
+      if (error) {
+        console.error('[admin/export-cibil]', error.message);
+        return sendError(res, 500, 'Failed to load loan applications for export.');
+      }
+      applications.push(...(data || []));
+      if (!data || data.length < 1000) break;
     }
 
     if (!applications || applications.length === 0) {

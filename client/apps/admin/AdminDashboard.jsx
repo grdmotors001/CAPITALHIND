@@ -9,6 +9,7 @@ import AssignApplications from './AssignApplications';
 import CreateLoan from './CreateLoan';
 import MastersHome from './masters/MastersHome';
 import ManageHP from './masters/ManageHP';
+import ManageRegisters from './masters/ManageRegisters';
 import ManageOEM from './masters/ManageOEM';
 import ManageBatteries from './masters/ManageBatteries';
 import Receipts from './Receipts';
@@ -175,6 +176,7 @@ export default function AdminDashboard() {
           <Route path="masters" element={<MastersHome />} />
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />
+          <Route path="masters/registers" element={<ManageRegisters />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
           <Route path="masters/expense" element={<div className="admin-page acct-embed"><ExpenseManagement /></div>} />
           <Route path="accounting" element={<Navigate to="chart-of-accounts" replace />} />
