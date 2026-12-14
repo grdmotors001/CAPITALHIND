@@ -12,6 +12,7 @@ import cashierHandler from '../backend/api/cashier.js';
 import fieldExecutiveHandler from '../backend/api/field-executive.js';
 import grdHandler from '../backend/api/grd.js';
 import hrHandler from '../backend/lib/api/hr/proxy.js';
+import paymentHandler from '../backend/api/payment.js';
 import grdSubmitLoanHandler from '../backend/api/grd-submit-loan.js';
 import grdDealerLoansHandler from '../backend/api/grd-dealer-loans.js';
 import workflowAvailableLoansHandler from '../backend/api/workflow/available-loans.js';
@@ -55,6 +56,8 @@ function resolve(segments) {
       return { handler: cashierHandler, path: rest.join('/') };
     case 'field-executive':
       return { handler: fieldExecutiveHandler, path: rest.join('/') };
+    case 'payment':
+      return { handler: paymentHandler, path: rest.join('/') };
     case 'grd':
       return { handler: grdHandler, path: rest.join('/') };
     case 'hr':
