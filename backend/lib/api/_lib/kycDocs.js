@@ -144,4 +144,17 @@ export async function loadKycDocuments(supabase, loanApplicationId) {
   });
 }
 
+// Replace flow: naya file upload ho jaane ke baad purani row hata do. Sirf same loan ke
+// aur same party + doc_type wale customer papers hi replace hote hain (invoice/RC etc. nahi).
+// File storage bucket me safe rehti hai (sirf listing se hatati hai), taaki zaroorat par wapas mil sake.
+export async function removeReplacedDocument(supabase, { oldId, loanId, party, docType }) {
+  const id = parseInt(oldId, 10);
+  if (!Number.isFinite(id) || id <= 0 || !['applicant', 'co_borrower', 'guarantor'].includes(party)) return false;
+  const { data: old } = await supabase.from('kyc_documents').select('*').eq('id', id).eq('loan_application_id', loanId).maybeSingle();
+  if (!old) return false;
+  if (old.doc_type !== docType || (old.party || defaultParty(old.doc_type)) !== party) return false;
+  const { error } = await supabase.from('kyc_documents').delete().eq('id', id).eq('loan_application_id', loanId);
+  return !error;
+}
+
 export { BUCKET };

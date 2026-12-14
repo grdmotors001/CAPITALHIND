@@ -84,7 +84,9 @@ function Thumb({ doc, onOpen }) {
   );
 }
 
-function Slot({ label, docs, onOpen, onPick, busy }) {
+const LIVE_TYPES = ['photo', 'house_photo'];
+
+function Slot({ label, type, docs, onOpen, onPick, busy }) {
   return (
     <div className="lp-slot">
       <div className="lp-slot-label">
@@ -94,6 +96,13 @@ function Slot({ label, docs, onOpen, onPick, busy }) {
             {busy ? '…' : '＋'}
             <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={busy}
               onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f); }} />
+          </label>
+        )}
+        {onPick && LIVE_TYPES.includes(type) && (
+          <label className="lp-plus" title="Live photo (camera)">
+            📷
+            <input type="file" accept="image/*" capture="environment" hidden disabled={busy}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onPick(f, { live: true }); }} />
           </label>
         )}
       </div>
@@ -106,7 +115,9 @@ function Slot({ label, docs, onOpen, onPick, busy }) {
   );
 }
 
-function Lightbox({ list, index, setIndex, onClose }) {
+const KYC_PARTIES = ['applicant', 'co_borrower', 'guarantor'];
+
+function Lightbox({ list, index, setIndex, onClose, onReplace, busy }) {
   const doc = list[index];
   useEffect(() => {
     const k = (e) => {
@@ -125,6 +136,22 @@ function Lightbox({ list, index, setIndex, onClose }) {
         <button type="button" className="admin-btn small secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>‹ Prev</button>
         <button type="button" className="admin-btn small secondary" disabled={index === list.length - 1} onClick={() => setIndex(index + 1)}>Next ›</button>
         {doc.url && <a className="admin-btn small" href={doc.url} target="_blank" rel="noreferrer">Open</a>}
+        {onReplace && KYC_PARTIES.includes(doc.party) && (
+          <>
+            <label className="admin-btn small" title="Saaf nahi hai? Naya file daal kar purani ko replace karein">
+              {busy ? 'Uploading…' : '↻ Replace'}
+              <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={busy}
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(doc, f); }} />
+            </label>
+            {!doc.is_pdf && (
+              <label className="admin-btn small" title="Camera se naya photo lein">
+                📷 Retake
+                <input type="file" accept="image/*" capture="environment" hidden disabled={busy}
+                  onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(doc, f, { live: true }); }} />
+              </label>
+            )}
+          </>
+        )}
         <button type="button" className="admin-btn small secondary" onClick={onClose}>✕</button>
       </div>
       <div className="lp-lightbox-body">
@@ -169,14 +196,18 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
     });
   }, [data, docs]);
 
-  async function upload(party, type, original) {
+  async function upload(party, type, original, opts = {}) {
     setBusy(party + ':' + type);
     setError('');
     try {
       if (!OK_MIME.includes((original.type || '').toLowerCase())) throw new Error('Sirf JPG, PNG ya PDF allowed hai.');
       const file = await shrink(original);
       if (file.size > MAX_BYTES) throw new Error('File 4 MB se badi hai.');
-      await uploadDoc({ loanApplicationId: loanId, party, docType: type, file });
+      await uploadDoc({
+        loanApplicationId: loanId, party, docType: type, file,
+        replaceId: opts.replaceId,
+        remarks: opts.live ? 'Live photo' : (opts.replaceId ? 'Corrected / re-uploaded' : undefined),
+      });
       await load();
     } catch (e) { setError(e.message || 'Upload failed'); }
     setBusy('');
@@ -233,10 +264,10 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
                   </h3>
                   <div className="lp-slots">
                     {sec.slots.map((s) => (
-                      <Slot key={s.type} label={s.label}
+                      <Slot key={s.type} type={s.type} label={s.label}
                         docs={docs.filter((d) => d.party === sec.party && d.doc_type === s.type)}
                         busy={busy === `${sec.party}:${s.type}`}
-                        onPick={uploadDoc ? (f) => upload(sec.party, s.type, f) : null}
+                        onPick={uploadDoc ? (f, o) => upload(sec.party, s.type, f, o) : null}
                         onOpen={(d) => setBox(flat.findIndex((x) => x.id === d.id))} />
                     ))}
                   </div>
@@ -246,7 +277,8 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
           </>
         )}
       </div>
-      {box >= 0 && <Lightbox list={flat} index={box} setIndex={setBox} onClose={() => setBox(-1)} />}
+      {box >= 0 && <Lightbox list={flat} index={box} setIndex={setBox} onClose={() => setBox(-1)} busy={!!busy}
+        onReplace={uploadDoc ? async (d, f, o) => { await upload(d.party, d.doc_type, f, { ...o, replaceId: d.id }); setBox(-1); } : null} />}
     </div>
   );
 }

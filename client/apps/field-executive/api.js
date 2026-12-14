@@ -10,6 +10,21 @@ export function getCollectionHistory() { return apiGet(BASE, 'collection-history
 export function getRepoOptions() { return apiGet(BASE, 'repossession'); }
 export function recordRepo(payload) { return apiPost(BASE, 'repossession', payload); }
 
+export function getLoanProfile(id) { return apiGet(BASE, `loan-profile?loan_application_id=${id}`); }
+export async function uploadLoanProfileDocument({ loanApplicationId, party, docType, file, replaceId, remarks }) {
+  const small = await compressImage(file);
+  const fd = new FormData();
+  fd.append('loan_application_id', String(loanApplicationId));
+  fd.append('party', party);
+  fd.append('doc_type', docType);
+  if (replaceId) fd.append('replace_id', String(replaceId));
+  if (remarks) fd.append('remarks', remarks);
+  fd.append('file', small, small.name);
+  const res = await fetch(`${BASE}/upload-document`, { method: 'POST', headers: { ...authHeaders() }, body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.success) throw new Error(data.error || 'Upload failed');
+  return data;
+}
 export function getLoanDocuments(id) { return apiGet(BASE, `documents?loan_application_id=${id}`); }
 
 // docType: 'fe_supporting' | 'repo_photo'

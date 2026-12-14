@@ -1,9 +1,30 @@
 import { useEffect, useState } from 'react';
-import { getAdminToken, listDealers, listVehicleModelsAdmin } from './api';
+import { getAdminToken, getLoanProfile, listDealers, listVehicleModelsAdmin } from './api';
 
-// Admin quick edit: applicant, vehicle & loan, co-borrower and guarantor(s).
+// Admin quick edit: applicant, vehicle & loan, co-borrower and guarantor(s) — sab fields editable.
 // Saved through /api/admin/applicants (only filled / changed fields are applied).
-const blankG = () => ({ full_name: '', relation_with_customer: '', phone: '', address: '', pan: '', aadhaar_masked: '' });
+
+// [key, label, type, wide]
+const APPLICANT_FIELDS = [
+  ['full_name', 'Customer Name'], ['phone', 'Mobile'], ['email', 'Email', 'email'], ['dob', 'Date of Birth', 'date'],
+  ['gender', 'Gender'], ['occupation', 'Occupation'], ['monthly_income', 'Monthly Income (₹)', 'number'], ['ownership_status', 'House (Owned / Rented)'],
+  ['address', 'Address', 'text', true], ['landmark', 'Landmark'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode'],
+  ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'], ['electricity_ca_no', 'Electricity CA No.'],
+];
+const CO_FIELDS = [
+  ['full_name', 'Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['dob', 'Date of Birth', 'date'],
+  ['gender', 'Gender'], ['occupation', 'Occupation'], ['monthly_income', 'Monthly Income (₹)', 'number'],
+  ['address', 'Address', 'text', true], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode'],
+  ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'],
+];
+const G_FIELDS = [
+  ['full_name', 'Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['ownership_status', 'House (Owned / Rented)'],
+  ['address', 'Address', 'text', true], ['landmark', 'Landmark'], ['electricity_ca_no', 'Electricity CA No.'],
+  ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'],
+];
+const keysOf = (fields) => fields.map((x) => x[0]);
+const blank = (fields) => Object.fromEntries(keysOf(fields).map((k) => [k, '']));
+const blankG = () => blank(G_FIELDS);
 const authHeaders = () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${getAdminToken()}` });
 
 const QE_CSS = `
@@ -22,6 +43,7 @@ const QE_CSS = `
 @media(max-width:640px){.qe-grid{grid-template-columns:1fr}.qe-top,.qe-body,.qe-foot{padding-left:16px;padding-right:16px}}
 `;
 const v = (x) => (x === null || x === undefined ? '' : x);
+const fromSrc = (fields, src) => Object.fromEntries(fields.map(([k, , t]) => [k, t === 'date' ? String(v(src?.[k])).slice(0, 10) : v(src?.[k])]));
 
 export default function QuickEdit({ row, onClose, onSaved }) {
   const [dealers, setDealers] = useState([]);
@@ -30,40 +52,41 @@ export default function QuickEdit({ row, onClose, onSaved }) {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [app, setApp] = useState({ ...blank(APPLICANT_FIELDS), full_name: row.customer_name || '', phone: row.customer_phone || '' });
   const [f, setF] = useState({
-    full_name: row.customer_name || '', phone: row.customer_phone || '',
     loan_amount_requested: v(row.loan_amount_requested), tenure_months: v(row.tenure_months),
     vehicle_condition: row.vehicle_condition || '', vehicle_price: v(row.vehicle_price), down_payment: v(row.down_payment),
     vehicle_no: '', chassis_no: '', grd_dealer_id: '',
   });
   const [model, setModel] = useState({ id: row.vehicle_model_id ? String(row.vehicle_model_id) : '', name: row.vehicle_model || '' });
-  const [cb, setCb] = useState({ full_name: '', relation_with_customer: '', phone: '', address: '', pan: '', aadhaar_masked: '', occupation: '', monthly_income: '' });
+  const [cb, setCb] = useState(blank(CO_FIELDS));
   const [gs, setGs] = useState([]);
 
   useEffect(() => {
     listDealers().then((d) => setDealers(d.dealers || [])).catch((e) => setError(e.message));
     listVehicleModelsAdmin().then((d) => setModels(d.items || [])).catch(() => {});
-    // Load co-borrower + guarantors (and a few extra loan fields) for this application.
-    fetch(`/api/admin/applicants?id=${row.id}`, { headers: authHeaders() })
-      .then((r) => r.json().catch(() => ({})))
+    getLoanProfile(row.id)
       .then((d) => {
-        const a = (d.applicants || [])[0];
-        if (!a) return;
         setLoaded(true);
-        setF((p) => ({ ...p, vehicle_no: v(a.vehicle_no), chassis_no: v(a.chassis_no), vehicle_condition: a.vehicle_condition || p.vehicle_condition }));
-        if (a.co_borrower) setCb((p) => Object.fromEntries(Object.keys(p).map((k) => [k, v(a.co_borrower[k])])));
-        setGs((a.guarantors || []).map((g) => ({ id: g.id, ...Object.fromEntries(Object.keys(blankG()).map((k) => [k, v(g[k])])) })));
+        setApp(fromSrc(APPLICANT_FIELDS, d.applicant));
+        if (d.co_borrower) setCb(fromSrc(CO_FIELDS, d.co_borrower));
+        setGs((d.guarantors || []).map((g) => ({ id: g.id, ...fromSrc(G_FIELDS, g) })));
+        setF((p) => ({
+          ...p, vehicle_no: v(d.loan?.vehicle_no), chassis_no: v(d.loan?.chassis_no),
+          vehicle_price: v(d.loan?.vehicle_price ?? p.vehicle_price), down_payment: v(d.loan?.down_payment ?? p.down_payment),
+        }));
       })
-      .catch(() => setError('Co-borrower / guarantor details load nahi hui.'))
+      .catch(() => setError('Applicant / co-borrower / guarantor details load nahi hui. Page refresh karke dobara try karein.'))
       .finally(() => setLoading(false));
   }, [row.id]);
 
   const set = (k, val) => setF((p) => ({ ...p, [k]: val }));
   const field = (label, control, wide) => <div className={`qe-field${wide ? ' wide' : ''}`}><label>{label}</label>{control}</div>;
   const input = (k, label, type = 'text') => field(label, <input type={type} value={f[k]} onChange={(e) => set(k, e.target.value)} />);
-  const cbInput = (k, label, type = 'text') => field(label, <input type={type} value={cb[k]} onChange={(e) => setCb({ ...cb, [k]: e.target.value })} />);
-  const gInput = (i, k, label) => field(label, <input value={gs[i][k]} onChange={(e) => setGs(gs.map((g, j) => (j === i ? { ...g, [k]: e.target.value } : g)))} />);
   const head = (t, extra) => <h3 className="qe-sec"><span>{t}</span>{extra}</h3>;
+  const render = (fields, obj, onChange) => fields.map(([k, label, type = 'text', wide]) => (
+    <div key={k} style={{ display: 'contents' }}>{field(label, <input type={type} value={obj[k]} onChange={(e) => onChange(k, e.target.value)} />, wide)}</div>
+  ));
 
   function pickModel(id) {
     const m = models.find((x) => String(x.id) === String(id));
@@ -72,13 +95,15 @@ export default function QuickEdit({ row, onClose, onSaved }) {
 
   async function save(e) {
     e.preventDefault(); setSaving(true); setError('');
-    const { full_name, phone, grd_dealer_id, ...loan } = f;
+    const { grd_dealer_id, ...loan } = f;
     if (!loaded) { delete loan.vehicle_no; delete loan.chassis_no; }
     try {
       const r = await fetch('/api/admin/applicants', {
         method: 'POST', headers: authHeaders(),
         body: JSON.stringify({
-          id: row.id, customer: { full_name, phone }, loan, grd_dealer_id,
+          id: row.id,
+          customer: loaded ? app : { full_name: app.full_name, phone: app.phone },
+          loan, grd_dealer_id,
           vehicle_model: model.id || model.name ? model : undefined,
           co_borrower: loaded ? cb : undefined, guarantors: loaded ? gs : undefined,
         }),
@@ -98,7 +123,7 @@ export default function QuickEdit({ row, onClose, onSaved }) {
       {loading && <div className="admin-alert">Details load ho rahi hain…</div>}
       <div className="qe-grid">
         {head('Applicant')}
-        {input('full_name', 'Customer Name')}{input('phone', 'Mobile')}
+        {render(APPLICANT_FIELDS, app, (k, val) => setApp((p) => ({ ...p, [k]: val })))}
         {field(`Dealer (abhi: ${row.dealer_name || '—'})`, <select value={f.grd_dealer_id} onChange={(e) => set('grd_dealer_id', e.target.value)}><option value="">Change nahi karna</option>{dealers.map((d) => <option key={d.id} value={d.grd_dealer_id}>{d.dealer_name}</option>)}</select>, true)}
 
         {head('Vehicle & Loan')}
@@ -113,16 +138,11 @@ export default function QuickEdit({ row, onClose, onSaved }) {
         {input('vehicle_no', 'Vehicle No.')}{input('chassis_no', 'Chassis No.')}
 
         {head('Co-borrower')}
-        {cbInput('full_name', 'Name')}{cbInput('relation_with_customer', 'Relation')}
-        {cbInput('phone', 'Mobile')}{cbInput('address', 'Address')}
-        {cbInput('pan', 'PAN')}{cbInput('aadhaar_masked', 'Aadhaar')}
-        {cbInput('occupation', 'Occupation')}{cbInput('monthly_income', 'Monthly Income (₹)', 'number')}
+        {render(CO_FIELDS, cb, (k, val) => setCb((p) => ({ ...p, [k]: val })))}
 
         {gs.map((g, i) => <div key={g.id ?? `new-${i}`} style={{ display: 'contents' }}>
           {head(`Guarantor ${i + 1}${g.id ? '' : ' (new)'}`, !g.id && <button type="button" className="qe-rm" onClick={() => setGs(gs.filter((_, j) => j !== i))}>Remove</button>)}
-          {gInput(i, 'full_name', 'Name')}{gInput(i, 'relation_with_customer', 'Relation')}
-          {gInput(i, 'phone', 'Mobile')}{gInput(i, 'address', 'Address')}
-          {gInput(i, 'pan', 'PAN')}{gInput(i, 'aadhaar_masked', 'Aadhaar')}
+          {render(G_FIELDS, g, (k, val) => setGs(gs.map((x, j) => (j === i ? { ...x, [k]: val } : x))))}
         </div>)}
         {!loading && gs.length === 0 && <div className="muted" style={{ gridColumn: '1 / -1' }}>Koi guarantor nahi hai.</div>}
         <div style={{ gridColumn: '1 / -1' }}><button type="button" className="admin-btn small secondary" onClick={() => setGs([...gs, blankG()])}>＋ Guarantor add karein</button></div>

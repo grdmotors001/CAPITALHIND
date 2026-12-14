@@ -8,6 +8,7 @@ import route_collection_history_5 from '../lib/api/field-executive/collection-hi
 import route_repossession_6 from '../lib/api/field-executive/repossession.js';
 import route_documents_7 from '../lib/api/field-executive/documents.js';
 import route_upload_document_8 from '../lib/api/field-executive/upload-document.js';
+import route_loan_profile_9 from '../lib/api/field-executive/loan-profile.js';
 
 const routes = {
   '/collect-cash': route_collect_cash_0,
@@ -19,6 +20,7 @@ const routes = {
   '/repossession': route_repossession_6,
   '/documents': route_documents_7,
   '/upload-document': route_upload_document_8,
+  '/loan-profile': route_loan_profile_9,
 };
 
 export default async function handler(req, res) {

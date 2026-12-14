@@ -179,6 +179,8 @@ export function uploadAdminKycDocument({ loanApplicationId, customerId, docType,
   body.append('loan_application_id', String(loanApplicationId));
   body.append('customer_id', String(customerId));
   body.append('doc_type', docType);
+  if (replaceId) body.append('replace_id', String(replaceId));
+  if (remarks) body.append('remarks', remarks);
   body.append('file', file);
   return fetch(`${AUTH_API_BASE}/upload-kyc-document`, {
     method: 'POST',
@@ -196,7 +198,7 @@ export function createGrdTestApproved() {
 }
 
 export function getLoanProfile(id) { return usersRequest(`loan-profile?loan_application_id=${id}`); }
-export function uploadLoanProfileDocument({ loanApplicationId, party, docType, file }) {
+export function uploadLoanProfileDocument({ loanApplicationId, party, docType, file, replaceId, remarks }) {
   const token = getAdminToken();
   const body = new FormData();
   body.append('loan_application_id', String(loanApplicationId));
