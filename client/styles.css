@@ -2240,3 +2240,12 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .customer-btn-outline{background:transparent;color:var(--maroon,#8b1238)}
 .customer-btn-outline:disabled{opacity:.6;cursor:default}
 .customer-table small{white-space:normal}
+
+/* Loan Application: dark mode me headings / tabs clearly visible */
+html[data-theme="dark"] .admin-shell .loan-app-top-tabs button{color:var(--ink,#f4eef0);opacity:.85}
+html[data-theme="dark"] .admin-shell .loan-app-top-tabs button b{opacity:1;color:var(--ink-soft,#b9aeb3)}
+html[data-theme="dark"] .admin-shell .loan-app-top-tabs button:hover{background:rgba(255,255,255,.08);opacity:1}
+html[data-theme="dark"] .admin-shell .loan-app-top-tabs button.active{opacity:1}
+html[data-theme="dark"] .admin-shell .admin-page-head h1,
+html[data-theme="dark"] .admin-shell .staff-list-card .admin-card-title h2{color:var(--maroon-heading,#c9a8f5)}
+html[data-theme="dark"] .admin-shell .staff-list-card .admin-card-title span{color:var(--ink-soft,#b9aeb3)}

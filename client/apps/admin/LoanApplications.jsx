@@ -191,10 +191,6 @@ export default function LoanApplications() {
         <h1>Loan Application</h1>
         <p>Complete application pipeline with live current status.</p>
       </div>
-      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-        {!isGrd && <Link className="admin-btn secondary" to="/app/admin/manual-create-loan">＋ New Application</Link>}
-        <button className="admin-btn" onClick={list.reload} disabled={list.loading}>↻ Refresh</button>
-      </div>
     </div>
 
     {notice.text&&<div className={`admin-alert ${notice.type}`}>{notice.text}</div>}
@@ -216,13 +212,17 @@ export default function LoanApplications() {
           <h2>{current[1]}</h2>
           <span>{current[2]}</span>
         </div>
-        <input
-          className="admin-search"
-          value={list.q}
-          onChange={e=>list.setQ(e.target.value)}
-          placeholder="🔎 Search application / customer / mobile"
-          style={{maxWidth:360}}
-        />
+        <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap',flex:1,justifyContent:'flex-start',marginLeft:24}}>
+          <input
+            className="admin-search"
+            value={list.q}
+            onChange={e=>list.setQ(e.target.value)}
+            placeholder="🔎 Search application / customer / mobile"
+            style={{width:360,maxWidth:'100%'}}
+          />
+          {!isGrd && <Link className="admin-btn secondary" to="/app/admin/manual-create-loan">＋ New Application</Link>}
+          <button className="admin-btn" onClick={list.reload} disabled={list.loading}>↻ Refresh</button>
+        </div>
       </div>
 
       <DataTable
