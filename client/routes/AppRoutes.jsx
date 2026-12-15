@@ -11,6 +11,7 @@ import TeleCallerDashboard from '../apps/tele-caller/Dashboard';
 import DealerDashboard from '../apps/dealer/Dashboard';
 import LoanApplicationForm from '../apps/dealer/LoanApplicationForm';
 import CustomerPaymentDashboard from '../apps/customer-payment/Dashboard';
+import CustomerApplyLoan from '../apps/customer-payment/ApplyLoan';
 import AdminDashboard from '../apps/admin/AdminDashboard';
 import DODashboard from '../apps/do/Dashboard';
 import TeamLeaderDashboard from '../apps/team-leader/Dashboard';
@@ -68,6 +69,15 @@ export default function AppRoutes() {
           element={
             <RoleGuard allow={[ROLE_KEYS.CUSTOMER, ROLE_KEYS.ADMIN]}>
               <CustomerPaymentDashboard />
+            </RoleGuard>
+          }
+        />
+
+        <Route
+          path="/app/customer-apply"
+          element={
+            <RoleGuard allow={[ROLE_KEYS.CUSTOMER]}>
+              <CustomerApplyLoan />
             </RoleGuard>
           }
         />

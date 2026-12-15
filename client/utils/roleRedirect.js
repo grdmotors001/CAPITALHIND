@@ -26,6 +26,8 @@ export const ROLE_ROUTES = {
 };
 
 // Called right after successful login. `role` comes from the auth/login API response.
-export function getRedirectPathForRole(role) {
+// `user` is optional; a Google customer with no loan record (account_scope 'apply_only') can only apply for a new loan.
+export function getRedirectPathForRole(role, user) {
+  if (role === ROLE_KEYS.CUSTOMER && user?.account_scope === 'apply_only') return '/app/customer-apply';
   return ROLE_ROUTES[role] || '/login';
 }

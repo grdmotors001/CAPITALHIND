@@ -2,7 +2,9 @@
 //
 // GET  /api/admin/customer-approvals?status=pending|approved|rejected|all   (default: pending)
 //      -> { success, pending_count, customers: [{ id, full_name, phone, email, auth_provider,
-//           approval_status, created_at, approved_at, rejection_reason, loans: [{ loan_account_no, application_no, vehicle_no }] }] }
+//           approval_status, google_link_status, request_type ('new_account' | 'google_link'),
+//           created_at, approved_at, rejection_reason, loans: [{ loan_account_no, application_no, vehicle_no }] }] }
+//      'pending' = new customer accounts waiting for approval + existing customers who asked to link Google login.
 // POST /api/admin/customer-approvals
 //      Body: { id, action: 'approve' | 'reject', reason? }
 import { getSupabase } from '../_lib/supabase.js';
@@ -22,11 +24,12 @@ export default async function handler(req, res) {
 
       let q = s
         .from('users')
-        .select('id, full_name, phone, email, auth_provider, approval_status, created_at, approved_at, rejection_reason')
+        .select('id, full_name, phone, email, auth_provider, approval_status, google_link_status, account_scope, created_at, approved_at, rejection_reason')
         .eq('role', 'customer')
         .order('created_at', { ascending: false })
         .limit(500);
-      if (status !== 'all') q = q.eq('approval_status', status);
+      if (status === 'pending') q = q.or('approval_status.eq.pending,google_link_status.eq.pending');
+      else if (status !== 'all') q = q.eq('approval_status', status);
 
       const { data: customers, error } = await q;
       if (error) {
@@ -38,7 +41,7 @@ export default async function handler(req, res) {
         .from('users')
         .select('id', { count: 'exact', head: true })
         .eq('role', 'customer')
-        .eq('approval_status', 'pending');
+        .or('approval_status.eq.pending,google_link_status.eq.pending');
 
       // Attach the customer's loan records (matched by phone) so admin can verify who this is.
       const phones = [...new Set((customers || []).map((c) => c.phone).filter(Boolean))];
@@ -65,7 +68,11 @@ export default async function handler(req, res) {
       return res.status(200).json({
         success: true,
         pending_count: pendingCount || 0,
-        customers: (customers || []).map((c) => ({ ...c, loans: loansByPhone[c.phone] || [] })),
+        customers: (customers || []).map((c) => ({
+          ...c,
+          request_type: c.google_link_status === 'pending' && c.approval_status === 'approved' ? 'google_link' : 'new_account',
+          loans: loansByPhone[c.phone] || [],
+        })),
       });
     }
 
@@ -74,14 +81,27 @@ export default async function handler(req, res) {
     const { id, action, reason } = req.body || {};
     if (!id || !['approve', 'reject'].includes(action)) return sendError(res, 422, 'id and action (approve|reject) are required.');
 
-    const { data: target, error: te } = await s.from('users').select('id, role').eq('id', id).maybeSingle();
+    const { data: target, error: te } = await s
+      .from('users')
+      .select('id, role, approval_status, pending_google_sub, google_link_status')
+      .eq('id', id)
+      .maybeSingle();
     if (te) return sendError(res, 500, 'Could not verify account.');
     if (!target || target.role !== 'customer') return sendError(res, 404, 'Customer account not found.');
 
-    const patch =
-      action === 'approve'
-        ? { approval_status: 'approved', approved_by: session.user_id, approved_at: new Date().toISOString(), rejection_reason: null }
-        : { approval_status: 'rejected', approved_by: session.user_id, approved_at: new Date().toISOString(), rejection_reason: String(reason || '').trim() || null };
+    const now = new Date().toISOString();
+    const clearLink = { pending_google_sub: null, google_link_status: null };
+    let patch;
+    if (action === 'approve') {
+      patch = { approval_status: 'approved', approved_by: session.user_id, approved_at: now, rejection_reason: null, ...clearLink };
+      // Existing customer asked to link Google: finish the link now.
+      if (target.pending_google_sub) patch.google_sub = target.pending_google_sub;
+    } else if (target.approval_status === 'approved') {
+      // Only a Google-link request is being refused: the customer's existing (OTP) login must keep working.
+      patch = { ...clearLink };
+    } else {
+      patch = { approval_status: 'rejected', approved_by: session.user_id, approved_at: now, rejection_reason: String(reason || '').trim() || null, ...clearLink };
+    }
 
     const { data: updated, error: ue } = await s
       .from('users')
@@ -90,7 +110,8 @@ export default async function handler(req, res) {
       .select('id, full_name, phone, approval_status')
       .single();
     if (ue) {
-      console.error('[admin/customer-approvals] update', ue.message);
+      console.error('[admin/customer-approvals] update', ue.code, ue.message);
+      if (ue.code === '23505') return sendError(res, 409, 'Ye Google account pehle se kisi aur customer se juda hua hai.');
       return sendError(res, 500, 'Could not update approval.');
     }
 

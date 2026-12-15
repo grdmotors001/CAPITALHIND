@@ -3,12 +3,14 @@ import route_google_login_0 from '../lib/api/customer/google-login.js';
 import route_my_loans_1 from '../lib/api/customer/my-loans.js';
 import route_request_otp_2 from '../lib/api/customer/request-otp.js';
 import route_verify_otp_3 from '../lib/api/customer/verify-otp.js';
+import route_apply_loan_4 from '../lib/api/customer/apply-loan.js';
 
 const routes = {
   '/google-login': route_google_login_0,
   '/my-loans': route_my_loans_1,
   '/request-otp': route_request_otp_2,
   '/verify-otp': route_verify_otp_3,
+  '/apply-loan': route_apply_loan_4,
 };
 
 export default async function handler(req, res) {

@@ -21,11 +21,15 @@ export default async function handler(req, res) {
   try {
     const s = getSupabase();
 
-    const { data: user, error: ue } = await s.from('users').select('phone, role, approval_status').eq('id', session.user_id).maybeSingle();
+    const { data: user, error: ue } = await s.from('users').select('phone, role, approval_status, account_scope').eq('id', session.user_id).maybeSingle();
     if (ue || !user?.phone) return sendError(res, 404, 'Registered mobile number not found.');
 
     const block = customerApprovalBlock(user);
     if (block) return sendError(res, block.status, block.message, { code: block.code });
+
+    if (user.account_scope === 'apply_only') {
+      return sendError(res, 403, 'Abhi aapke account par koi loan record nahi hai. Aap naya loan apply kar sakte hain.', { code: 'APPLY_ONLY' });
+    }
 
     const { data: profiles, error: pe } = await s.from('customer_profiles').select('id').eq('phone', user.phone);
     if (pe) return sendError(res, 500, 'Could not load customer profile.');

@@ -29,6 +29,13 @@ export const NAV_SECTIONS = [
     ],
   },
   {
+    key: 'customer-requests', label: 'Customer Requests', icon: 'users', base: `${A}/customer-requests`,
+    tabs: [
+      [`${A}/customer-requests/login`, 'Login Approvals'],
+      [`${A}/customer-requests/loans`, 'New Loan Requests'],
+    ],
+  },
+  {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,
     // Create Loan ab header tab nahi hai: Loan Cases page par "+ Create Loan" button se khulta hai.
     // Header me Loan Cases ke status tabs (All / Running / Theft / Legal...) page khud lagata hai.

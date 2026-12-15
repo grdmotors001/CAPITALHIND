@@ -5,7 +5,8 @@ import { loginDealer } from '../../apps/dealer/api';
 import { loginAdmin } from '../../apps/admin/api';
 import { loginAppUser } from '../../utils/appUserAuth';
 import { loginStaff } from '../../utils/staffAuth';
-import { requestCustomerOtp, verifyCustomerOtp, loginCustomerWithGoogle } from '../../utils/customerAuth';
+import { requestCustomerOtp, verifyCustomerOtp } from '../../utils/customerAuth';
+import { loginWithGoogle } from '../../utils/googleAuth';
 import { setCurrentUser } from '../../utils/session';
 import Captcha from '../../components/Captcha';
 import PinGate from '../../components/PinGate';
@@ -26,7 +27,7 @@ const RESEND_SECONDS = 30;
 
 export default function Login() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState('password'); // 'password' | 'otp'
+  const [mode] = useState('password'); // password screen only; customers use /customer-login (OTP) or Google
 
   // password mode
   const [phone, setPhone] = useState('');
@@ -74,8 +75,9 @@ export default function Login() {
       phone: user?.phone,
       email: user?.email,
       role,
+      account_scope: user?.account_scope,
     });
-    navigate(getRedirectPathForRole(role));
+    navigate(getRedirectPathForRole(role, user));
   }
 
   async function handleLogin(e) {
@@ -192,10 +194,10 @@ export default function Login() {
     setInfo('');
   }
 
-  // ---- Google Sign-In (customer login) ----
+  // ---- Google Sign-In (staff with an e-mail on file, and customers) ----
 
   useEffect(() => {
-    if (!GOOGLE_CLIENT_ID || mode !== 'otp') return;
+    if (!GOOGLE_CLIENT_ID || pinStage) return;
 
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
@@ -214,18 +216,20 @@ export default function Login() {
       });
     };
     document.body.appendChild(script);
-    return () => document.body.removeChild(script);
+    return () => { if (script.parentNode) script.parentNode.removeChild(script); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
+  }, [pinStage]);
 
   async function handleGoogleCredential(response) {
     setError('');
+    setInfo('');
     setLoading(true);
     try {
-      const res = await loginCustomerWithGoogle(response.credential);
+      const res = await loginWithGoogle(response.credential);
       afterLogin(res.role, res.user);
     } catch (err) {
-      setError(err.message || 'Google login fail hua.');
+      if (err.code === 'PENDING_APPROVAL') setInfo(err.message); // not an error: request is with the admin
+      else setError(err.message || 'Google login fail hua.');
     } finally {
       setLoading(false);
     }
@@ -280,33 +284,12 @@ export default function Login() {
             />
           ) : (
           <>
-          <div className="login-tabs">
-            <button
-              type="button"
-              className={`login-tab ${mode === 'password' ? 'active' : ''}`}
-              onClick={() => {
-                setMode('password');
-                setError('');
-                setInfo('');
-              }}
-            >
-              🔒 Password Login
-            </button>
-            <button
-              type="button"
-              className={`login-tab ${mode === 'otp' ? 'active' : ''}`}
-              onClick={() => navigate('/customer-login')}
-            >
-              📱 Customer Login
-            </button>
-          </div>
-
           {error && <p className="error-text">{error}</p>}
           {info && !error && <p className="otp-info">{info}</p>}
 
           {mode === 'password' ? (
             <form onSubmit={handleLogin}>
-              <label htmlFor="phone">Username / Mobile number</label>
+              <label htmlFor="phone">Username / Mobile / Email</label>
               <div className="login-field">
                 <span className="icon">👤</span>
                 <input
@@ -314,7 +297,7 @@ export default function Login() {
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Username or 10-digit mobile number"
+                  placeholder="Username, 10-digit mobile or email"
                   autoComplete="username"
                 />
               </div>
@@ -350,8 +333,17 @@ export default function Login() {
                 {loading ? 'Signing in…' : '→ Login'}
               </button>
 
-              <p className="login-footnote">
-                Customer? Use the <b>Customer Login</b> tab above — OTP or Gmail, no password needed.
+              <div className="login-or-row">or</div>
+              {GOOGLE_CLIENT_ID ? (
+                <div ref={googleBtnRef} className="google-btn-wrap" />
+              ) : (
+                <button type="button" className="btn-google" disabled title="Google login not configured yet">
+                  <span>G</span> Continue with Google
+                </button>
+              )}
+              <p className="hint">
+                Staff: Google se wahi email chalega jo account mein saved hai (company mail @chfpl.com bhi).
+                Customer: naye customer loan apply kar sakte hain; purane customer ko admin approval ke baad access milega.
               </p>
             </form>
           ) : (

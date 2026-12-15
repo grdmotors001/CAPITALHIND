@@ -5,6 +5,7 @@ import { clearCurrentUser } from '../../utils/session';
 import { getPreferredTheme, getStoredSidebarCollapsed, setSidebarCollapsed, setTheme } from '../../utils/theme';
 import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable, getMyPermissions } from './api';
 import ManageAccounts from './ManageAccounts';
+import CustomerRequests from './CustomerRequests';
 import AssignApplications from './AssignApplications';
 import CreateLoan from './CreateLoan';
 import MastersHome from './masters/MastersHome';
@@ -156,6 +157,8 @@ export default function AdminDashboard() {
           <Route index element={<AdminHome />} />
           <Route path="accounts" element={<Navigate to="all" replace />} />
           <Route path="accounts/:tab" element={<TabGuard keys={['all', 'admin', 'team-leader', 'field-executive', 'tele-caller', 'do', 'cashiers', 'staff', 'customer', 'dealers']} fallback="/app/admin/accounts/all"><ManageAccounts /></TabGuard>} />
+          <Route path="customer-requests" element={<Navigate to="login" replace />} />
+          <Route path="customer-requests/:tab" element={<TabGuard keys={['login', 'loans']} fallback="/app/admin/customer-requests/login"><CustomerRequests /></TabGuard>} />
           <Route path="assign" element={<AssignApplications />} />
           <Route path="create-loan" element={<CreateLoan />} />
           <Route path="manual-create-loan" element={<ManualCreateLoan />} />

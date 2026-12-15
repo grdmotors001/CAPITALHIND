@@ -3,6 +3,7 @@
 // (src/utils/appUserAuth.js) so RoleGuard / session.js work unchanged.
 
 import { setAppUserToken } from './appUserAuth';
+import { loginWithGoogle } from './googleAuth';
 
 const BASE = '/api/customer';
 
@@ -29,8 +30,6 @@ export async function verifyCustomerOtp(phone, otp) {
   return data;
 }
 
-export async function loginCustomerWithGoogle(credential) {
-  const data = await postJson('google-login', { credential });
-  setAppUserToken(data.token);
-  return data;
+export function loginCustomerWithGoogle(credential) {
+  return loginWithGoogle(credential);
 }
