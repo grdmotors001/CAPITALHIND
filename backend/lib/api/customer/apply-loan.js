@@ -6,6 +6,7 @@ import { requireUserAuth, sendError } from '../_lib/auth.js';
 import { customerApprovalBlock } from '../_lib/customerApproval.js';
 
 const MAX_PER_DAY = 3;
+const SOURCES = ['portal', 'salaryking'];
 const num = (v) => (v === '' || v == null ? null : Number(v));
 const text = (v, max = 200) => (String(v ?? '').trim().slice(0, max) || null);
 
@@ -23,7 +24,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { data, error } = await s
         .from('customer_loan_requests')
-        .select('id, loan_amount, vehicle_type, vehicle_model, tenure_months, status, created_at')
+        .select('id, loan_amount, vehicle_type, vehicle_model, tenure_months, status, source, created_at')
         .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
       return res.status(200).json({ success: true, requests: data || [] });
@@ -40,6 +41,9 @@ export default async function handler(req, res) {
     if (!Number.isFinite(loan_amount) || loan_amount < 5000 || loan_amount > 10000000) return sendError(res, 422, 'Loan amount ₹5,000 se ₹1,00,00,000 ke beech daalein.');
     if (tenure_months != null && (!Number.isInteger(tenure_months) || tenure_months < 1 || tenure_months > 120)) return sendError(res, 422, 'Tenure 1 se 120 mahine ke beech daalein.');
 
+    const source = SOURCES.includes(b.source) ? b.source : 'portal';
+    const employment_type = text(b.employment_type, 40);
+
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { count } = await s.from('customer_loan_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since);
     if ((count || 0) >= MAX_PER_DAY) return sendError(res, 429, 'Aaj ki limit poori ho gayi. Kal dobara try karein ya branch se sampark karein.');
@@ -49,6 +53,7 @@ export default async function handler(req, res) {
       city: text(b.city, 80), vehicle_type: text(b.vehicle_type, 60), vehicle_model: text(b.vehicle_model, 80),
       vehicle_price: num(b.vehicle_price), loan_amount, tenure_months,
       monthly_income: num(b.monthly_income), remarks: text(b.remarks, 500),
+      source, employment_type,
     }).select('id, status, created_at').single();
     if (error) throw error;
 

@@ -77,21 +77,79 @@ function LoginApprovals() {
   );
 }
 
+const EMPTY_KYC = { tenure_months: '', dob: '', gender: '', pan: '', aadhaar: '', address: '', city: '', state: '', pincode: '' };
+
+// Salary King request -> real loan application. Admin fills what the Salary King form does not collect.
+function ConvertModal({ row, onClose, onDone }) {
+  const [f, setF] = useState({ ...EMPTY_KYC, tenure_months: row.tenure_months || '', city: row.city || '' });
+  const [base, setBase] = useState({ full_name: row.full_name || '', phone: row.phone || '', loan_amount: row.loan_amount || '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const setB = (k) => (e) => setBase((p) => ({ ...p, [k]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true); setErr(null);
+    try {
+      const d = await adminRequest('convert-loan-request', {
+        method: 'POST',
+        body: { request_id: row.id, ...base, ...f, pan: f.pan.toUpperCase(), aadhaar: f.aadhaar.replace(/\D/g, '') },
+      });
+      onDone(d.message);
+    } catch (e2) { setErr(e2.message); setBusy(false); }
+  }
+
+  const grid = { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 };
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <form onSubmit={submit} className="admin-card" style={{ width: 'min(680px, 100%)', maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
+        <div className="admin-card-title" style={{ padding: 0, marginBottom: 12 }}>
+          <div><h2>Convert to Loan</h2><span>Salary King request #{row.id} — customer se baat karke ye details bharein</span></div>
+          <button type="button" className="admin-btn secondary" onClick={onClose} disabled={busy}>✕</button>
+        </div>
+        {err && <div className="admin-alert error" style={{ marginBottom: 12 }}>{err}</div>}
+        <div style={grid}>
+          <label>Full Name<input value={base.full_name} onChange={setB('full_name')} required /></label>
+          <label>Mobile<input value={base.phone} onChange={setB('phone')} inputMode="numeric" maxLength={10} required /></label>
+          <label>Loan Amount (₹)<input value={base.loan_amount} onChange={setB('loan_amount')} inputMode="numeric" required /></label>
+          <label>Tenure (months)<input value={f.tenure_months} onChange={set('tenure_months')} inputMode="numeric" required /></label>
+          <label>Date of Birth<input type="date" value={f.dob} onChange={set('dob')} required /></label>
+          <label>Gender<select value={f.gender} onChange={set('gender')}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+          <label>PAN<input value={f.pan} onChange={set('pan')} maxLength={10} placeholder="ABCDE1234F" required /></label>
+          <label>Aadhaar (12 digits)<input value={f.aadhaar} onChange={set('aadhaar')} inputMode="numeric" maxLength={14} required /></label>
+          <label style={{ gridColumn: '1 / -1' }}>Address<input value={f.address} onChange={set('address')} required /></label>
+          <label>City<input value={f.city} onChange={set('city')} /></label>
+          <label>State<input value={f.state} onChange={set('state')} /></label>
+          <label>Pincode<input value={f.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6} required /></label>
+        </div>
+        <p className="muted" style={{ marginTop: 12 }}>Interest rate aur EMI yahan nahi, approval ke baad "Create Loan" screen par set hote hain.</p>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
+          <button type="button" className="admin-btn secondary" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="admin-btn" disabled={busy}>{busy ? 'Creating…' : 'Create Loan Application'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 const LOAN_STATUSES = [['new', 'New'], ['contacted', 'Contacted'], ['converted', 'Converted'], ['rejected', 'Rejected']];
 
 function LoanRequests() {
   const [status, setStatus] = useState('new');
+  const [source, setSource] = useState('all');
+  const [convertRow, setConvertRow] = useState(null);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState(null);
 
   const load = useCallback(() => {
     setLoading(true);
-    adminRequest(`loan-requests?status=${status}`)
+    adminRequest(`loan-requests?status=${status}&source=${source}`)
       .then((d) => setRows(d.requests || []))
       .catch((e) => setMsg({ type: 'error', text: e.message }))
       .finally(() => setLoading(false));
-  }, [status]);
+  }, [status, source]);
   useEffect(() => { load(); }, [load]);
 
   async function setRowStatus(row, next) {
@@ -109,6 +167,9 @@ function LoanRequests() {
       <div className="admin-card-title">
         <div><h2>New Loan Requests</h2><span>Customers ne portal se loan apply kiya hai</span></div>
         <div style={{ display: 'flex', gap: 8 }}>
+          <select value={source} onChange={(e) => setSource(e.target.value)} style={{ width: 'auto' }}>
+            <option value="all">All sources</option><option value="portal">CHFPL Portal</option><option value="salaryking">Salary King</option>
+          </select>
           <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: 'auto' }}>
             {LOAN_STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}<option value="all">All</option>
           </select>
@@ -122,16 +183,17 @@ function LoanRequests() {
           <tbody>
             {loading ? <tr><td colSpan="8" className="empty-cell">Loading…</td></tr> : rows.map((r) => (
               <tr key={r.id}>
-                <td><strong>{r.full_name}</strong><div className="muted">{r.city || ''} · {fmt(r.created_at)}</div></td>
+                <td><strong>{r.full_name}</strong>{r.source === 'salaryking' && <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 999, background: '#0a5a47', color: '#fff', fontSize: 11 }}>Salary King</span>}<div className="muted">{r.city || ''} · {fmt(r.created_at)}</div></td>
                 <td>{r.phone}<div className="muted">{r.email || ''}</div></td>
                 <td>{[r.vehicle_type, r.vehicle_model].filter(Boolean).join(' · ') || '—'}<div className="muted">{r.vehicle_price ? money(r.vehicle_price) : ''}</div></td>
                 <td>{money(r.loan_amount)}<div className="muted">{r.tenure_months ? `${r.tenure_months} months` : ''}</div></td>
-                <td>{r.monthly_income ? money(r.monthly_income) : '—'}</td>
+                <td>{r.monthly_income ? money(r.monthly_income) : '—'}<div className="muted">{r.employment_type || ''}</div></td>
                 <td style={{ whiteSpace: 'normal', maxWidth: 220 }}>{r.remarks || '—'}{r.admin_notes && <div className="muted">Note: {r.admin_notes}</div>}</td>
-                <td>{r.status}</td>
+                <td>{r.status}{r.loan_application_id ? <div className="muted">Loan app #{r.loan_application_id}</div> : null}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   {r.status !== 'contacted' && <button className="admin-btn small secondary" onClick={() => setRowStatus(r, 'contacted')}>Contacted</button>}{' '}
-                  {r.status !== 'converted' && <button className="admin-btn small" onClick={() => setRowStatus(r, 'converted')}>Converted</button>}{' '}
+                  {r.source === 'salaryking' && !r.loan_application_id && r.status !== 'converted' && r.status !== 'rejected' && <button className="admin-btn small" onClick={() => setConvertRow(r)}>Convert to Loan</button>}{' '}
+                  {r.source !== 'salaryking' && r.status !== 'converted' && <button className="admin-btn small" onClick={() => setRowStatus(r, 'converted')}>Converted</button>}{' '}
                   {r.status !== 'rejected' && <button className="admin-btn small secondary" onClick={() => setRowStatus(r, 'rejected')}>Reject</button>}
                 </td>
               </tr>
@@ -140,6 +202,7 @@ function LoanRequests() {
           </tbody>
         </table>
       </div>
+      {convertRow && <ConvertModal row={convertRow} onClose={() => setConvertRow(null)} onDone={(text) => { setConvertRow(null); setMsg({ type: 'success', text }); load(); }} />}
     </section>
   );
 }

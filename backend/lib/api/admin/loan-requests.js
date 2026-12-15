@@ -5,6 +5,7 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 
 const STATUSES = ['new', 'contacted', 'converted', 'rejected'];
+const SOURCES = ['portal', 'salaryking'];
 
 export default async function handler(req, res) {
   const session = requireAdminAuth(req, res);
@@ -17,6 +18,11 @@ export default async function handler(req, res) {
       if (status !== 'all' && !STATUSES.includes(status)) return sendError(res, 422, 'Invalid status.');
       let q = s.from('customer_loan_requests').select('*').order('created_at', { ascending: false }).limit(500);
       if (status !== 'all') q = q.eq('status', status);
+      const source = String(req.query?.source || 'all').toLowerCase();
+      if (source !== 'all') {
+        if (!SOURCES.includes(source)) return sendError(res, 422, 'Invalid source.');
+        q = q.eq('source', source);
+      }
       const { data, error } = await q;
       if (error) throw error;
       const { count } = await s.from('customer_loan_requests').select('id', { count: 'exact', head: true }).eq('status', 'new');
