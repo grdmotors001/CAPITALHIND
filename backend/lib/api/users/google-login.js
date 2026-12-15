@@ -42,6 +42,8 @@ export default async function handler(req, res) {
 
   try {
     const { credential } = req.body || {};
+    // Which app the login button lives in. Only used as a label on brand-new accounts (Manage Accounts badge).
+    const signupSource = req.body?.source === 'salaryking' ? 'salaryking' : null;
     if (!credential) return sendError(res, 422, 'Google credential missing');
 
     const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -131,11 +133,17 @@ export default async function handler(req, res) {
         user = created; // falls into the approval gate below -> "pending"
       } else {
         // 5) Brand-new person: can only apply for a loan.
-        const { data: created, error: ce } = await s.from('users').insert({
+        const newRow = {
           full_name: googleName, phone: null, email, role: 'customer',
           auth_provider: 'google', google_sub: googleSub, is_active: true,
           approval_status: 'approved', account_scope: 'apply_only',
-        }).select(USER_COLS).single();
+        };
+        let { data: created, error: ce } = await s.from('users')
+          .insert(signupSource ? { ...newRow, signup_source: signupSource } : newRow).select(USER_COLS).single();
+        // signup_source needs migration 0058; until it is run, create the account without it.
+        if (ce && signupSource && /signup_source|column|schema cache/i.test(ce.message || '')) {
+          ({ data: created, error: ce } = await s.from('users').insert(newRow).select(USER_COLS).single());
+        }
         if (ce) throw ce;
         user = created;
       }

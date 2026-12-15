@@ -42,6 +42,7 @@ const TABS = [
   ['loan','LOAN','EMI start ho chuke loans (Loan Register me bhi)'],
   ['expired','DO EXPIRED','30 din me disburse nahi hua'],
   ['rejected','REJECTED','Rejected applications'],
+  ['salaryking','SALARY KING','Salary King app se aaye loans'],
   ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
 ];
 
@@ -114,7 +115,7 @@ export default function LoanApplications() {
   // Jis din application bani (dealer ne bheji).
   const dateCol={key:'app_date',label:'Application Date',render:a=>fmt(a.submitted_at||a.created_at)};
   const allColumns=[
-    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}</>},
+    {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}{a.source==='salaryking'&&<div style={{marginTop:3}}><span className="role-pill" style={{fontSize:10,padding:'2px 8px',background:'#0a5a47',color:'#fff'}}>SALARY KING</span></div>}</>},
     dateCol,
     {key:'customer',label:'Customer',render:a=><>{a.customer_name?<button type="button" className="lp-name-btn" title="Applicant / guarantor details & documents" onClick={()=>setProfileId(a.id)}>{a.customer_name}</button>:'—'}<div className="muted">{a.customer_phone||''}</div></>},
     {key:'dealer',label:'Dealer',render:a=><>{a.dealer_name||'—'}{a.dealer_code&&<div className="muted">{a.dealer_code}</div>}</>},

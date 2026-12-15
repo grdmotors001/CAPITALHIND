@@ -57,6 +57,11 @@ export default async function handler(req, res) {
     }).select('id, status, created_at').single();
     if (error) throw error;
 
+    // Label the account as a Salary King customer (best effort: needs migration 0058, ignored if it is not run yet).
+    if (source === 'salaryking') {
+      try { await s.from('users').update({ signup_source: 'salaryking' }).eq('id', user.id).eq('account_scope', 'apply_only').is('signup_source', null); } catch { /* ignore */ }
+    }
+
     return res.status(200).json({ success: true, request: data, message: 'Aapki loan request bhej di gayi hai. Hamari team jaldi sampark karegi.' });
   } catch (e) {
     console.error('[customer/apply-loan]', e?.code, e?.message || e);

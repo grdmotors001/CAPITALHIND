@@ -5,11 +5,11 @@
 -- (POST /api/admin/convert-loan-request). This adds the columns that tell
 -- GRD loans, Salary King loans and manual loans apart, and links a request to its loan.
 
+-- NOTE: loan_applications.loan_product already exists ("Type of Loan": Rickshaw / Loader /
+-- 3 Wheeler / Personal / Property, chosen in Create Loan). We do NOT touch it; `source` is the discriminator.
 alter table public.loan_applications
   add column if not exists source text
-    check (source in ('grd', 'salaryking', 'manual')),
-  add column if not exists loan_product text not null default 'vehicle'
-    check (loan_product in ('vehicle', 'salary_loan'));
+    check (source in ('grd', 'salaryking', 'manual'));
 
 -- Label the loans that already exist (NULL source = unknown / older data).
 update public.loan_applications la

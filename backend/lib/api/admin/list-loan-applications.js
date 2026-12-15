@@ -8,6 +8,7 @@
 //   q                search: application no, register no, customer name/mobile
 //   tab              bill | fe | do | tvr   (same buckets as the UI tabs)
 //   grd_only=1       only GRD Motors dealers
+//   source=salaryking|grd|manual   only loans that came from that source
 //
 // With `page`, response also carries { total, page, limit, counts } where counts
 // holds the tab totals { all, bill, fe, do, tvr, grd } for the tab badges.
@@ -82,6 +83,8 @@ export default async function handler(req, res) {
   try {
     const supabase = getSupabase();
     const grdOnly = String(req.query?.grd_only || '') === '1';
+    const sourceRaw = String(req.query?.source || '').toLowerCase();
+    const sourceFilter = ['salaryking', 'grd', 'manual'].includes(sourceRaw) ? sourceRaw : '';
     const pg = parsePaging(req.query, { defaultLimit: 25, maxLimit: 200 });
     const q = cleanSearch(req.query?.q);
     const tab = String(req.query?.tab || '');
@@ -97,7 +100,7 @@ export default async function handler(req, res) {
     const searchIds = q ? await customerIdsMatching(supabase, q) : [];
 
     // Naye columns (migration 0043 / 0044) abhi DB me na hon tab bhi list chalti rahe.
-    const OPTIONAL_COLS = 'tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks,';
+    const OPTIONAL_COLS = 'tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks, source,';
     const buildQuery = (optionalCols) => {
       let query = supabase
         .from('loan_applications')
@@ -112,6 +115,7 @@ export default async function handler(req, res) {
       `, { count: 'exact' });
 
       if (grdOnly) query = query.not('dealer_master.grd_dealer_id', 'is', null);
+      if (sourceFilter) query = query.eq('source', sourceFilter);
       query = applyTab(query, tab);
 
       if (q) {
@@ -183,6 +187,7 @@ export default async function handler(req, res) {
         tvr_done_by_name: row.tvr_done_by_name ?? null,
         tvr_done_at: row.tvr_done_at ?? null,
         do_hold_remarks: row.do_hold_remarks ?? null,
+        source: row.source ?? null,
         vehicle_model_id: row.vehicle_model_id ?? null,
         vehicle_price: row.vehicle_price ?? null,
         down_payment: row.down_payment ?? null,
@@ -213,8 +218,10 @@ export default async function handler(req, res) {
         supabase.from('loan_applications')
           .select('id, dealer_master!inner(grd_dealer_id)', { count: 'exact', head: true })
           .not('dealer_master.grd_dealer_id', 'is', null),
+        // 0 when migration 0057 has not been run yet (the query just errors, count stays null)
+        supabase.from('loan_applications').select('id', { count: 'exact', head: true }).eq('source', 'salaryking'),
       ]);
-      counts = Object.fromEntries([...keys, 'grd'].map((k, i) => [k, results[i].count || 0]));
+      counts = Object.fromEntries([...keys, 'grd', 'salaryking'].map((k, i) => [k, results[i].count || 0]));
     }
 
     res.status(200).json({

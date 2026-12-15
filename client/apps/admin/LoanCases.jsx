@@ -21,13 +21,13 @@ export default function LoanCases(){
  // Header tabs: All + sirf wahi Loan Status jinme kam se kam ek case ho (Running, Theft, Legal...).
  const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);
  useEffect(()=>{setTabSlot(document.getElementById('loan-cases-header-tabs'))},[]);
- const loadCounts=()=>listLoanCaseCounts().then(d=>{setCounts(d.counts||{});setStatusFilter(cur=>cur&&!(d.counts||{})[cur]?'':cur)}).catch(()=>{});
+ const loadCounts=()=>listLoanCaseCounts().then(d=>{const c={...(d.counts||{}),...(d.source_counts?.salaryking?{'src:salaryking':d.source_counts.salaryking}:{})};setCounts(c);setStatusFilter(cur=>cur&&!c[cur]?'':cur)}).catch(()=>{});
  useEffect(()=>{loadCounts()},[]);
  const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter]});
  const loans=list.rows, loading=list.loading;
  const load=()=>{loadCounts();return list.reload()};
- const totalAll=Object.values(counts).reduce((n,c)=>n+c,0);
- const statusTabs=[['', 'All Loans', totalAll],...CASE_STATUS.filter(([v])=>counts[v]>0).map(([v,t])=>[v,t,counts[v]])];
+ const totalAll=Object.entries(counts).filter(([k])=>!k.startsWith('src:')).reduce((n,[,c])=>n+c,0);
+ const statusTabs=[['', 'All Loans', totalAll],...CASE_STATUS.filter(([v])=>counts[v]>0).map(([v,t])=>[v,t,counts[v]]),...(counts['src:salaryking']>0?[['src:salaryking','Salary King',counts['src:salaryking']]]:[])];
 
  const IMPORT_HEADERS=[
   ['application_no','Application No.'],['loan_account_no','Loan Account No.*'],['application_status','Application Status'],['case_status','Case Status'],
@@ -86,7 +86,7 @@ export default function LoanCases(){
  const [hpList,setHpList]=useState([]);
  useEffect(()=>{listHP().then(d=>setHpList((d.items||[]).filter(h=>h.is_active!==false))).catch(()=>{})},[]);
  const columns=[
-  {key:'loan',label:'Loan',locked:true,render:l=><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div></button>},
+  {key:'loan',label:'Loan',locked:true,render:l=><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div>{l.source==='salaryking'&&<span className="role-pill" style={{fontSize:10,padding:'2px 8px',background:'#0a5a47',color:'#fff'}}>SALARY KING</span>}</button>},
   {key:'customer',label:'Customer',render:l=><>{l.customer_profiles?.full_name||'—'}<div className="muted">{l.customer_profiles?.phone||''}</div></>},
   {key:'dealer',label:'Dealer',defaultHidden:true,render:l=>l.vehicle_repossessions?.[0]?.dealer_master?.dealer_name||'—'},
   {key:'vehicle',label:'Vehicle',render:l=><>{l.vehicle_model_master?.model_name||'—'}<div className="muted">{l.vehicle_no||l.chassis_no||''}</div></>},
@@ -206,6 +206,7 @@ export default function LoanCases(){
             <div><small>Address</small><strong>{[E.customer_profiles?.address,E.customer_profiles?.city,E.customer_profiles?.state,E.customer_profiles?.pincode].filter(Boolean).join(', ')||'—'}</strong></div>
             <div><small>Dealer</small><strong>{E.dealer_master?.dealer_name||E.vehicle_repossessions?.[0]?.dealer_master?.dealer_name||'—'}</strong></div>
             <div><small>Vehicle Model</small><strong>{E.vehicle_model_master?.model_name||'—'}</strong></div>
+            {E.source==='salaryking'&&<div><small>Source</small><strong>Salary King</strong></div>}
           </div></div>
         </>;
       })()}

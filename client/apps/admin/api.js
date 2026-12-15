@@ -140,6 +140,7 @@ export function listLoanApplicationsPaged({ page = 1, limit = 25, q = '', tab = 
   if (q) qs.set('q', q);
   if (sort) { qs.set('sort', sort); qs.set('dir', dir); }
   if (tab === 'grd') qs.set('grd_only', '1');
+  else if (tab === 'salaryking') qs.set('source', 'salaryking');
   else if (tab && tab !== 'all') qs.set('tab', tab);
   return usersRequest(`list-loan-applications?${qs.toString()}`);
 }
@@ -151,7 +152,9 @@ export function importRepoCases({ rows, dryRun = false, includeReleased = false 
 export function listLoanCasesPaged({ page = 1, limit = 25, q = '', caseStatus = '' } = {}) {
   const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) qs.set('q', q);
-  if (caseStatus) qs.set('case_status', caseStatus);
+  // 'src:salaryking' is a pseudo status used by the Salary King header tab (filters by source, not case status)
+  if (caseStatus && caseStatus.startsWith('src:')) qs.set('source', caseStatus.slice(4));
+  else if (caseStatus) qs.set('case_status', caseStatus);
   return usersRequest(`loan-cases?${qs.toString()}`);
 }
 

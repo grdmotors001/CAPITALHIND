@@ -127,7 +127,6 @@ export default async function handler(req, res) {
       application_status: 'submitted',
       submitted_at: new Date().toISOString(),
       source: 'salaryking',
-      loan_product: 'salary_loan',
     }).select('id, application_no').single();
     if (ae) throw ae;
     applicationId = app.id;
