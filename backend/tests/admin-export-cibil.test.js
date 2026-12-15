@@ -11,6 +11,8 @@ import ExcelJS from 'exceljs';
 import jwt from 'jsonwebtoken';
 
 process.env.JWT_SECRET = 'test-secret-do-not-use-in-prod';
+process.env.AADHAAR_ENC_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+const { encryptAadhaar } = await import('../lib/api/_lib/aadhaarCrypto.js');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const supabaseLibPath = path.join(__dirname, '../lib/api/_lib/supabase.js');
@@ -34,7 +36,7 @@ const SAMPLE_APPLICATION = {
     dob: '1990-05-15',
     gender: 'male',
     pan: 'ABCDE1234F',
-    aadhaar_masked: 'XXXXXXXX1234',
+    aadhaar_enc: encryptAadhaar('123412341234'),
     phone: '9999999999',
     email: 'customer@example.com',
     address: 'Test Address, Delhi',
@@ -49,7 +51,7 @@ const SAMPLE_APPLICATION = {
       phone: '8888888888',
       address: 'Guarantor Address, Delhi',
       pan: 'FGHIJ5678K',
-      aadhaar_masked: 'XXXXXXXX5678',
+      aadhaar_enc: encryptAadhaar('567856785678'),
     },
   ],
 };
@@ -204,6 +206,9 @@ test('generates a valid CIBIL-layout xlsx with one row per applicant + guarantor
   assert.equal(ws.getCell('B11').value, '15051990'); // dob DDMMYYYY
   assert.equal(ws.getCell('C11').value, 2); // male -> 2
   assert.equal(ws.getCell('D11').value, 'ABCDE1234F');
+  // Full Aadhaar is decrypted from aadhaar_enc into the Universal ID column
+  const uidCol = ws.getRow(10).values.findIndex((v) => v === 'Universal ID Number');
+  assert.equal(ws.getRow(11).getCell(uidCol).value, '123412341234');
   assert.equal(ws.getCell('P11').value, '9999999999');
   assert.equal(ws.getCell('AK11').value, '17'); // account type default
   assert.equal(ws.getCell('AL11').value, '1'); // ownership: primary

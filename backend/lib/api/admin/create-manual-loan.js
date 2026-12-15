@@ -1,6 +1,7 @@
 // POST /api/admin/create-manual-loan
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { aadhaarColumns } from '../_lib/aadhaarCrypto.js';
 
 function accountNo(count){ return 'CHF-'+new Date().getFullYear()+'-LN-'+String(count+1).padStart(5,'0'); }
 
@@ -39,7 +40,7 @@ export default async function handler(req,res){
    full_name:String(b.customer_name).trim(),phone:String(b.customer_phone),dob:b.customer_dob,
    address:String(b.customer_address).trim(),city:b.customer_city||null,state:b.customer_state||null,
    pincode:String(b.customer_pincode),pan:String(b.customer_pan).trim().toUpperCase(),
-   aadhaar_masked:'XXXX-XXXX-'+aadhaar.slice(-4),created_by_dealer_id:dealer.id
+   ...aadhaarColumns(aadhaar),created_by_dealer_id:dealer.id
   }).select('id').single();
   if(cr.error) throw cr.error;
   const loanAmount=b.loan_amount!==''&&b.loan_amount!=null?Number(b.loan_amount):Math.max(0,Number(b.vehicle_price)-Number(b.down_payment));

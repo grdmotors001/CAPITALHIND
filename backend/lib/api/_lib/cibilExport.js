@@ -15,6 +15,7 @@
 // values (account type, ownership indicator, gender code) are called out in
 // FIXED_DEFAULTS and should be reviewed against your bank's actual TUDF
 // Guide/annexure before the first live upload.
+import { decryptAadhaar } from './aadhaarCrypto.js';
 
 // ---- Header Segment (TUDF) constants -------------------------------------
 // These identify CHFPL as the reporting member to CIBIL. Override via env
@@ -85,7 +86,7 @@ function buildRow({ person, isGuarantor, application, dealer, asOnDateDDMMYYYY }
   row['Date of Birth'] = ddmmyyyy(person.dob);
   row['Gender'] = genderCode(person.gender);
   row['Income Tax ID Number'] = person.pan || '';
-  row['Universal ID Number'] = person.aadhaar_masked || '';
+  row['Universal ID Number'] = decryptAadhaar(person.aadhaar_enc) || ''; // full number; blank for old loans without it
   row['Telephone No.Mobile'] = person.phone || '';
   row['Email ID 1'] = person.email || '';
   row['Address Line 1'] = person.address || '';
@@ -143,7 +144,7 @@ export function buildTudfRows(applications, asOnDateDDMMYYYY) {
             phone: guarantor.phone,
             address: guarantor.address,
             pan: guarantor.pan,
-            aadhaar_masked: guarantor.aadhaar_masked,
+            aadhaar_enc: guarantor.aadhaar_enc,
             // guarantor_details has no dob/gender/email/pincode/occupation/income columns
           },
           isGuarantor: true,

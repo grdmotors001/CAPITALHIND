@@ -3,6 +3,7 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { resolveGrdDealer } from '../_lib/grd.js';
 import { validateCustomer, validateVehicleLoan, validateGuarantors, generateApplicationNo } from '../_lib/validate.js';
+import { aadhaarColumns } from '../_lib/aadhaarCrypto.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
@@ -18,11 +19,10 @@ export default async function handler(req, res) {
   try {
     supabase = getSupabase();
     const dealerRow = await resolveGrdDealer(supabase, dealer.id);
-    const aadhaarMasked = 'XXXX-XXXX-' + String(customer.aadhaar).slice(-4);
     const { data: customerRow, error: customerErr } = await supabase.from('customer_profiles').insert({
       full_name: customer.full_name, phone: customer.phone, email: customer.email ?? null, dob: customer.dob,
       gender: customer.gender ?? null, address: customer.address, city: customer.city ?? null, state: customer.state ?? null,
-      pincode: customer.pincode, pan: customer.pan, aadhaar_masked: aadhaarMasked, occupation: customer.occupation ?? null,
+      pincode: customer.pincode, pan: customer.pan, ...aadhaarColumns(customer.aadhaar), occupation: customer.occupation ?? null,
       monthly_income: customer.monthly_income ?? null, created_by_dealer_id: dealerRow.id,
     }).select('id').single();
     if (customerErr) throw customerErr;
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
     const guarantorRows = guarantors.map((g) => ({
       loan_application_id: applicationId, full_name: g.full_name,
       relation_with_customer: g.relation_with_customer ?? null, phone: g.phone, address: g.address ?? null,
-      pan: g.pan ?? null, aadhaar_masked: g.aadhaar ? 'XXXX-XXXX-' + String(g.aadhaar).slice(-4) : null,
+      pan: g.pan ?? null, ...aadhaarColumns(g.aadhaar),
     }));
     const { error: guarantorErr } = await supabase.from('guarantor_details').insert(guarantorRows);
     if (guarantorErr) throw guarantorErr;

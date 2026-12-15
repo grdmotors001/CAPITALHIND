@@ -45,9 +45,9 @@ export default async function handler(req, res) {
         .select(
           `
           id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status,
-          customer:customer_profiles(full_name, dob, gender, pan, aadhaar_masked, phone, email, address, pincode, occupation, monthly_income),
+          customer:customer_profiles(full_name, dob, gender, pan, aadhaar_enc, phone, email, address, pincode, occupation, monthly_income),
           dealer:dealer_master(dealer_name, dealer_code),
-          guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_masked)
+          guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_enc)
         `
         )
         .in('application_status', REPORTABLE_STATUSES)
@@ -67,6 +67,7 @@ export default async function handler(req, res) {
       return sendError(res, 404, 'No reportable loan applications found for export.');
     }
 
+    console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', applications.length);
     const rows = buildTudfRows(applications, asOnDateDDMMYYYY);
     const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY });
     const buffer = await workbook.xlsx.writeBuffer();

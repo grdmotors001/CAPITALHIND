@@ -18,6 +18,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireDealerAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { validateCustomer, validateVehicleLoan, validateGuarantors, generateApplicationNo } from '../_lib/validate.js';
+import { aadhaarColumns } from '../_lib/aadhaarCrypto.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
@@ -44,7 +45,6 @@ export default async function handler(req, res) {
     supabase = getSupabase();
 
     // 1. customer_profiles
-    const aadhaarMasked = `XXXX-XXXX-${String(customer.aadhaar).slice(-4)}`;
     const { data: customerRow, error: customerErr } = await supabase
       .from('customer_profiles')
       .insert({
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
         state: customer.state ?? null,
         pincode: customer.pincode,
         pan: customer.pan,
-        aadhaar_masked: aadhaarMasked,
+        ...aadhaarColumns(customer.aadhaar),
         occupation: customer.occupation ?? null,
         monthly_income: customer.monthly_income ?? null,
         created_by_dealer_id: session.dealer_id,
@@ -99,7 +99,7 @@ export default async function handler(req, res) {
       phone: g.phone,
       address: g.address ?? null,
       pan: g.pan ?? null,
-      aadhaar_masked: g.aadhaar ? `XXXX-XXXX-${String(g.aadhaar).slice(-4)}` : null,
+      ...aadhaarColumns(g.aadhaar),
     }));
     const { error: guarantorErr } = await supabase.from('guarantor_details').insert(guarantorRows);
     if (guarantorErr) throw guarantorErr;

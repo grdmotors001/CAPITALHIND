@@ -75,3 +75,47 @@ export async function reconcileOrder(orderId) {
   const { data: fresh } = await s.from('online_payment_orders').select('*').eq('order_id', orderId).maybeSingle();
   return { found: true, status: 'PAID', order: fresh || order };
 }
+
+// ───────── eNACH (Cashfree Subscriptions) ─────────
+// Needs "Subscriptions" enabled on the Cashfree merchant account.
+// Optional env: CASHFREE_SUBS_API_VERSION (default 2026-01-01)
+const subsHeaders = () => ({ ...headers(), 'x-api-version': process.env.CASHFREE_SUBS_API_VERSION || '2026-01-01' });
+
+export async function cfCreateSubscription(body) {
+  const r = await fetch(`${base()}/subscriptions`, { method: 'POST', headers: subsHeaders(), body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || 'Cashfree subscription create failed');
+  return j;
+}
+
+async function cfGetSubscription(subscriptionId) {
+  const r = await fetch(`${base()}/subscriptions/${encodeURIComponent(subscriptionId)}`, { headers: subsHeaders() });
+  return r.ok ? r.json().catch(() => null) : null;
+}
+
+// Cashfree status -> our mandate_status
+function mapMandateStatus(sub) {
+  const st = String(sub?.subscription_status || '').toUpperCase();
+  if (st === 'ACTIVE') return 'ACTIVE';
+  if (['BANK_APPROVAL_PENDING', 'PENDING'].includes(st)) return 'PENDING';
+  if (['CANCELLED', 'COMPLETED', 'EXPIRED'].includes(st)) return st;
+  if (['CUSTOMER_PAUSED', 'ON_HOLD', 'CUSTOMER_CANCELLED'].includes(st)) return st === 'CUSTOMER_CANCELLED' ? 'CANCELLED' : 'ON_HOLD';
+  if (String(sub?.authorization_details?.authorization_status || '').toUpperCase() === 'FAILED') return 'FAILED';
+  return 'INITIATED';
+}
+
+// Asks Cashfree for the real mandate status (never trusts browser/webhook body) and stores it.
+export async function reconcileMandate(subscriptionId) {
+  const s = getSupabase();
+  const { data: rec } = await s.from('emandate_records').select('*').eq('subscription_id', subscriptionId).maybeSingle();
+  if (!rec) return { found: false };
+  const sub = await cfGetSubscription(subscriptionId);
+  if (!sub) return { found: true, status: rec.mandate_status, record: rec };
+  const status = mapMandateStatus(sub);
+  const patch = { mandate_status: status, gateway_response: sub, updated_at: new Date().toISOString() };
+  if (sub.cf_subscription_id) patch.cf_subscription_id = String(sub.cf_subscription_id);
+  if (status === 'ACTIVE' && !rec.activation_date) patch.activation_date = new Date().toISOString();
+  if (status === 'FAILED') patch.failure_reason = sub.authorization_details?.authorization_status || 'Authorization failed';
+  await s.from('emandate_records').update(patch).eq('subscription_id', subscriptionId);
+  return { found: true, status, record: { ...rec, ...patch } };
+}

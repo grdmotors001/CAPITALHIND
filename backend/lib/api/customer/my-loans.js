@@ -58,6 +58,13 @@ export default async function handler(req, res) {
       if (ee) console.error('[customer/my-loans] emi_schedule', ee.message);
       else schedule = emi || [];
     }
+    // Latest eNACH mandate per loan (for the portal's eNACH column).
+    const mandateByLoan = {};
+    if (loanIds.length) {
+      const { data: mand, error: me } = await s.from('emandate_records').select('loan_application_id,subscription_id,mandate_status,max_amount,created_at').in('loan_application_id', loanIds).order('created_at', { ascending: false });
+      if (me) console.error('[customer/my-loans] emandate_records', me.message);
+      for (const m of mand || []) if (!mandateByLoan[m.loan_application_id]) mandateByLoan[m.loan_application_id] = m;
+    }
     const byLoan = {};
     for (const e of schedule) (byLoan[e.loan_application_id] ||= []).push(e);
 
@@ -68,6 +75,7 @@ export default async function handler(req, res) {
       const next = em.find((e) => String(e.due_date) >= today && unpaid(e) > 0) || null;
       return {
         ...l,
+        enach: mandateByLoan[l.id] || null,
         finance_date: l.disbursement_date || null,
         balance_as_on: today,
         balance_amount: hasSchedule ? r2(em.reduce((n, e) => n + unpaid(e), 0)) : null,

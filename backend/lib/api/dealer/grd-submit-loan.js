@@ -6,11 +6,8 @@ import { getSupabase } from '../_lib/supabase.js';
 import { sendError, methodGuard } from '../_lib/auth.js';
 import { notifyGrdLoanStatus } from '../_lib/grd-loan-webhook.js';
 import bcrypt from 'bcryptjs';
+import { aadhaarColumns } from '../_lib/aadhaarCrypto.js';
 
-function maskAadhaar(value) {
-  const s = String(value || '').replace(/\D/g, '');
-  return s.length >= 4 ? `XXXX-XXXX-${s.slice(-4)}` : null;
-}
 
 function num(value) {
   const n = Number(value);
@@ -275,7 +272,7 @@ export default async function handler(req, res) {
         state: text(borrower.state),
         pincode: text(borrower.pincode) || '000000',
         pan: text(borrower.pan) || 'NOT-PROVIDED',
-        aadhaar_masked: maskAadhaar(borrower.aadhaar),
+        ...aadhaarColumns(borrower.aadhaar),
         occupation: text(borrower.occupation),
         monthly_income: num(borrower.monthly_income) || null,
         created_by_dealer_id: dealer.id
@@ -318,7 +315,7 @@ export default async function handler(req, res) {
         phone: text(guarantor.phone) || 'NOT-PROVIDED',
         address: text(guarantor.address),
         pan: text(guarantor.pan),
-        aadhaar_masked: maskAadhaar(guarantor.aadhaar)
+        ...aadhaarColumns(guarantor.aadhaar)
       });
       if (error) throw error;
     }
@@ -338,7 +335,7 @@ export default async function handler(req, res) {
         state: text(coBorrower.state),
         pincode: text(coBorrower.pincode),
         pan: text(coBorrower.pan),
-        aadhaar_masked: maskAadhaar(coBorrower.aadhaar),
+        ...aadhaarColumns(coBorrower.aadhaar),
         occupation: text(coBorrower.occupation),
         monthly_income: num(coBorrower.monthly_income) || null
       });
