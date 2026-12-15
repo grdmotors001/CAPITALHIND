@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ProfileMenu from './ProfileMenu';
 import ThemeToggle from './ThemeToggle';
-import { clearCurrentUser } from '../utils/session';
+import { clearCurrentUser, getCurrentUser } from '../utils/session';
 import { clearAppUserToken } from '../utils/appUserAuth';
 import { clearStaffToken } from '../utils/staffAuth';
 import { clearDealerToken } from '../apps/dealer/api';
@@ -49,6 +49,16 @@ export default function RoleNavigation({ role, onLogout }) {
   }
   if (role === 'tele_caller') {
     items.push({ label: 'Top Collector', icon: '🏆', action: () => document.getElementById('leaderboard')?.scrollIntoView({ behavior: 'smooth' }) });
+  }
+  if (role === 'customer') {
+    items.length = 0;
+    const applyOnly = getCurrentUser()?.account_scope === 'apply_only';
+    if (!applyOnly) items.push({ label: 'Dashboard', icon: '⌂', action: () => navigate('/app/customer-payment') });
+    items.push({ label: 'Apply New Loan', icon: '＋', action: () => navigate('/app/customer-apply') });
+    if (!applyOnly) {
+      items.push({ label: 'Loan Schedule', icon: '🗓', action: () => navigate('/app/customer-payment/schedule') });
+      items.push({ label: 'Loan Statement', icon: '▤', action: () => navigate('/app/customer-payment/statement') });
+    }
   }
   const hasAttendance = !['dealer', 'customer'].includes(role);
   if (role === 'field_executive') {

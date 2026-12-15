@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiGet, apiPost, clearAppUserToken } from '../../utils/appUserAuth';
 import { getCurrentUser, clearCurrentUser } from '../../utils/session';
+import RoleNavigation from '../../components/RoleNavigation';
+import ProfileMenu from '../../components/ProfileMenu';
 
 // Landing page for a customer who signed in with Google and has no loan record yet
 // (account_scope = 'apply_only'): they can only send a new-loan request here.
@@ -51,17 +53,18 @@ export default function CustomerApplyLoan() {
   }
 
   return (
-    <div className="customer-shell" style={{ paddingLeft: 0 }}>
+    <div className="customer-shell">
+      <RoleNavigation role="customer" />
       <header className="customer-header">
         <div><div className="customer-brand">Capital Hind Finance</div><div className="customer-sub">Customer Loan Portal</div></div>
-        <div><span>{user.name || 'Customer'}</span><button onClick={logout}>↪ Logout</button></div>
+        <div><ProfileMenu compact /><span>{user.full_name || user.name || 'Customer'}</span><button onClick={logout}>↪ Logout</button></div>
       </header>
       <main className="customer-main">
         <div className="customer-page-head">
           <div>
             <div className="customer-eyebrow">NEW LOAN</div>
             <h1>Apply for a new loan</h1>
-            <p>Aapke account par abhi koi loan record nahi hai. Neeche details bharein, hamari team aapse sampark karegi.</p>
+            <p>Neeche details bharein, hamari team aapse sampark karegi.</p>
           </div>
         </div>
 

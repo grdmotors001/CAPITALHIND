@@ -2229,3 +2229,14 @@ html[data-theme="dark"] .admin-shell .admin-subnav a.active{background:var(--mar
 .admin-shell .loan-app-top-tabs{background:transparent;border:0;padding:8px 24px}
 .admin-shell .loan-app-top-tabs button{text-transform:uppercase;font-size:13px;letter-spacing:.2px}
 @media(max-width:850px){.admin-shell .admin-subnav,.admin-shell .loan-app-top-tabs{padding:8px 16px}}
+
+/* Customer portal: compact loan table + action buttons */
+.customer-main{max-width:1400px}
+.customer-table th{padding:12px 10px;white-space:nowrap}
+.customer-table td{padding:14px 10px;white-space:normal;vertical-align:middle}
+.customer-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:120px}
+.customer-btn,.customer-btn-outline{padding:7px 12px;border-radius:8px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap;border:1px solid var(--maroon,#8b1238)}
+.customer-btn{background:var(--maroon,#8b1238);color:#fff}
+.customer-btn-outline{background:transparent;color:var(--maroon,#8b1238)}
+.customer-btn-outline:disabled{opacity:.6;cursor:default}
+.customer-table small{white-space:normal}

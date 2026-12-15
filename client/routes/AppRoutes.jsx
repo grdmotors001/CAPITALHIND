@@ -12,6 +12,8 @@ import DealerDashboard from '../apps/dealer/Dashboard';
 import LoanApplicationForm from '../apps/dealer/LoanApplicationForm';
 import CustomerPaymentDashboard from '../apps/customer-payment/Dashboard';
 import CustomerApplyLoan from '../apps/customer-payment/ApplyLoan';
+import CustomerLoanSchedule from '../apps/customer-payment/LoanSchedule';
+import CustomerLoanStatement from '../apps/customer-payment/LoanStatement';
 import AdminDashboard from '../apps/admin/AdminDashboard';
 import DODashboard from '../apps/do/Dashboard';
 import TeamLeaderDashboard from '../apps/team-leader/Dashboard';
@@ -68,7 +70,12 @@ export default function AppRoutes() {
           path="/app/customer-payment/*"
           element={
             <RoleGuard allow={[ROLE_KEYS.CUSTOMER, ROLE_KEYS.ADMIN]}>
-              <CustomerPaymentDashboard />
+              <Routes>
+                <Route index element={<CustomerPaymentDashboard />} />
+                <Route path="schedule" element={<CustomerLoanSchedule />} />
+                <Route path="statement" element={<CustomerLoanStatement />} />
+                <Route path="*" element={<CustomerPaymentDashboard />} />
+              </Routes>
             </RoleGuard>
           }
         />
