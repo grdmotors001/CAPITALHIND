@@ -98,6 +98,15 @@ export default async function handler(req, res) {
       }
     }
 
+    // Company-domain mail (default @chfpl.com) that is not saved on any staff account must never become a customer.
+    if (!user) {
+      const staffDomains = String(process.env.GOOGLE_STAFF_DOMAINS || 'chfpl.com').toLowerCase().split(',').map((d) => d.trim()).filter(Boolean);
+      const domain = email.split('@')[1] || '';
+      if (staffDomains.includes(domain) || (payload.hd && staffDomains.includes(String(payload.hd).toLowerCase()))) {
+        return sendError(res, 403, 'Ye email kisi staff account se link nahi hai. Admin se kahein ki Manage Accounts mein aapka email add kare, ya password se login karein.', { code: 'STAFF_EMAIL_NOT_LINKED' });
+      }
+    }
+
     // 4) Customer who is known only through a loan application (customer_profiles).
     if (!user) {
       const { data: profile, error } = await s
