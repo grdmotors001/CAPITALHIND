@@ -32,15 +32,15 @@ const inr = v => `₹${Number(v||0).toLocaleString('en-IN')}`;
 const daysLeft = d => Math.round((new Date(d) - new Date(new Date().toISOString().slice(0,10))) / 86400000);
 
 const TABS = [
-  ['assign','NEW CASE','Kise assign karna hai'],
-  ['pending','ALL PENDING','Saari pending applications (rejected nahi)'],
+  ['assign','New','Kise assign karna hai'],
+  ['pending','Pending','Saari pending applications (rejected nahi)'],
   ['fe','AT FE','Field Executive ke paas'],
   ['do','AT DO','TVR ke baad DO approval'],
   ['hold','HOLD','DO ne hold kiye hue cases'],
   ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
-  ['bill','APPROVED DO','Approved, disbursement baaki'],
+  ['bill','Approved','Approved, disbursement baaki'],
   ['loan','LOAN','EMI start ho chuke loans (Loan Register me bhi)'],
-  ['expired','DO EXPIRED','30 din me disburse nahi hua'],
+  ['expired','Expired','30 din me disburse nahi hua'],
   ['rejected','REJECTED','Rejected applications'],
   ['salaryking','SALARY KING','Salary King app se aaye loans'],
   ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
