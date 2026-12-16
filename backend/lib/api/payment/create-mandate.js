@@ -38,7 +38,8 @@ export default async function handler(req, res) {
       subscription_id: subscriptionId,
       customer_details: { customer_name: user.full_name || undefined, customer_email: email, customer_phone: user.phone },
       plan_details: { plan_name: `EMI ${loan.loan_account_no}`.slice(0, 40), plan_type: 'ON_DEMAND', plan_currency: 'INR', plan_max_amount: maxAmount, plan_note: `EMI ${loan.loan_account_no}` },
-      authorization_details: { authorization_amount: 0, payment_methods: ['enach'] },
+      // Cashfree rejects 0 ("Authorization amount is invalid"); eNACH needs a token amount >= ₹1, refunded after authorization.
+      authorization_details: { authorization_amount: 1, authorization_amount_refund: true, payment_methods: ['enach'] },
       subscription_meta: { return_url: `${appBase}/app/customer-payment?subscription_id=${subscriptionId}`, notification_channel: ['SMS', 'EMAIL'] },
       subscription_expiry_time: new Date(Date.now() + 5 * 365 * 86400000 + 330 * 60000).toISOString().replace(/\.\d+Z$/, '+05:30'), // 5 years, IST
       subscription_tags: { loan_account_no: String(loan.loan_account_no) },
