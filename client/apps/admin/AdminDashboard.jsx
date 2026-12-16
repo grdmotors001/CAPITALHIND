@@ -28,7 +28,7 @@ import AdminHeader from './AdminHeader';
 import ProfilePage from './ProfilePage';
 import ChartOfAccounts from '../../pages/accounting/ChartOfAccounts';
 import CashBook from '../../pages/accounting/CashBook';
-import BankBook from '../../pages/accounting/BankBook';
+import BankBook, { BankMaster } from '../../pages/accounting/BankBook';
 import JournalEntry from '../../pages/accounting/JournalEntry';
 import ExpenseManagement from '../../pages/accounting/ExpenseManagement';
 import IncomeEntry from '../../pages/accounting/IncomeEntry';
@@ -181,6 +181,7 @@ export default function AdminDashboard() {
           <Route path="masters/hp" element={<ManageHP />} />
           <Route path="masters/registers" element={<ManageRegisters />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
+          <Route path="masters/bank" element={<BankMaster />} />
           <Route path="masters/expense" element={<div className="admin-page acct-embed"><ExpenseManagement /></div>} />
           <Route path="accounting" element={<Navigate to="chart-of-accounts" replace />} />
           <Route path="accounting/chart-of-accounts" element={<div className="admin-page acct-embed"><ChartOfAccounts /></div>} />

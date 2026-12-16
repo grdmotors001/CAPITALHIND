@@ -83,6 +83,7 @@ export const NAV_SECTIONS = [
       [`${A}/masters/registers`, 'Registers'],
       [`${A}/masters/batteries`, 'Battery Master'],
       [`${A}/masters/expense`, 'Expense Master'],
+      [`${A}/masters/bank`, 'Bank Master'],
     ],
   },
   {

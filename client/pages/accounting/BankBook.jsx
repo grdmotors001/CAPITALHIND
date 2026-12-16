@@ -41,6 +41,23 @@ export default function BankBook() {
   );
 }
 
+// Standalone version used by Masters → Bank Master (same screen as Bank Book → Bank Accounts).
+export function BankMaster() {
+  const [banks, setBanks] = useState([]);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const reload = useCallback(async () => { try { setBanks((await listBankAccounts()).banks || []); } catch (e) { setError(e.message); } }, []);
+  useEffect(() => { reload(); }, [reload]);
+  return (
+    <div className="admin-page">
+      <div className="admin-page-head"><div><div className="admin-eyebrow">MASTERS</div><h1>Bank Master</h1><p>Company bank accounts. Receipts aur Bank Book inhi se jude hain.</p></div></div>
+      {error && <div className="admin-alert error">⚠ {error}</div>}
+      {message && <div className="admin-alert success">✓ {message}</div>}
+      <Accounts banks={banks} reload={reload} setError={setError} setMessage={setMessage} />
+    </div>
+  );
+}
+
 function Accounts({ banks, reload, setError, setMessage }) {
   const [form, setForm] = useState(EMPTY_BANK);
   const [saving, setSaving] = useState(false);
