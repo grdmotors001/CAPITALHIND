@@ -11,7 +11,7 @@ export default async function handler(req,res){
     const today=new Date().toISOString().slice(0,10);
     const [{data:rows,error:loanErr},{data:receipts,error:receiptErr}]=await Promise.all([
       s.from('loan_applications').select('id,application_no,loan_account_no,application_status,loan_amount_requested,first_emi_date,emi_amount,customer_profiles(full_name,phone),dealer_master(dealer_name,dealer_code)').not('loan_account_no','is',null).order('created_at',{ascending:false}).limit(1000),
-      s.from('loan_receipts').select('loan_application_id,amount,receipt_date').limit(10000),
+      s.from('loan_receipts').select('loan_application_id,amount,receipt_date,applies_to').limit(10000),
     ]);
     if(loanErr) throw loanErr;
     if(receiptErr) throw receiptErr;
@@ -19,7 +19,7 @@ export default async function handler(req,res){
     const {data:schedule,error:scheduleErr}=loanIds.length ? await s.from('emi_schedule').select('loan_application_id,emi_no,due_date,emi_amount,paid_amount,status').in('loan_application_id',loanIds).order('due_date',{ascending:true}) : {data:[],error:null};
     if(scheduleErr) throw scheduleErr;
     const receiptMap={};
-    for(const r of receipts||[]) receiptMap[r.loan_application_id]=(receiptMap[r.loan_application_id]||0)+Number(r.amount||0);
+    for(const r of (receipts||[]).filter(x=>x.applies_to!=='charges')) receiptMap[r.loan_application_id]=(receiptMap[r.loan_application_id]||0)+Number(r.amount||0);
     const scheduleMap={};
     for(const e of schedule||[]){
       const k=e.loan_application_id; (scheduleMap[k] ||= []).push(e);

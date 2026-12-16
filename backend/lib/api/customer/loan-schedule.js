@@ -21,7 +21,7 @@ export default async function handler(req, res) {
     if (!ids.length) return res.status(200).json({ success: true, loans: [] });
 
     let q = s.from('loan_applications')
-      .select('id, application_no, loan_account_no, loan_amount_requested, tenure_months, emi_amount, first_emi_date, disbursement_date, case_status, loan_receipts(amount)')
+      .select('id, application_no, loan_account_no, loan_amount_requested, tenure_months, emi_amount, first_emi_date, disbursement_date, case_status, loan_receipts(amount,applies_to)')
       .in('customer_id', ids).not('loan_account_no', 'is', null).order('created_at', { ascending: false });
     const loanId = Number(req.query?.loan_id);
     if (Number.isInteger(loanId) && loanId > 0) q = q.eq('id', loanId);

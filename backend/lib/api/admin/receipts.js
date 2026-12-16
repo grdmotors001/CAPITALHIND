@@ -8,8 +8,11 @@ export default async function handler(req,res){
     const cols='id, loan_application_id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks, created_at,';
     const loanCols='loan_applications(application_no,loan_account_no,vehicle_no,customer_profiles(full_name,phone))';
     const run=(sel)=>sb.from('loan_receipts').select(sel).order('receipt_date',{ascending:false}).order('created_at',{ascending:false}).limit(500);
-    let {data,error}=await run(`${cols} bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`);
-    if(error) ({data,error}=await run(`${cols} ${loanCols}`)); // bank columns not migrated yet
+    // Newest columns first; fall back if a migration has not been run yet.
+    let data,error;
+    for(const sel of [`${cols} applies_to, bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} ${loanCols}`]){
+      ({data,error}=await run(sel)); if(!error)break;
+    }
     if(error){console.error('[admin/receipts]',error.message);return sendError(res,500,'Could not load receipts.');}
     return res.status(200).json({success:true,receipts:data||[]});
   }catch(e){console.error('[admin/receipts] unhandled',e);return sendError(res,500,'Could not load receipts.');}

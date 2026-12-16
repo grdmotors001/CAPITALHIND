@@ -1,13 +1,21 @@
 // POST /api/admin/add-receipt — manual receipt entry against a loan.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { loanChargeTotals } from '../_lib/charges.js';
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
   const session = requireAdminAuth(req, res); if (!session) return;
   try {
-    const { loan_application_id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks, bank_account_id } = req.body || {};
+    const { loan_application_id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks, bank_account_id, applies_to } = req.body || {};
     if (!loan_application_id || !amount) return sendError(res, 422, 'Loan and amount are required.');
     const supabase = getSupabase();
+    // 'charges' = payment towards incidental charges (notice, bounce...). Anything else is a normal EMI receipt.
+    const forCharges = applies_to === 'charges';
+    if (forCharges) {
+      const t = await loanChargeTotals(supabase, loan_application_id);
+      if (t.due <= 0) return sendError(res, 422, 'Is loan par koi charges due nahi hain.');
+      if (Number(amount) > t.due) return sendError(res, 422, `Charges due sirf ₹${t.due} hain. Is se zyada receipt nahi ho sakti.`);
+    }
     // Bank / UPI / Cheque receipts must say which bank account they landed in (only enforced once a bank exists).
     let bankId = null;
     if (['bank', 'upi', 'cheque'].includes(payment_mode)) {
@@ -23,6 +31,7 @@ export default async function handler(req, res) {
       amount: Number(amount), payment_mode: payment_mode || 'cash', reference_no: String(reference_no || '').trim() || null,
       remarks: String(remarks || '').trim() || null, entered_by: session.user_id,
       ...(bankId ? { bank_account_id: bankId } : {}),
+      ...(forCharges ? { applies_to: 'charges' } : {}),
     }).select('*').single();
     if (error) return sendError(res, 500, error.message.includes('duplicate') ? 'Receipt number already exists.' : 'Could not save receipt.');
     await supabase.from('loan_applications').update({ receipt_entry_manual: true }).eq('id', loan_application_id);

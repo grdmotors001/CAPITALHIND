@@ -1,6 +1,10 @@
-// GET/POST /api/admin/loan-ledger — loan ledger extras: expenses + NOC charges.
+// GET/POST /api/admin/loan-ledger — loan ledger extras: expenses + incidental charges (NOC, bounce, notice, legal notice, bank charge...).
+// POST entry_type: expense | charge | noc_charge (legacy) | waive_charge | restore_charge
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
+import { CHARGE_TYPES, chargeTotals } from '../_lib/charges.js';
+
+const CHARGE_COLS = 'id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at,emi_no,status,waived_at,waive_reason';
 
 // DO approval karne wale ka aur TVR karne wale ka naam (print ke liye).
 async function loanPeople(s, loanId) {
@@ -34,20 +38,65 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const loanId = Number(req.query?.loan_application_id);
       const expenseQuery = s.from('loan_expenses').select('id,loan_application_id,expense_master_id,expense_date,amount,remarks,created_at,expense_master(expense_name),loan_applications(application_no,loan_account_no,vehicle_no,customer_profiles(full_name,phone))').order('expense_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
-      const chargeQuery = s.from('loan_charges').select('id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at').order('charge_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
+      const chargeQuery = s.from('loan_charges').select(CHARGE_COLS).order('charge_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
       if (Number.isInteger(loanId)) { expenseQuery.eq('loan_application_id', loanId); chargeQuery.eq('loan_application_id', loanId); }
       const [{ data: expenses, error: eErr }, { data: charges, error: cErr }] = await Promise.all([expenseQuery, chargeQuery]);
       if (eErr || cErr) return sendError(res, 500, 'Could not load loan ledger entries.');
       const people = Number.isInteger(loanId) ? await loanPeople(s, loanId) : null;
-      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [], people });
+      let summary = null, bounce_charge_flat = null;
+      if (Number.isInteger(loanId)) {
+        const { data: crec, error: crErr } = await s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', loanId).eq('applies_to', 'charges');
+        if (crErr) return sendError(res, 500, 'Could not load charge receipts.');
+        summary = chargeTotals(charges, crec);
+        const { data: cfg } = await s.from('risk_config').select('bounce_charge_flat').eq('id', 1).maybeSingle();
+        bounce_charge_flat = cfg?.bounce_charge_flat != null ? Number(cfg.bounce_charge_flat) : null;
+      }
+      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [], people, summary, bounce_charge_flat, charge_types: CHARGE_TYPES });
     }
     if (req.method !== 'POST') return sendError(res, 405, 'Method not allowed');
     const b = req.body || {};
+
+    // ── Waive / restore a charge ──
+    if (b.entry_type === 'waive_charge' || b.entry_type === 'restore_charge') {
+      const chargeId = String(b.charge_id || '');
+      if (!chargeId) return sendError(res, 422, 'Charge select karein.');
+      const { data: ch, error: chErr } = await s.from('loan_charges').select('id,loan_application_id,amount,status').eq('id', chargeId).maybeSingle();
+      if (chErr) return sendError(res, 500, 'Could not load charge.');
+      if (!ch) return sendError(res, 404, 'Charge not found.');
+      const [{ data: all }, { data: crec }] = await Promise.all([
+        s.from('loan_charges').select('amount,status').eq('loan_application_id', ch.loan_application_id),
+        s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', ch.loan_application_id).eq('applies_to', 'charges'),
+      ]);
+      if (b.entry_type === 'waive_charge') {
+        const reason = String(b.reason || '').trim();
+        if (reason.length < 3) return sendError(res, 422, 'Waive ka reason likhna zaroori hai.');
+        if (ch.status === 'waived') return sendError(res, 409, 'Ye charge pehle se waive hai.');
+        const t = chargeTotals(all, crec);
+        if (t.total - Number(ch.amount) < t.paid) return sendError(res, 422, `Is loan par charges ke ₹${t.paid} receive ho chuke hain; ye charge waive karne se zyada paisa jama ho jayega.`);
+        const { error } = await s.from('loan_charges').update({ status: 'waived', waived_at: new Date().toISOString(), waived_by: session.user_id, waive_reason: reason }).eq('id', chargeId);
+        if (error) return sendError(res, 500, 'Could not waive charge.');
+        return res.status(200).json({ success: true, message: 'Charge waive ho gaya.' });
+      }
+      if (ch.status !== 'waived') return sendError(res, 409, 'Ye charge waive nahi hai.');
+      const { error } = await s.from('loan_charges').update({ status: 'active', waived_at: null, waived_by: null, waive_reason: null }).eq('id', chargeId);
+      if (error) return sendError(res, 500, 'Could not restore charge.');
+      return res.status(200).json({ success: true, message: 'Charge wapas active ho gaya.' });
+    }
+
     const loan_application_id = Number(b.loan_application_id);
-    const amount = Number(b.amount);
+    let amount = Number(b.amount);
     const date = String(b.date || b.expense_date || b.charge_date || new Date().toISOString().slice(0, 10));
-    if (!Number.isInteger(loan_application_id) || !Number.isFinite(amount) || amount <= 0) return sendError(res, 422, 'Loan and valid amount are required.');
+    if (!Number.isInteger(loan_application_id)) return sendError(res, 422, 'Loan is required.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return sendError(res, 422, 'Invalid entry date.');
+
+    // A bounce charge may come without an amount: use the flat bounce charge from Collection & Risk settings.
+    const isChargeEntry = b.entry_type === 'charge' || b.entry_type === 'noc_charge';
+    const chargeType = b.entry_type === 'noc_charge' ? 'noc' : String(b.charge_type || '');
+    if (isChargeEntry && chargeType === 'bounce' && !(amount > 0)) {
+      const { data: cfg } = await s.from('risk_config').select('bounce_charge_flat').eq('id', 1).maybeSingle();
+      amount = Number(cfg?.bounce_charge_flat || 0);
+    }
+    if (!Number.isFinite(amount) || amount <= 0) return sendError(res, 422, 'Loan and valid amount are required.');
 
     const { data: loan, error: loanErr } = await s.from('loan_applications').select('id').eq('id', loan_application_id).maybeSingle();
     if (loanErr) return sendError(res, 500, 'Could not verify loan.');
@@ -63,11 +112,14 @@ export default async function handler(req, res) {
       return res.status(200).json({ success: true, item: data, message: 'Loan expense added to ledger.' });
     }
 
-    if (b.entry_type === 'noc_charge') {
-      const charge_name = String(b.charge_name || 'NOC Charges').trim() || 'NOC Charges';
-      const { data, error } = await s.from('loan_charges').insert({ loan_application_id, charge_type: 'noc', charge_name, charge_date: date, amount, remarks: String(b.remarks || '').trim() || null, created_by: session.user_id }).select('id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at').single();
-      if (error) return sendError(res, 500, 'Could not save NOC charge.');
-      return res.status(200).json({ success: true, item: data, message: 'NOC charge added to ledger.' });
+    if (isChargeEntry) {
+      if (!CHARGE_TYPES[chargeType]) return sendError(res, 422, 'Charge type chunein.');
+      const emiNo = b.emi_no === '' || b.emi_no == null ? null : Number(b.emi_no);
+      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number valid nahi hai.');
+      const charge_name = String(b.charge_name || '').trim() || CHARGE_TYPES[chargeType];
+      const { data, error } = await s.from('loan_charges').insert({ loan_application_id, charge_type: chargeType, charge_name, charge_date: date, amount, emi_no: emiNo, remarks: String(b.remarks || '').trim() || null, created_by: session.user_id }).select(CHARGE_COLS).single();
+      if (error) { console.error('[admin/loan-ledger] charge insert', error.message); return sendError(res, 500, 'Could not save charge.'); }
+      return res.status(200).json({ success: true, item: data, message: `${charge_name} ₹${amount} ledger me add ho gaya.` });
     }
     return sendError(res, 422, 'Unknown ledger entry type.');
   } catch (e) {

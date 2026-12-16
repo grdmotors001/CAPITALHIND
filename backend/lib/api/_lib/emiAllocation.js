@@ -22,4 +22,5 @@ export function allocateReceipts(emis, receiptsTotal) {
   });
 }
 
-export const sumReceipts = (list) => (list || []).reduce((n, r) => n + Number(r.amount || 0), 0);
+// Receipts paid towards incidental charges (applies_to = 'charges') never reduce EMI balance.
+export const sumReceipts = (list) => (list || []).reduce((n, r) => (r.applies_to === 'charges' ? n : n + Number(r.amount || 0)), 0);

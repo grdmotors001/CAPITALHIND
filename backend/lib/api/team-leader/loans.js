@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     ]);
     const listed = new Set(loanRows.map(l => l.id));
     const scheduled = [...new Set(schedule.map(e => e.loan_application_id))].filter(id => listed.has(id));
-    const receipts = await fetchByIds(scheduled, c => s.from('loan_receipts').select('id, loan_application_id, amount').in('loan_application_id', c).order('id'));
+    const receipts = (await fetchByIds(scheduled, c => s.from('loan_receipts').select('id, loan_application_id, amount, applies_to').in('loan_application_id', c).order('id'))).filter(r => r.applies_to !== 'charges'); // charge receipts never reduce EMI dues
 
     const group = rows => rows.reduce((m, r) => ((m[r.loan_application_id] ||= []).push(r), m), {});
     const emiBy = group(schedule), rcBy = group(receipts), logBy = group(logs), ptpBy = group(ptps);

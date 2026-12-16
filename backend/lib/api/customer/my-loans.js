@@ -10,6 +10,7 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { customerApprovalBlock } from '../_lib/customerApproval.js';
 import { allocateReceipts, sumReceipts } from '../_lib/emiAllocation.js';
+import { chargeTotals } from '../_lib/charges.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -39,7 +40,7 @@ export default async function handler(req, res) {
 
     const { data: loans, error } = await s
       .from('loan_applications')
-      .select(`id,application_no,loan_account_no,application_status,loan_amount_requested,tenure_months,created_at,approved_at,approval_valid_until,disbursement_date,disbursed_amount,first_emi_date,emi_amount,vehicle_no,chassis_no,case_status,vehicle_model_master(model_name),dealer_master(dealer_name),loan_receipts(id,receipt_no,receipt_date,amount,payment_mode,reference_no,remarks)`)
+      .select(`id,application_no,loan_account_no,application_status,loan_amount_requested,tenure_months,created_at,approved_at,approval_valid_until,disbursement_date,disbursed_amount,first_emi_date,emi_amount,vehicle_no,chassis_no,case_status,vehicle_model_master(model_name),dealer_master(dealer_name),loan_receipts(id,receipt_no,receipt_date,amount,payment_mode,reference_no,remarks,applies_to)`)
       .in('customer_id', ids)
       .order('created_at', { ascending: false });
     if (error) return sendError(res, 500, 'Could not load loans.');
@@ -66,6 +67,13 @@ export default async function handler(req, res) {
       if (me) console.error('[customer/my-loans] emandate_records', me.message);
       for (const m of mand || []) if (!mandateByLoan[m.loan_application_id]) mandateByLoan[m.loan_application_id] = m;
     }
+    // Incidental charges (bounce, notice, legal notice...). Waived ones are not shown to the customer.
+    const chargesByLoan = {};
+    if (loanIds.length) {
+      const { data: chg, error: ce } = await s.from('loan_charges').select('loan_application_id,charge_type,charge_name,charge_date,amount,status').in('loan_application_id', loanIds).order('charge_date', { ascending: true });
+      if (ce) console.error('[customer/my-loans] loan_charges', ce.message);
+      for (const c of chg || []) (chargesByLoan[c.loan_application_id] ||= []).push(c);
+    }
     const byLoan = {};
     for (const e of schedule) (byLoan[e.loan_application_id] ||= []).push(e);
 
@@ -74,9 +82,14 @@ export default async function handler(req, res) {
       const unpaid = (e) => Math.max(0, Number(e.emi_amount || 0) - Number(e.paid_amount || 0));
       const hasSchedule = em.length > 0;
       const next = em.find((e) => String(e.due_date) >= today && unpaid(e) > 0) || null;
+      const ct = chargeTotals(chargesByLoan[l.id] || [], l.loan_receipts);
+      const emiBalance = hasSchedule ? r2(em.reduce((n, e) => n + unpaid(e), 0)) : null;
       return {
         ...l,
         enach: mandateByLoan[l.id] || null,
+        charges: (chargesByLoan[l.id] || []).filter((c) => c.status !== 'waived').map(({ status, loan_application_id, ...c }) => c),
+        charges_total: ct.total, charges_paid: ct.paid, charges_due: ct.due,
+        total_balance: emiBalance == null ? (ct.due > 0 ? ct.due : null) : r2(emiBalance + ct.due),
         finance_date: l.disbursement_date || null,
         balance_as_on: today,
         balance_amount: hasSchedule ? r2(em.reduce((n, e) => n + unpaid(e), 0)) : null,
