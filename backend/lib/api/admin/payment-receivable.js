@@ -1,6 +1,7 @@
 // GET /api/admin/payment-receivable — EMI receivables and overdue position.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
+import { allocateReceipts } from '../_lib/emiAllocation.js';
 
 export default async function handler(req,res){
   if(!methodGuard(req,res,'GET')) return;
@@ -24,7 +25,7 @@ export default async function handler(req,res){
       const k=e.loan_application_id; (scheduleMap[k] ||= []).push(e);
     }
     const loans=(rows||[]).map(r=>{
-      const em= scheduleMap[r.id] || [];
+      const em= allocateReceipts(scheduleMap[r.id] || [], receiptMap[r.id] || 0);
       const outstanding=em.reduce((n,e)=>n+Math.max(0,Number(e.emi_amount||0)-Number(e.paid_amount||0)),0);
       const overdue=em.filter(e=>String(e.due_date)<today).reduce((n,e)=>n+Math.max(0,Number(e.emi_amount||0)-Number(e.paid_amount||0)),0);
       const dueToday=em.filter(e=>String(e.due_date)===today).reduce((n,e)=>n+Math.max(0,Number(e.emi_amount||0)-Number(e.paid_amount||0)),0);

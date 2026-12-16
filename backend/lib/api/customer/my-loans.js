@@ -9,6 +9,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { customerApprovalBlock } from '../_lib/customerApproval.js';
+import { allocateReceipts, sumReceipts } from '../_lib/emiAllocation.js';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const istToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -69,7 +70,7 @@ export default async function handler(req, res) {
     for (const e of schedule) (byLoan[e.loan_application_id] ||= []).push(e);
 
     const out = list.map((l) => {
-      const em = byLoan[l.id] || [];
+      const em = allocateReceipts(byLoan[l.id] || [], sumReceipts(l.loan_receipts));
       const unpaid = (e) => Math.max(0, Number(e.emi_amount || 0) - Number(e.paid_amount || 0));
       const hasSchedule = em.length > 0;
       const next = em.find((e) => String(e.due_date) >= today && unpaid(e) > 0) || null;

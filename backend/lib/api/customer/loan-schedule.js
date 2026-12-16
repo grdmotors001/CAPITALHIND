@@ -2,6 +2,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { customerApprovalBlock } from '../_lib/customerApproval.js';
+import { allocateReceipts, sumReceipts } from '../_lib/emiAllocation.js';
 
 export default async function handler(req, res) {
   if (!methodGuard(req, res, 'GET')) return;
@@ -20,7 +21,7 @@ export default async function handler(req, res) {
     if (!ids.length) return res.status(200).json({ success: true, loans: [] });
 
     let q = s.from('loan_applications')
-      .select('id, application_no, loan_account_no, loan_amount_requested, tenure_months, emi_amount, first_emi_date, disbursement_date, case_status')
+      .select('id, application_no, loan_account_no, loan_amount_requested, tenure_months, emi_amount, first_emi_date, disbursement_date, case_status, loan_receipts(amount)')
       .in('customer_id', ids).not('loan_account_no', 'is', null).order('created_at', { ascending: false });
     const loanId = Number(req.query?.loan_id);
     if (Number.isInteger(loanId) && loanId > 0) q = q.eq('id', loanId);
@@ -36,7 +37,7 @@ export default async function handler(req, res) {
       if (ee) { console.error('[customer/loan-schedule]', ee.message); return sendError(res, 500, 'Could not load schedule.'); }
       for (const e of emi || []) (byLoan[e.loan_application_id] ||= []).push(e);
     }
-    return res.status(200).json({ success: true, loans: (loans || []).map((l) => ({ ...l, emi: byLoan[l.id] || [] })) });
+    return res.status(200).json({ success: true, loans: (loans || []).map(({ loan_receipts, ...l }) => ({ ...l, emi: allocateReceipts(byLoan[l.id] || [], sumReceipts(loan_receipts)) })) });
   } catch (e) {
     console.error('[customer/loan-schedule]', e);
     return sendError(res, 500, 'Could not load schedule.');
