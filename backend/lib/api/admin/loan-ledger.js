@@ -5,6 +5,9 @@ import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { CHARGE_TYPES, chargeTotals } from '../_lib/charges.js';
 
 const CHARGE_COLS = 'id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at,emi_no,status,waived_at,waive_reason';
+// Used until migration 0060 is applied (columns emi_no / status / waive_* do not exist yet).
+const CHARGE_COLS_LEGACY = 'id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at';
+const needsMigration = (e) => /column|check constraint|schema cache|applies_to/i.test(String(e?.message || ''));
 
 // DO approval karne wale ka aur TVR karne wale ka naam (print ke liye).
 async function loanPeople(s, loanId) {
@@ -38,16 +41,17 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const loanId = Number(req.query?.loan_application_id);
       const expenseQuery = s.from('loan_expenses').select('id,loan_application_id,expense_master_id,expense_date,amount,remarks,created_at,expense_master(expense_name),loan_applications(application_no,loan_account_no,vehicle_no,customer_profiles(full_name,phone))').order('expense_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
-      const chargeQuery = s.from('loan_charges').select(CHARGE_COLS).order('charge_date', { ascending: false }).order('created_at', { ascending: false }).limit(500);
-      if (Number.isInteger(loanId)) { expenseQuery.eq('loan_application_id', loanId); chargeQuery.eq('loan_application_id', loanId); }
-      const [{ data: expenses, error: eErr }, { data: charges, error: cErr }] = await Promise.all([expenseQuery, chargeQuery]);
-      if (eErr || cErr) return sendError(res, 500, 'Could not load loan ledger entries.');
+      const chargeQuery = (cols) => { const q = s.from('loan_charges').select(cols).order('charge_date', { ascending: false }).order('created_at', { ascending: false }).limit(500); return Number.isInteger(loanId) ? q.eq('loan_application_id', loanId) : q; };
+      if (Number.isInteger(loanId)) expenseQuery.eq('loan_application_id', loanId);
+      let [{ data: expenses, error: eErr }, { data: charges, error: cErr }] = await Promise.all([expenseQuery, chargeQuery(CHARGE_COLS)]);
+      if (cErr) { console.warn('[admin/loan-ledger] charges (new columns):', cErr.message); ({ data: charges, error: cErr } = await chargeQuery(CHARGE_COLS_LEGACY)); }
+      if (eErr || cErr) { console.error('[admin/loan-ledger] load', (eErr || cErr).message); return sendError(res, 500, 'Could not load loan ledger entries.'); }
       const people = Number.isInteger(loanId) ? await loanPeople(s, loanId) : null;
       let summary = null, bounce_charge_flat = null;
       if (Number.isInteger(loanId)) {
         const { data: crec, error: crErr } = await s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', loanId).eq('applies_to', 'charges');
-        if (crErr) return sendError(res, 500, 'Could not load charge receipts.');
-        summary = chargeTotals(charges, crec);
+        if (crErr) console.warn('[admin/loan-ledger] charge receipts (applies_to missing? run migration 0060):', crErr.message);
+        summary = chargeTotals(charges, crErr ? [] : crec);
         const { data: cfg } = await s.from('risk_config').select('bounce_charge_flat').eq('id', 1).maybeSingle();
         bounce_charge_flat = cfg?.bounce_charge_flat != null ? Number(cfg.bounce_charge_flat) : null;
       }
@@ -118,7 +122,7 @@ export default async function handler(req, res) {
       if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number valid nahi hai.');
       const charge_name = String(b.charge_name || '').trim() || CHARGE_TYPES[chargeType];
       const { data, error } = await s.from('loan_charges').insert({ loan_application_id, charge_type: chargeType, charge_name, charge_date: date, amount, emi_no: emiNo, remarks: String(b.remarks || '').trim() || null, created_by: session.user_id }).select(CHARGE_COLS).single();
-      if (error) { console.error('[admin/loan-ledger] charge insert', error.message); return sendError(res, 500, 'Could not save charge.'); }
+      if (error) { console.error('[admin/loan-ledger] charge insert', error.message); return sendError(res, 500, needsMigration(error) ? 'Database update pending: migration 0060_incidental_charges.sql pehle Supabase me chalayein.' : 'Could not save charge.'); }
       return res.status(200).json({ success: true, item: data, message: `${charge_name} ₹${amount} ledger me add ho gaya.` });
     }
     return sendError(res, 422, 'Unknown ledger entry type.');
