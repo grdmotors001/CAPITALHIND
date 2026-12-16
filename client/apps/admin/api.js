@@ -154,7 +154,8 @@ export function listLoanCasesPaged({ page = 1, limit = 25, q = '', caseStatus = 
   if (q) qs.set('q', q);
   if (sort) { qs.set('sort', sort); qs.set('dir', dir || 'asc'); }
   // 'src:salaryking' is a pseudo status used by the Salary King header tab (filters by source, not case status)
-  if (caseStatus && caseStatus.startsWith('src:')) qs.set('source', caseStatus.slice(4));
+  if (caseStatus === 'src:repo') qs.set('repo', '1');
+  else if (caseStatus && caseStatus.startsWith('src:')) qs.set('source', caseStatus.slice(4));
   else if (caseStatus) qs.set('case_status', caseStatus);
   return usersRequest(`loan-cases?${qs.toString()}`);
 }

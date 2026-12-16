@@ -17,7 +17,8 @@ export default async function handler(req,res){
     const counts=Object.fromEntries(results.filter(([,n])=>n>0));
     // Salary King loans (needs migration 0057; 0 until then). Used for the extra header tab.
     const sk=await s.from('loan_applications').select('id',{count:'exact',head:true}).not('loan_account_no','is',null).eq('source','salaryking');
-    return res.status(200).json({success:true,counts,total:results.reduce((n,[,c])=>n+c,0),source_counts:{salaryking:sk.error?0:(sk.count||0)}});
+    const rp=await s.from('loan_applications').select('id,vehicle_repossessions!inner(id)',{count:'exact',head:true}).not('loan_account_no','is',null);
+    return res.status(200).json({success:true,counts,total:results.reduce((n,[,c])=>n+c,0),source_counts:{salaryking:sk.error?0:(sk.count||0)},repo_count:rp.error?0:(rp.count||0)});
    }
    const pg=parsePaging(req.query,{defaultLimit:25,maxLimit:200});
    const q=cleanSearch(req.query?.q);
@@ -25,11 +26,13 @@ export default async function handler(req,res){
    const BASE_COLS=`id,application_no,loan_account_no,application_status,case_status,cibil_report,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,approved_at,approval_valid_until,disbursement_date,disbursed_amount,
       hypothecation,do_no,engine_no,loan_remarks,security_type,loan_product,case_type,priority,branch,vehicle_price,down_payment,case_received_date,fi_send_date,fi_received_date,fi_status,fi_executive_name,sanction_date,approved_by,file_received_date,file_check_date,
       interest_rate,interest_amount,principal_amount,emi_no,emi_amount,vehicle_registration_date,
-      loan_amount_requested,tenure_months,created_at,customer_profiles(id,full_name,phone,pan,address,city,state,pincode),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`;
+      loan_amount_requested,tenure_months,created_at,customer_profiles(id,full_name,phone,pan,address,city,state,pincode),dealer_master(dealer_name),vehicle_model_master(model_name),vehicle_repossessions(id,repo_date,repo_time,resale_status,repo_fe_name,seized_by_fe_id,vehicle_no,battery_available,battery_no,rc_available,charger_available,remarks,seized_by_fe_id,battery_master(battery_name),dealer_master(dealer_name))`;
    const sourceRaw=String(req.query?.source||'').toLowerCase();
    const sourceFilter=['salaryking','grd','manual'].includes(sourceRaw)?sourceRaw:'';
    const ids=q?await customerIdsMatching(s,q):[];
+   const repoOnly=String(req.query?.repo||'')==='1';
    const build=(cols)=>{
+    if(repoOnly)cols=cols.replace('vehicle_repossessions(','vehicle_repossessions!inner(');
     let query=s.from('loan_applications').select(cols,{count:'exact'}).not('loan_account_no','is',null);
     if(caseStatus)query=query.eq('case_status',caseStatus);
     if(sourceFilter)query=query.eq('source',sourceFilter);
@@ -49,7 +52,16 @@ export default async function handler(req,res){
    let {data,count,error}=await build(BASE_COLS+',source');
    if(error&&/column|does not exist|schema cache/i.test(error.message||''))({data,count,error}=await build(BASE_COLS));
    if(error){console.error('[admin/loan-cases]',error.message);return sendError(res,500,'Could not load loan cases.');}
-   return res.status(200).json({success:true,loans:data||[],total:count??(data||[]).length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length});
+   // loan_application_id unique hai, isliye Supabase repo ko object deta hai (array nahi). UI ke liye array banao.
+   const list=(data||[]).map(l=>({...l,vehicle_repossessions:[l.vehicle_repossessions].flat().filter(Boolean)}));
+   const feIds=[...new Set(list.map(l=>l.vehicle_repossessions[0]?.seized_by_fe_id).filter(Boolean))];
+   if(feIds.length){
+    const {data:users}=await s.from('users').select('id,full_name,role').in('id',feIds);
+    const fe=new Map((users||[]).filter(u=>u.role==='field_executive').map(u=>[u.id,u.full_name]));
+    // FE link na ho (import me admin reh gaya ho) to sheet wala naam.
+    list.forEach(l=>{const r=l.vehicle_repossessions[0];if(r)r.repo_by=fe.get(r.seized_by_fe_id)||r.repo_fe_name||null;});
+   }
+   return res.status(200).json({success:true,loans:list,total:count??list.length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length});
   }
   if(req.method!=='POST')return sendError(res,405,'Method not allowed');
   const {loan_application_id,case_status,loan_status,vehicle_no,chassis_no,ledger_no,file_no,file_record_no,cheques_qty,disbursement_date,disbursed_amount}=req.body||{};

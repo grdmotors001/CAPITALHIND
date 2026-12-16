@@ -14,6 +14,8 @@ function money(v){return `₹${Number(v||0).toLocaleString('en-IN',{maximumFract
 // column key -> sort key (backend/lib/api/admin/loan-cases.js me allowed list se match hona chahiye)
 const SORT_KEYS={loan:'loan_account_no',customer:'customer',vehicle:'vehicle_no',chassis_no:'chassis_no',ledger:'ledger_no',file:'file_no',cheques_qty:'cheques_qty',hypothecation:'hypothecation',do_no:'do_no',loan_amount_requested:'loan_amount_requested',principal_amount:'principal_amount',interest_rate:'interest_rate',interest_amount:'interest_amount',emi_amount:'emi_amount',emi_no:'emi_no',tenure_months:'tenure_months',application_status:'application_status',case_received_date:'case_received_date',fi_send_date:'fi_send_date',fi_received_date:'fi_received_date',fi_status:'fi_status',fi_executive_name:'fi_executive_name',sanction_date:'sanction_date',approved_by:'approved_by',approved_at:'approved_at',approval_valid_until:'approval_valid_until',file_received_date:'file_received_date',file_check_date:'file_check_date',vehicle_registration_date:'vehicle_registration_date',disbursement_date:'disbursement_date',disbursed_amount:'disbursed_amount',case_status:'case_status'};
 
+const REPO_STATUS={SEIZED:'Hold',ALLOCATED_TO_GRD:'Hold',AVAILABLE_FOR_SALE:'Available for Sale',SOLD:'Sold'};
+
 async function request(path,opts={}){const token=localStorage.getItem('chfpl_admin_token');const r=await fetch(`/api/admin/${path}`,{method:opts.method||'GET',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:opts.body?JSON.stringify(opts.body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.error||'Request failed');return d}
 
 export default function LoanCases(){
@@ -28,7 +30,7 @@ export default function LoanCases(){
  // Header tabs: All + sirf wahi Loan Status jinme kam se kam ek case ho (Running, Theft, Legal...).
  const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);
  useEffect(()=>{setTabSlot(document.getElementById('loan-cases-header-tabs'))},[]);
- const loadCounts=()=>listLoanCaseCounts().then(d=>{const c={...(d.counts||{}),...(d.source_counts?.salaryking?{'src:salaryking':d.source_counts.salaryking}:{})};setCounts(c);setStatusFilter(cur=>cur&&!c[cur]?'':cur)}).catch(()=>{});
+ const loadCounts=()=>listLoanCaseCounts().then(d=>{const c={...(d.counts||{}),...(d.repo_count?{'src:repo':d.repo_count}:{}),...(d.source_counts?.salaryking?{'src:salaryking':d.source_counts.salaryking}:{})};setCounts(c);setStatusFilter(cur=>cur&&!c[cur]?'':cur)}).catch(()=>{});
  useEffect(()=>{loadCounts()},[]);
  // Header sorting (server side, poore data par): click = A→Z, dobara = Z→A, teesri baar = default.
  const [sort,setSort]=useState({key:'',dir:''});
@@ -37,7 +39,7 @@ export default function LoanCases(){
  const loans=list.rows, loading=list.loading;
  const load=()=>{loadCounts();return list.reload()};
  const totalAll=Object.entries(counts).filter(([k])=>!k.startsWith('src:')).reduce((n,[,c])=>n+c,0);
- const statusTabs=[['', 'All Loans', totalAll],...CASE_STATUS.filter(([v])=>counts[v]>0).map(([v,t])=>[v,t,counts[v]]),...(counts['src:salaryking']>0?[['src:salaryking','Salary King',counts['src:salaryking']]]:[])];
+ const statusTabs=[['', 'All Loans', totalAll],...CASE_STATUS.filter(([v])=>counts[v]>0).map(([v,t])=>[v,t,counts[v]]),...(counts['src:repo']>0?[['src:repo','Repo',counts['src:repo']]]:[]),...(counts['src:salaryking']>0?[['src:salaryking','Salary King',counts['src:salaryking']]]:[])];
 
  const IMPORT_HEADERS=[
   ['application_no','Application No.'],['loan_account_no','Loan Account No.*'],['application_status','Application Status'],['case_status','Case Status'],
@@ -154,8 +156,9 @@ export default function LoanCases(){
   {key:'disbursement_date',label:'Disbursed On',defaultHidden:true,render:l=>dt(l.disbursement_date)},
   {key:'disbursed_amount',label:'Disbursed Amt',defaultHidden:true,render:l=>money(l.disbursed_amount)},
   {key:'case_status',label:'Loan Status',render:l=><span className="role-pill admin">{caseStatusLabel(l.case_status)}</span>},
-  {key:'repo',label:'Repo',render:l=>l.vehicle_repossessions?.[0]?<span className="role-pill admin">Repo Done</span>:<span className="muted">—</span>},
+  {key:'repo',label:'Repo',render:l=>{const r=l.vehicle_repossessions?.[0];return r?<><span className="role-pill admin">{REPO_STATUS[r.resale_status]||'Hold'}</span><div className="muted">{dt(r.repo_date)}{r.repo_by?` · ${r.repo_by}`:''}</div></>:<span className="muted">—</span>}},
   {key:'repo_date',label:'Repo Date',defaultHidden:true,render:l=>dt(l.vehicle_repossessions?.[0]?.repo_date)},
+  {key:'repo_by',label:'Repo By',defaultHidden:true,render:l=>l.vehicle_repossessions?.[0]?.repo_by||'—'},
   {key:'actions',label:'Action',locked:true,render:l=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>editRow(l)}>Edit</button><button className="admin-btn small secondary" onClick={()=>setDocsLoan(l)}>Documents</button></div>},
  ];
  return <div className="admin-page">
