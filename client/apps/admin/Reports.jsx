@@ -9,7 +9,7 @@ const firstOfMonth = () => { const d = new Date(); d.setDate(1); return d.toISOS
 const REPORTS = [
   { value: 'daybook', label: 'Day Book', desc: 'Date-wise debit, credit and running balance' },
   { value: 'collections', label: 'Collection Report', desc: 'All loan receipts and collection entries' },
-  { value: 'expenses', label: 'Expense / NOC Report', desc: 'Loan expenses and NOC charges' },
+  { value: 'expenses', label: 'Expense / NOC Report', desc: 'Loan expenses, NOC and incidental charges (notice, bounce, legal...)' },
   { value: 'repo', label: 'Repo Report', desc: 'Vehicle repossession register' },
   { value: 'loan-ledger', label: 'Loan Ledger', desc: 'Customer-wise loan financial entries' },
 ];
@@ -61,7 +61,7 @@ export default function Reports() {
       <div className="report-filter-grid">
         <div><label>From Date</label><input type="date" value={filters.from} onChange={e=>setFilters({...filters,from:e.target.value})}/></div>
         <div><label>To Date</label><input type="date" value={filters.to} onChange={e=>setFilters({...filters,to:e.target.value})}/></div>
-        <div><label>Vch Type</label><select value={filters.vchType} onChange={e=>setFilters({...filters,vchType:e.target.value})}><option>All</option><option>Receipt</option><option>Payment</option><option>Expense</option><option>NOC Charge</option><option>Repo</option></select></div>
+        <div><label>Vch Type</label><select value={filters.vchType} onChange={e=>setFilters({...filters,vchType:e.target.value})}><option>All</option><option>Receipt</option><option>Payment</option><option>Expense</option><option>NOC Charge</option><option>Incidental Charge</option><option>Repo</option></select></div>
         <div><label>Username / Staff</label><select value={filters.username} onChange={e=>setFilters({...filters,username:e.target.value})}><option>All</option>{(data.users||[]).map(u=><option key={u.id} value={u.id}>{u.full_name}</option>)}</select></div>
         <div><label>Ledger Name</label><select value={filters.ledger} onChange={e=>setFilters({...filters,ledger:e.target.value})}><option>All</option>{(data.ledgers||[]).map(l=><option key={l} value={l}>{l}</option>)}</select></div>
         <div><label>Show Type</label><select value={filters.showType} onChange={e=>setFilters({...filters,showType:e.target.value})}><option>TYPE_1</option><option>TYPE_2</option><option>ALL</option></select></div>

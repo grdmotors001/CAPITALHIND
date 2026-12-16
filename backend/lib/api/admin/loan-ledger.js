@@ -1,5 +1,5 @@
 // GET/POST /api/admin/loan-ledger — loan ledger extras: expenses + incidental charges (NOC, bounce, notice, legal notice, bank charge...).
-// POST entry_type: expense | charge | noc_charge (legacy) | waive_charge | restore_charge
+// POST entry_type: expense | charge | noc_charge (legacy) | edit_charge | waive_charge | restore_charge
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { CHARGE_TYPES, chargeTotals } from '../_lib/charges.js';
@@ -59,6 +59,34 @@ export default async function handler(req, res) {
     }
     if (req.method !== 'POST') return sendError(res, 405, 'Method not allowed');
     const b = req.body || {};
+
+    // ── Edit a charge (type, amount, date, EMI no, remarks) ──
+    if (b.entry_type === 'edit_charge') {
+      const chargeId = String(b.charge_id || '');
+      if (!chargeId) return sendError(res, 422, 'Charge select karein.');
+      const { data: ch, error: chErr } = await s.from('loan_charges').select('id,loan_application_id,amount,status').eq('id', chargeId).maybeSingle();
+      if (chErr) return sendError(res, 500, 'Could not load charge.');
+      if (!ch) return sendError(res, 404, 'Charge not found.');
+      if (ch.status === 'waived') return sendError(res, 409, 'Waived charge edit nahi hota. Pehle Restore karein.');
+      const type = String(b.charge_type || '');
+      const amt = Number(b.amount);
+      const dt = String(b.date || '');
+      if (!CHARGE_TYPES[type]) return sendError(res, 422, 'Charge type chunein.');
+      if (!Number.isFinite(amt) || amt <= 0) return sendError(res, 422, 'Valid amount daalein.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return sendError(res, 422, 'Invalid charge date.');
+      const emiNo = b.emi_no === '' || b.emi_no == null ? null : Number(b.emi_no);
+      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number valid nahi hai.');
+      // Amount cannot drop below what has already been received against charges.
+      const [{ data: all }, { data: crec }] = await Promise.all([
+        s.from('loan_charges').select('amount,status').eq('loan_application_id', ch.loan_application_id),
+        s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', ch.loan_application_id).eq('applies_to', 'charges'),
+      ]);
+      const t = chargeTotals(all, crec);
+      if (t.total - Number(ch.amount) + amt < t.paid) return sendError(res, 422, `Is loan par charges ke ₹${t.paid} receive ho chuke hain; amount itna kam nahi kar sakte.`);
+      const { data, error } = await s.from('loan_charges').update({ charge_type: type, charge_name: String(b.charge_name || '').trim() || CHARGE_TYPES[type], charge_date: dt, amount: amt, emi_no: emiNo, remarks: String(b.remarks || '').trim() || null }).eq('id', chargeId).select(CHARGE_COLS).single();
+      if (error) { console.error('[admin/loan-ledger] charge edit', error.message); return sendError(res, 500, 'Could not update charge.'); }
+      return res.status(200).json({ success: true, item: data, message: 'Charge update ho gaya.' });
+    }
 
     // ── Waive / restore a charge ──
     if (b.entry_type === 'waive_charge' || b.entry_type === 'restore_charge') {
