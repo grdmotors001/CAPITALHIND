@@ -149,9 +149,10 @@ export function importRepoCases({ rows, dryRun = false, includeReleased = false 
   return usersRequest('import-repo-cases', { method: 'POST', body: { rows, dry_run: dryRun, include_released: includeReleased } });
 }
 
-export function listLoanCasesPaged({ page = 1, limit = 25, q = '', caseStatus = '' } = {}) {
+export function listLoanCasesPaged({ page = 1, limit = 25, q = '', caseStatus = '', sort = '', dir = '' } = {}) {
   const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
   if (q) qs.set('q', q);
+  if (sort) { qs.set('sort', sort); qs.set('dir', dir || 'asc'); }
   // 'src:salaryking' is a pseudo status used by the Salary King header tab (filters by source, not case status)
   if (caseStatus && caseStatus.startsWith('src:')) qs.set('source', caseStatus.slice(4));
   else if (caseStatus) qs.set('case_status', caseStatus);
@@ -272,6 +273,27 @@ function mastersRequest(path, opts) {
 }
 
 // HP (Hypothecation)
+// HP dropdown: local HP master + GRD Financer Master (same name sirf ek baar).
+// GRD bridge band ho to sirf local HP dikhega.
+export async function listHPOptions() {
+  const [local, grd] = await Promise.all([
+    mastersRequest('list-hp'),
+    mastersRequest('list-loan-types').catch(() => ({ items: [] })),
+  ]);
+  const all = local.items || [];
+  const seen = new Set(all.map((h) => String(h.hp_name).trim().toLowerCase()));
+  const extra = [];
+  for (const f of grd.items || []) {
+    const name = String(f.financer_name || '').trim();
+    if (!name || seen.has(name.toLowerCase())) continue;
+    seen.add(name.toLowerCase());
+    extra.push({ id: `grd-${f.id}`, hp_name: name, is_active: true, source: 'grd' });
+  }
+  const items = [...all.filter((h) => h.is_active !== false), ...extra]
+    .sort((a, b) => a.hp_name.localeCompare(b.hp_name));
+  return { items };
+}
+
 export function listHP() {
   return mastersRequest('list-hp');
 }

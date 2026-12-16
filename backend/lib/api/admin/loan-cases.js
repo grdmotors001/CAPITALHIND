@@ -2,6 +2,8 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
+// Header sorting ke liye allowed columns.
+const SORTABLE=new Set(['loan_account_no','vehicle_no','chassis_no','ledger_no','file_no','cheques_qty','hypothecation','do_no','loan_amount_requested','principal_amount','interest_rate','interest_amount','emi_amount','emi_no','tenure_months','application_status','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approved_at','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','case_status']);
 export default async function handler(req,res){
  const session=requireAdminAuth(req,res); if(!session)return; const s=getSupabase();
  try{
@@ -36,7 +38,11 @@ export default async function handler(req,res){
      if(ids.length)parts.push(`customer_id.in.(${ids.join(',')})`);
      query=query.or(parts.join(','));
     }
-    query=query.order('created_at',{ascending:false});
+    const sort=String(req.query?.sort||'');
+    const ascending=String(req.query?.dir||'')!=='desc';
+    if(sort==='customer')query=query.order('customer_profiles(full_name)',{ascending,nullsFirst:false});
+    else if(SORTABLE.has(sort))query=query.order(sort,{ascending,nullsFirst:false});
+    query=query.order('created_at',{ascending:false}).order('id',{ascending:false});
     return pg.hasPage?query.range(pg.from,pg.to):query.limit(500);
    };
    // `source` needs migration 0057; until it is run, retry without it so Loan Cases keeps working.

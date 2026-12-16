@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import ExcelJS from 'exceljs';
-import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts, listHP } from './api';
+import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts, listHPOptions } from './api';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import { CASE_STATUS, caseStatusLabel } from './caseStatus';
@@ -11,6 +11,9 @@ import { getLoanProfile, uploadLoanProfileDocument } from './api';
 import { printLoanDetail } from './printUtils';
 
 function money(v){return `₹${Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`}
+// column key -> sort key (backend/lib/api/admin/loan-cases.js me allowed list se match hona chahiye)
+const SORT_KEYS={loan:'loan_account_no',customer:'customer',vehicle:'vehicle_no',chassis_no:'chassis_no',ledger:'ledger_no',file:'file_no',cheques_qty:'cheques_qty',hypothecation:'hypothecation',do_no:'do_no',loan_amount_requested:'loan_amount_requested',principal_amount:'principal_amount',interest_rate:'interest_rate',interest_amount:'interest_amount',emi_amount:'emi_amount',emi_no:'emi_no',tenure_months:'tenure_months',application_status:'application_status',case_received_date:'case_received_date',fi_send_date:'fi_send_date',fi_received_date:'fi_received_date',fi_status:'fi_status',fi_executive_name:'fi_executive_name',sanction_date:'sanction_date',approved_by:'approved_by',approved_at:'approved_at',approval_valid_until:'approval_valid_until',file_received_date:'file_received_date',file_check_date:'file_check_date',vehicle_registration_date:'vehicle_registration_date',disbursement_date:'disbursement_date',disbursed_amount:'disbursed_amount',case_status:'case_status'};
+
 async function request(path,opts={}){const token=localStorage.getItem('chfpl_admin_token');const r=await fetch(`/api/admin/${path}`,{method:opts.method||'GET',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:opts.body?JSON.stringify(opts.body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.error||'Request failed');return d}
 
 export default function LoanCases(){
@@ -27,7 +30,10 @@ export default function LoanCases(){
  useEffect(()=>{setTabSlot(document.getElementById('loan-cases-header-tabs'))},[]);
  const loadCounts=()=>listLoanCaseCounts().then(d=>{const c={...(d.counts||{}),...(d.source_counts?.salaryking?{'src:salaryking':d.source_counts.salaryking}:{})};setCounts(c);setStatusFilter(cur=>cur&&!c[cur]?'':cur)}).catch(()=>{});
  useEffect(()=>{loadCounts()},[]);
- const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter]});
+ // Header sorting (server side, poore data par): click = A→Z, dobara = Z→A, teesri baar = default.
+ const [sort,setSort]=useState({key:'',dir:''});
+ const onSort=key=>setSort(s=>s.key!==key?{key,dir:'asc'}:s.dir==='asc'?{key,dir:'desc'}:{key:'',dir:''});
+ const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter,sort:sort.key,dir:sort.dir});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter,sort.key,sort.dir]});
  const loans=list.rows, loading=list.loading;
  const load=()=>{loadCounts();return list.reload()};
  const totalAll=Object.entries(counts).filter(([k])=>!k.startsWith('src:')).reduce((n,[,c])=>n+c,0);
@@ -113,7 +119,7 @@ export default function LoanCases(){
  const toEdit=(l)=>{const o={...l,customer_phone:l.customer_profiles?.phone??l.customer_phone??l.customer?.phone??'',customer_pan:l.customer_profiles?.pan??l.customer?.pan??'',loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',cheques_qty:l.cheques_qty||0};EDIT_FIELDS.forEach(k=>{o[k]=l[k]??''});['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date'].forEach(k=>{o[k]=String(o[k]||'').slice(0,10)});return o};
  const editRow=(l)=>setEditing(toEdit(l));
  const [hpList,setHpList]=useState([]);
- useEffect(()=>{listHP().then(d=>setHpList((d.items||[]).filter(h=>h.is_active!==false))).catch(()=>{})},[]);
+ useEffect(()=>{listHPOptions().then(d=>setHpList((d.items||[]).filter(h=>h.is_active!==false))).catch(()=>{})},[]);
  const columns=[
   {key:'loan',label:'Loan',locked:true,render:l=><button type="button" onClick={()=>openPreview(l)} style={{background:'none',border:0,padding:0,cursor:'pointer',textAlign:'left'}}><strong style={{color:'var(--maroon)',textDecoration:'underline'}}>{l.loan_account_no}</strong><div className="muted">{l.application_no}</div>{l.source==='salaryking'&&<span className="role-pill" style={{fontSize:10,padding:'2px 8px',background:'#0a5a47',color:'#fff'}}>SALARY KING</span>}</button>},
   {key:'customer',label:'Customer',render:l=><>{l.customer_profiles?.full_name||'—'}<div className="muted">{l.customer_profiles?.phone||''}</div></>},
@@ -157,7 +163,7 @@ export default function LoanCases(){
    {tabSlot&&createPortal(<nav className="admin-subnav" aria-label="Loan status">{statusTabs.map(([v,t,n])=><a key={v||'all'} href="#loan-status" className={statusFilter===v?'active':''} aria-current={statusFilter===v?'page':undefined} onClick={e=>{e.preventDefault();setStatusFilter(v)}}>{t}<span style={{marginLeft:6,opacity:.8,fontWeight:700}}>{n}</span></a>)}</nav>,tabSlot)}
    {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
-   <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
+   <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns.map(c=>SORT_KEYS[c.key]?{...c,sortKey:SORT_KEYS[c.key]}:c)} sort={sort} onSort={onSort} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
    {docsLoan&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setDocsLoan(null)}><section className="admin-modal large">
      <div className="admin-modal-head"><div><h2>{docsLoan.loan_account_no}</h2><div className="muted">{docsLoan.customer_profiles?.full_name||''}</div></div><button type="button" className="admin-btn secondary" onClick={()=>setDocsLoan(null)}>✕ Close</button></div>

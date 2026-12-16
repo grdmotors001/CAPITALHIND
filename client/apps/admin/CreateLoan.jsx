@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { listApprovedLoans, createLoan, listRegisters, listHP, getLoanProfile, uploadLoanProfileDocument } from './api';
+import { listApprovedLoans, createLoan, listRegisters, listHPOptions, getLoanProfile, uploadLoanProfileDocument } from './api';
 import PartyPreview from './PartyPreview';
 import { LoanDocsPanel } from '../../components/LoanProfileModal';
 import LoanCalcFields, { calcDefaults } from './LoanCalcFields';
@@ -60,7 +60,7 @@ export default function CreateLoan() {
   useEffect(() => {
     loadRegisters();
     // HP / Financer: Masters -> Hypothecation me bane active HP records (pehle galti se GRD loan-type list se aa raha tha, isliye dropdown khali rehta tha).
-    listHP().then((d) => setFinancers((d.items || []).filter((h) => h.is_active !== false))).catch((e) => setError(e.message));
+    listHPOptions().then((d) => setFinancers((d.items || []).filter((h) => h.is_active !== false))).catch((e) => setError(e.message));
   }, []);
 
   async function load() {
