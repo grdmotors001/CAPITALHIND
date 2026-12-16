@@ -59,6 +59,7 @@ const ADMIN_RULES = {
   '/bank-accounts': (r) => (r.method === 'GET' ? 'payments.view' : 'payments.create'),
   '/bank-entries': 'payments.create',
   '/bank-book': 'payments.view',
+  '/receipt-bank': 'payments.create',
   '/import-loan-cases': 'data_import.create',
   '/import-receipts': 'data_import.create',
   '/import-repo-cases': 'data_import.create',

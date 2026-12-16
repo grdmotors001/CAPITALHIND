@@ -253,6 +253,7 @@ export function getBankBook({ bankId, from, to } = {}) {
   if (to) qs.set('to', to);
   return usersRequest(`bank-book?${qs.toString()}`);
 }
+export function setReceiptBank(payload) { return usersRequest('receipt-bank', { method: 'POST', body: payload }); }
 export function addBankEntry(payload) { return usersRequest('bank-entries', { method: 'POST', body: payload }); }
 export function deleteBankEntry(id) { return usersRequest(`bank-entries?id=${id}`, { method: 'DELETE' }); }
 export function listPaymentVouchers() { return usersRequest('payment-vouchers'); }

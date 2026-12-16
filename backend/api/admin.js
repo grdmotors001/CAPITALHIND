@@ -15,6 +15,7 @@ import route_cash_book from '../lib/api/admin/cash-book.js';
 import route_bank_accounts from '../lib/api/admin/bank-accounts.js';
 import route_bank_entries from '../lib/api/admin/bank-entries.js';
 import route_bank_book from '../lib/api/admin/bank-book.js';
+import route_receipt_bank from '../lib/api/admin/receipt-bank.js';
 import route_dealers_5 from '../lib/api/admin/dealers.js';
 import route_delete_user_6 from '../lib/api/admin/delete-user.js';
 import route_reset_password_6b from '../lib/api/admin/reset-password.js';
@@ -102,6 +103,7 @@ const routes = {
   '/bank-accounts': route_bank_accounts,
   '/bank-entries': route_bank_entries,
   '/bank-book': route_bank_book,
+  '/receipt-bank': route_receipt_bank,
   '/dealers': route_dealers_5,
   '/delete-user': route_delete_user_6,
   '/reset-password': route_reset_password_6b,
