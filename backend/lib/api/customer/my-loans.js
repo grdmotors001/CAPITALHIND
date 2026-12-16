@@ -38,7 +38,7 @@ export default async function handler(req, res) {
 
     const { data: loans, error } = await s
       .from('loan_applications')
-      .select(`id,application_no,loan_account_no,application_status,loan_amount_requested,tenure_months,created_at,approved_at,approval_valid_until,disbursement_date,disbursed_amount,first_emi_date,emi_amount,vehicle_no,chassis_no,case_status,vehicle_model_master(model_name),dealer_master(dealer_name),loan_receipts(id,receipt_no,receipt_date,amount,payment_mode)`)
+      .select(`id,application_no,loan_account_no,application_status,loan_amount_requested,tenure_months,created_at,approved_at,approval_valid_until,disbursement_date,disbursed_amount,first_emi_date,emi_amount,vehicle_no,chassis_no,case_status,vehicle_model_master(model_name),dealer_master(dealer_name),loan_receipts(id,receipt_no,receipt_date,amount,payment_mode,reference_no,remarks)`)
       .in('customer_id', ids)
       .order('created_at', { ascending: false });
     if (error) return sendError(res, 500, 'Could not load loans.');
