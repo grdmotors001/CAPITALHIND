@@ -5,14 +5,24 @@ export default async function handler(req, res) {
   if (!methodGuard(req, res, 'POST')) return;
   const session = requireAdminAuth(req, res); if (!session) return;
   try {
-    const { loan_application_id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks } = req.body || {};
+    const { loan_application_id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks, bank_account_id } = req.body || {};
     if (!loan_application_id || !amount) return sendError(res, 422, 'Loan and amount are required.');
     const supabase = getSupabase();
+    // Bank / UPI / Cheque receipts must say which bank account they landed in (only enforced once a bank exists).
+    let bankId = null;
+    if (['bank', 'upi', 'cheque'].includes(payment_mode)) {
+      const { data: banks } = await supabase.from('bank_accounts').select('id').eq('is_active', true);
+      if (banks?.length) {
+        bankId = Number(bank_account_id);
+        if (!banks.some((b) => b.id === bankId)) return sendError(res, 422, 'Bank account chunein.');
+      }
+    }
     const generatedReceiptNo = String(receipt_no || '').trim() || `RCPT-${new Date().toISOString().slice(0,10).replaceAll('-','')}-${Date.now().toString().slice(-6)}`;
     const { data, error } = await supabase.from('loan_receipts').insert({
       loan_application_id, receipt_no: generatedReceiptNo, receipt_date: receipt_date || new Date().toISOString().slice(0,10),
       amount: Number(amount), payment_mode: payment_mode || 'cash', reference_no: String(reference_no || '').trim() || null,
       remarks: String(remarks || '').trim() || null, entered_by: session.user_id,
+      ...(bankId ? { bank_account_id: bankId } : {}),
     }).select('*').single();
     if (error) return sendError(res, 500, error.message.includes('duplicate') ? 'Receipt number already exists.' : 'Could not save receipt.');
     await supabase.from('loan_applications').update({ receipt_entry_manual: true }).eq('id', loan_application_id);

@@ -52,7 +52,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ success: true, subscription_id: subscriptionId, subscription_session_id: cf.subscription_session_id, mode: isProd() ? 'production' : 'sandbox' });
   } catch (e) {
-    console.error('[payment/create-mandate]', e);
-    return sendError(res, 500, 'eNACH shuru nahi ho paya. Dobara try karein.');
+    console.error('[payment/create-mandate]', e?.cashfree ? JSON.stringify(e.cashfree) : e);
+    // Cashfree's own message (e.g. "subscription feature not enabled") helps to fix the setup; it holds no secrets.
+    const detail = e?.cashfree?.message ? ` (${String(e.cashfree.message).slice(0, 140)})` : '';
+    return sendError(res, 500, `eNACH shuru nahi ho paya. Dobara try karein.${detail}`);
   }
 }

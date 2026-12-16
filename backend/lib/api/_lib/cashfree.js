@@ -61,10 +61,13 @@ export async function reconcileOrder(orderId) {
     .update({ status: 'PAID', cf_payment_id: String(ok.cf_payment_id || ''), receipt_no: receiptNo, gateway_response: ok, paid_at: new Date().toISOString() })
     .eq('order_id', orderId).neq('status', 'PAID').select('id').maybeSingle();
   if (claimed) {
+    // Link the receipt to the Cashfree settlement bank (if one is set up in Bank Book; ignored otherwise).
+    const { data: settleBank } = await s.from('bank_accounts').select('id').eq('is_cashfree_settlement', true).eq('is_active', true).limit(1).maybeSingle();
     const { error } = await s.from('loan_receipts').insert({
       loan_application_id: order.loan_application_id, receipt_no: receiptNo,
       receipt_date: new Date().toISOString().slice(0, 10), amount: Number(order.amount),
       payment_mode: 'other', reference_no: String(ok.cf_payment_id || ''), remarks: 'Online payment (Cashfree)',
+      ...(settleBank?.id ? { bank_account_id: settleBank.id } : {}),
     });
     if (error && !String(error.message).includes('duplicate')) {
       console.error('[cashfree] receipt insert failed', orderId, error.message);
@@ -84,7 +87,11 @@ const subsHeaders = () => ({ ...headers(), 'x-api-version': process.env.CASHFREE
 export async function cfCreateSubscription(body) {
   const r = await fetch(`${base()}/subscriptions`, { method: 'POST', headers: subsHeaders(), body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.message || 'Cashfree subscription create failed');
+  if (!r.ok) {
+    const err = new Error(j.message || 'Cashfree subscription create failed');
+    err.cashfree = { http: r.status, code: j.code, type: j.type, message: j.message, env: isProd() ? 'PROD' : 'SANDBOX' };
+    throw err;
+  }
   return j;
 }
 

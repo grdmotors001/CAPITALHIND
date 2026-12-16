@@ -245,6 +245,16 @@ export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }
 export function listReceiptLoans() { return usersRequest('receipt-loans'); }
 export function listReceipts() { return usersRequest('receipts'); }
+export function listBankAccounts() { return usersRequest('bank-accounts'); }
+export function saveBankAccount(payload) { return usersRequest('bank-accounts', { method: payload.id ? 'PUT' : 'POST', body: payload }); }
+export function getBankBook({ bankId, from, to } = {}) {
+  const qs = new URLSearchParams({ bank_account_id: bankId });
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  return usersRequest(`bank-book?${qs.toString()}`);
+}
+export function addBankEntry(payload) { return usersRequest('bank-entries', { method: 'POST', body: payload }); }
+export function deleteBankEntry(id) { return usersRequest(`bank-entries?id=${id}`, { method: 'DELETE' }); }
 export function listPaymentVouchers() { return usersRequest('payment-vouchers'); }
 export function getPaymentReceivable() { return usersRequest('payment-receivable'); }
 export function createPaymentVoucher(payload) { return usersRequest('payment-vouchers', { method: 'POST', body: payload }); }
