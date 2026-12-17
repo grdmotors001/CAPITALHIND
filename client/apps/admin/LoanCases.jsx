@@ -17,6 +17,35 @@ const SORT_KEYS={loan:'loan_account_no',customer:'customer',vehicle:'vehicle_no'
 
 const REPO_STATUS={SEIZED:'Hold',ALLOCATED_TO_GRD:'Hold',AVAILABLE_FOR_SALE:'Available for Sale',SOLD:'Sold'};
 
+// Side-panel fields shown according to the loan: repo details only when a repo record exists,
+// legal / seized dates only for those statuses, closure info only for closed loans.
+const fd=(v)=>v?String(v).slice(0,10):'—';
+function loanDetailFields(l){
+ const r=l.vehicle_repossessions?.[0];
+ const st=l.case_status||'active';
+ const f=[
+  ['Customer',l.customer_profiles?.full_name||l.customer_name],['Mobile',l.customer_profiles?.phone||l.customer_phone],
+  ['Vehicle No.',l.vehicle_no],['Chassis No.',l.chassis_no],['Ledger No.',l.ledger_no],['File No.',l.file_no],
+  ['Loan Amount',money(l.loan_amount_requested)],['Case Status',caseStatusLabel(st)],
+ ];
+ if(Number(l.principal_amount)>0)f.push(['Sanctioned Amt',money(l.principal_amount)]);
+ if(Number(l.emi_amount)>0)f.push(['EMI',money(l.emi_amount)]);
+ if(Number(l.tenure_months)>0||Number(l.emi_no)>0)f.push(['Tenure',`${l.tenure_months||l.emi_no} months`]);
+ if(Number(l.interest_rate)>0)f.push(['Interest Rate',`${l.interest_rate}%`]);
+ if(l.approval_valid_until)f.push(['Approval Valid Till',fd(l.approval_valid_until)]);
+ if(l.disbursement_date)f.push(['Disbursement Date',fd(l.disbursement_date)]);
+ if(Number(l.disbursed_amount)>0)f.push(['Disbursed Amt',money(l.disbursed_amount)]);
+ if(st==='suit_filed'&&l.suit_filed_at)f.push(['Suit Filed At',fd(l.suit_filed_at)]);
+ if((st==='vehicle_seized'||r)&&l.vehicle_seized_at)f.push(['Vehicle Seized At',fd(l.vehicle_seized_at)]);
+ if(r){
+  f.push(['Repo Date',fd(r.repo_date)],['Repo Time',r.repo_time],['Repo Vehicle',r.vehicle_no],
+   ['Battery',r.battery_available?`${r.battery_master?.battery_name||'Yes'} · ${r.battery_no||'—'}`:'No'],
+   ['RC',r.rc_available?'Yes':'No'],['Charger',r.charger_available?'Yes':'No'],['Parked At',r.dealer_master?.dealer_name]);
+  if(r.resale_status)f.push(['Repo Status',REPO_STATUS[r.resale_status]||'Hold']);
+ }
+ return f;
+}
+
 async function request(path,opts={}){const token=localStorage.getItem('chfpl_admin_token');const r=await fetch(`/api/admin/${path}`,{method:opts.method||'GET',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:opts.body?JSON.stringify(opts.body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok||!d.success)throw new Error(d.error||'Request failed');return d}
 
 export default function LoanCases(){
@@ -267,7 +296,7 @@ export default function LoanCases(){
    {preview&&<div style={{position:'fixed',inset:0,zIndex:120,background:'rgba(0,0,0,.35)'}} onMouseDown={e=>{if(e.target===e.currentTarget)setPreview(null)}}>
      <aside style={{position:'absolute',right:0,top:0,height:'100%',width:'min(520px,96vw)',background:'var(--surface)',boxShadow:'-8px 0 30px rgba(0,0,0,.18)',overflowY:'auto',padding:24}}>
        <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',gap:15,borderBottom:'1px solid var(--line)',paddingBottom:16}}><div><div className="admin-eyebrow">LOAN DETAIL</div><h2 style={{margin:'5px 0 0',fontSize:24}}>{preview.loan.loan_account_no||'Loan'}</h2><div className="muted">{preview.loan.customer_profiles?.full_name||preview.loan.customer_name||'—'}</div></div><button className="admin-btn secondary" onClick={()=>setPreview(null)}>✕ Close</button></div>
-       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:20}}>{[['Customer',preview.loan.customer_profiles?.full_name||preview.loan.customer_name],['Mobile',preview.loan.customer_profiles?.phone||preview.loan.customer_phone],['Vehicle No.',preview.loan.vehicle_no],['Chassis No.',preview.loan.chassis_no],['Ledger No.',preview.loan.ledger_no],['File No.',preview.loan.file_no],['Loan Amount',money(preview.loan.loan_amount_requested)],['Case Status',String(preview.loan.case_status||'active').replaceAll('_',' ')],['Approval Valid Till',preview.loan.approval_valid_until],['Disbursement Date',preview.loan.disbursement_date],['Repo Date',preview.loan.vehicle_repossessions?.[0]?.repo_date],['Repo Time',preview.loan.vehicle_repossessions?.[0]?.repo_time],['Repo Vehicle',preview.loan.vehicle_repossessions?.[0]?.vehicle_no],['Battery',preview.loan.vehicle_repossessions?.[0]?.battery_available?`${preview.loan.vehicle_repossessions?.[0]?.battery_master?.battery_name||'Yes'} · ${preview.loan.vehicle_repossessions?.[0]?.battery_no||'—'}`:'No'],['RC',preview.loan.vehicle_repossessions?.[0]?.rc_available?'Yes':'No'],['Charger',preview.loan.vehicle_repossessions?.[0]?.charger_available?'Yes':'No'],['Parked At',preview.loan.vehicle_repossessions?.[0]?.dealer_master?.dealer_name]].map(([k,v])=><div key={k} style={{border:'1px solid var(--line)',borderRadius:10,padding:12}}><div style={{fontSize:11,color:'var(--ink-soft)',textTransform:'uppercase'}}>{k}</div><strong style={{display:'block',marginTop:5}}>{v||'—'}</strong></div>)}</div>
+       <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12,marginTop:20}}>{loanDetailFields(preview.loan).map(([k,v])=><div key={k} style={{border:'1px solid var(--line)',borderRadius:10,padding:12}}><div style={{fontSize:11,color:'var(--ink-soft)',textTransform:'uppercase'}}>{k}</div><strong style={{display:'block',marginTop:5}}>{v||'—'}</strong></div>)}</div>
        <div style={{marginTop:20,padding:14,borderRadius:10,background:'var(--orange-light)',border:'1px solid var(--line)'}}><strong>Receipts</strong><div style={{marginTop:5}}>{previewLoading?'Loading receipts…':`${preview.receipts.length} receipt${preview.receipts.length===1?'':'s'} · ${money(preview.receipts.reduce((n,r)=>n+Number(r.amount||0),0))} received`}</div></div>
        <div style={{marginTop:12,padding:14,borderRadius:10,background:'var(--bg)',border:'1px solid var(--line)'}}>
          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10}}><div><strong>Incidental Charges & Expenses</strong><div className="muted" style={{marginTop:4}}>{ledgerExtras.charges.length} charge(s) · {ledgerExtras.expenses.length} expense(s)</div></div><button className="admin-btn small secondary" onClick={()=>{setChargeEditId(null);setChargeForm(blankCharge());setChargeOpen(true)}}>+ Add Charge</button></div>

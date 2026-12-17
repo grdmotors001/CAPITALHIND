@@ -6,7 +6,9 @@ const DT_CSS = `
 .dt-toolbar{display:flex;justify-content:flex-end;padding:0 0 10px}
 .dt-colwrap{position:relative}
 .dt-colmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:230px;max-height:360px;overflow:auto;padding:12px;display:grid;gap:8px;background:var(--surface,#1a160a);border:1px solid var(--line,#4a3f1c);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.35)}
-.dt-colmenu label{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}
+.dt-colwrap .dt-colmenu{justify-items:stretch;text-align:left}
+.dt-colwrap .dt-colmenu label{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:10px;margin:0;padding:4px 2px;width:100%;text-align:left;font-size:13px;font-weight:500;cursor:pointer}
+.dt-colwrap .dt-colmenu label input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;min-width:16px;margin:0;padding:0;border-radius:3px;accent-color:var(--maroon,#15803d)}
 .dt-colmenu label.locked{opacity:.55;cursor:default}
 .dt-colactions{display:flex;gap:6px;position:sticky;bottom:-12px;padding:8px 0 2px;background:var(--surface,#1a160a)}
 .dt .admin-table th,.dt .admin-table td{white-space:nowrap}
