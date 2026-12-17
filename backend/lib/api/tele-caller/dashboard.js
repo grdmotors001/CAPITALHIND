@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     let loanRows = [];
     if (serials.length) {
       const { data, error } = await supabase.from('loan_applications')
-        .select(`id, application_no, loan_account_no, application_status, physical_register_serial_no, ledger_no, register_page_no, loan_amount_requested, tenure_months, submitted_at, created_at, customer_id, customer_profiles(id, full_name, phone, address, city, state, pincode, pan, aadhaar_masked, occupation, monthly_income), vehicle_model_master(model_name)`)
+        .select(`id, application_no, loan_account_no, application_status, assigned_fe_id, physical_register_serial_no, ledger_no, register_page_no, loan_amount_requested, tenure_months, submitted_at, created_at, customer_id, customer_profiles(id, full_name, phone, address, city, state, pincode, pan, aadhaar_masked, occupation, monthly_income), vehicle_model_master(model_name)`)
         .in('physical_register_serial_no', serials).not('loan_account_no', 'is', null)
         .order('created_at', { ascending: false }).limit(2000);
       if (error) return sendError(res, 500, 'Could not load assigned loan cases');
@@ -29,7 +29,7 @@ export default async function handler(req, res) {
 
     const applications = loanRows.map(row => ({
       id: row.id, application_no: row.application_no, loan_account_no: row.loan_account_no,
-      application_status: row.application_status,
+      application_status: row.application_status, assigned_fe_id: row.assigned_fe_id || null,
       physical_register_serial_no: row.physical_register_serial_no || row.ledger_no || null,
       loan_amount_requested: row.loan_amount_requested, tenure_months: row.tenure_months,
       page_no: registerPage(row),
@@ -40,6 +40,7 @@ export default async function handler(req, res) {
       vehicle_model: row.vehicle_model_master?.model_name || null,
     }));
     applications.sort((a,b)=>String(a.physical_register_serial_no||'').localeCompare(String(b.physical_register_serial_no||''),'en',{numeric:true}) || (a.page_no??Infinity)-(b.page_no??Infinity));
+    const { data: feRows } = await supabase.from('users').select('id, full_name').eq('role', 'field_executive').eq('is_active', true).order('full_name');
     const appIds = applications.map(a => a.id);
     let logs = [], ptps = [];
     if (appIds.length) {
@@ -72,7 +73,7 @@ export default async function handler(req, res) {
     const upcomingCallbacks = followups.filter(a => new Date(a.last_call.callback_at) > now && new Date(a.last_call.callback_at) < endWeek);
     const ptpBroken = ptps.filter(p => p.status === 'open' && p.promised_date < todayStart.toISOString().slice(0,10));
 
-    return res.status(200).json({ success:true, visibility:'assigned_active_registers_only', registers:registers||[], applications:queue,
+    return res.status(200).json({ success:true, visibility:'assigned_active_registers_only', field_executives: feRows || [], registers:registers||[], applications:queue,
       followups: followups.slice(0,100), overdue_callbacks: overdueCallbacks.slice(0,100), upcoming_callbacks: upcomingCallbacks.slice(0,100),
       ptp_broken: ptpBroken.slice(0,100), stats:{ registers:(registers||[]).length, queue:queue.length, calls_today:callsToday,
         callbacks:upcomingCallbacks.length, callbacks_due:overdueCallbacks.length, new_cases:uncalled, connected_today:logs.filter(l=>l.outcome==='connected'&&new Date(l.called_at)>=todayStart).length,

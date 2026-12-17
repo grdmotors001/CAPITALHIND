@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   if (!session) return;
 
   try {
-    const { loan_application_id, amount, receipt_date, remarks } = req.body || {};
+    const { loan_application_id, amount, receipt_date, remarks, latitude, longitude, accuracy, location_status } = req.body || {};
     const numericAmount = Number(amount);
     if (!loan_application_id || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return sendError(res, 422, 'Loan and a valid cash amount are required.');
@@ -80,6 +80,19 @@ export default async function handler(req, res) {
     // receipt itself is saved using only the base loan_receipts columns, then
     // metadata is added when the newer migration is present.
     await supabase.from('loan_receipts').update({ collection_source: 'field_executive', collected_at: collectedAt }).eq('id', receipt.id);
+    // Where the FE was when the receipt was cut (admin can see it in the Receipts register).
+    // Best-effort: a missing GPS fix must never block a cash receipt.
+    const lat = latitude === '' || latitude == null ? null : Number(latitude);
+    const lng = longitude === '' || longitude == null ? null : Number(longitude);
+    const geoOk = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    const acc = Number(accuracy);
+    const { error: geoErr } = await supabase.from('loan_receipts').update({
+      collect_latitude: geoOk ? lat : null,
+      collect_longitude: geoOk ? lng : null,
+      collect_accuracy_m: geoOk && Number.isFinite(acc) ? Math.round(acc * 10) / 10 : null,
+      collect_location_status: geoOk ? 'captured' : (location_status === 'denied' ? 'denied' : 'unavailable'),
+    }).eq('id', receipt.id);
+    if (geoErr) console.error('[field-executive/collect-cash] location not saved (run migration 0063)', geoErr.message);
     await supabase.from('loan_applications')
       .update({ receipt_entry_manual: true })
       .eq('id', loan_application_id);

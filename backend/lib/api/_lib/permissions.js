@@ -67,6 +67,7 @@ const ADMIN_RULES = {
   '/export-cibil': 'reports.export',
   '/collection-risk': (r) => (r.method === 'GET' ? 'collection_risk.view' : r.method === 'PATCH' ? 'collection_risk.approve' : 'collection_risk.edit'),
   '/cash-book': 'accounting.view',
+  '/fe-timeline': 'collection_risk.view',
   '/expense-master': (r) => (r.method === 'GET' ? null : r.method === 'POST' ? 'masters.create' : 'masters.edit'),
   '/masters/batteries': (r) => ({ POST: 'masters.create', PATCH: 'masters.edit', DELETE: 'masters.delete' }[r.method] || null),
 };

@@ -1,4 +1,5 @@
 import Head from 'next/head';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import '../client/styles.css';
 
 export default function App({ Component, pageProps }) {

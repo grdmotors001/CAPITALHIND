@@ -11,8 +11,12 @@ import route_upload_document_8 from '../lib/api/field-executive/upload-document.
 import route_loan_profile_9 from '../lib/api/field-executive/loan-profile.js';
 import route_search from '../lib/api/field-executive/search.js';
 import route_loan_statement from '../lib/api/field-executive/loan-statement.js';
+import route_trip_plan from '../lib/api/field-executive/trip-plan.js';
+import route_geocode from '../lib/api/field-executive/geocode.js';
 
 const routes = {
+  '/trip-plan': route_trip_plan,
+  '/geocode': route_geocode,
   '/loan-statement': route_loan_statement,
   '/search': route_search,
   '/collect-cash': route_collect_cash_0,

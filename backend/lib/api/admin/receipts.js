@@ -11,10 +11,14 @@ export default async function handler(req,res){
     const run=(sel)=>sb.from('loan_receipts').select(sel).match(one?{loan_application_id:one}:{}).order('receipt_date',{ascending:false}).order('created_at',{ascending:false}).limit(500);
     // Newest columns first; fall back if a migration has not been run yet.
     let data,error;
-    for(const sel of [`${cols} applies_to, bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} ${loanCols}`]){
+    const geo=' collection_source, collected_at, entered_by, collect_latitude, collect_longitude, collect_accuracy_m, collect_location_status,';
+    for(const sel of [`${cols}${geo} applies_to, bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} applies_to, bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} bank_account_id, bank_accounts(bank_name,account_last4), ${loanCols}`,`${cols} ${loanCols}`]){
       ({data,error}=await run(sel)); if(!error)break;
     }
     if(error){console.error('[admin/receipts]',error.message);return sendError(res,500,'Could not load receipts.');}
-    return res.status(200).json({success:true,receipts:data||[]});
+    const ids=[...new Set((data||[]).map(r=>r.entered_by).filter(Boolean))];
+    let names={};
+    if(ids.length){const {data:us}=await sb.from('users').select('id, full_name').in('id',ids);names=Object.fromEntries((us||[]).map(u=>[u.id,u.full_name]));}
+    return res.status(200).json({success:true,receipts:(data||[]).map(r=>({...r,collected_by:names[r.entered_by]||null}))});
   }catch(e){console.error('[admin/receipts] unhandled',e);return sendError(res,500,'Could not load receipts.');}
 }

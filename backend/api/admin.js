@@ -74,7 +74,10 @@ import { checkPermission } from '../lib/api/_lib/permissions.js';
 import route_permissions_50 from '../lib/api/admin/permissions.js';
 import route_my_permissions_51 from '../lib/api/admin/my-permissions.js';
 
+import route_fe_timeline from '../lib/api/admin/fe-timeline.js';
+
 const routes = {
+  '/fe-timeline': route_fe_timeline,
   '/permissions': route_permissions_50,
   '/my-permissions': route_my_permissions_51,
   '/decide-application': route_decide_application_48,

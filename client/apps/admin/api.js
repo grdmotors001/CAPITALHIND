@@ -266,6 +266,7 @@ export function getCashBook({ from, to, feId } = {}) {
   return usersRequest(`cash-book?${qs.toString()}`);
 }
 export function getLoanDocuments(id) { return usersRequest(`documents?loan_application_id=${id}`); }
+export function getFeTimeline({ feId, date } = {}) { return usersRequest(feId ? `fe-timeline?fe_id=${encodeURIComponent(feId)}&date=${date}` : 'fe-timeline'); }
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function getLoanLedger(loanId) { return usersRequest(`loan-ledger?loan_application_id=${encodeURIComponent(loanId)}`); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }

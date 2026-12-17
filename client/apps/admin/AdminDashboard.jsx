@@ -15,6 +15,7 @@ import ManageRegisters from './masters/ManageRegisters';
 import ManageOEM from './masters/ManageOEM';
 import ManageBatteries from './masters/ManageBatteries';
 import Receipts from './Receipts';
+import FeTimeline from './FeTimeline';
 import PaymentVouchers from './PaymentVouchers';
 import LoanCases from './LoanCases';
 import Applicants from './Applicants';
@@ -177,6 +178,7 @@ export default function AdminDashboard() {
           <Route path="reports/cibil" element={<div className="admin-page"><ExportCibilCard /></div>} />
           <Route path="reports/:tab" element={<TabGuard keys={['daybook', 'collections', 'expenses', 'repo', 'loan-ledger']} fallback="/app/admin/reports/daybook"><Reports /></TabGuard>} />
           <Route path="collection-risk" element={<Navigate to="npa" replace />} />
+          <Route path="collection-risk/fe-timeline" element={<FeTimeline />} />
           <Route path="collection-risk/:tab" element={<TabGuard keys={['fe-cash', 'npa', 'requests', 'config']} fallback="/app/admin/collection-risk/fe-cash"><CollectionRisk /></TabGuard>} />
           <Route path="masters" element={<MastersHome />} />
           <Route path="masters/oem" element={<ManageOEM />} />

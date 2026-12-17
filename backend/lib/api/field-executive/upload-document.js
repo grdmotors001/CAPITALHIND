@@ -13,6 +13,7 @@ import crypto from 'node:crypto';
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { BUCKET, feCanAccessLoan, insertKycDocument, removeReplacedDocument, resolveUpload } from '../_lib/kycDocs.js';
+import { logPhotoLocation } from '../_lib/feLocation.js';
 
 export const config = { api: { bodyParser: false } };
 
@@ -71,6 +72,7 @@ export default async function handler(req, res) {
       await supabase.storage.from(BUCKET).remove([storagePath]);
       throw insErr;
     }
+    await logPhotoLocation(supabase, { feUserId: session.user_id, loanId, docType, fields });
     const replaceId = first(fields.replace_id);
     if (replaceId) await removeReplacedDocument(supabase, { oldId: replaceId, loanId, party: check.party, docType });
     return res.status(200).json({ success: true, kyc_document_id: row.id, doc_type: docType, party: check.party });
