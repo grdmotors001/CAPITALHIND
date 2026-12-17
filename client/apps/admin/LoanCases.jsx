@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ExcelJS from 'exceljs';
 import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts, listHPOptions } from './api';
 import PersonSearch from './PersonSearch';
@@ -37,6 +37,9 @@ export default function LoanCases(){
  const [sort,setSort]=useState({key:'',dir:''});
  const onSort=key=>setSort(s=>s.key!==key?{key,dir:'asc'}:s.dir==='asc'?{key,dir:'desc'}:{key:'',dir:''});
  const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter,sort:sort.key,dir:sort.dir});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter,sort.key,sort.dir]});
+ // Party Master se aaye to ?q= wala loan search ho.
+ const [params]=useSearchParams();
+ useEffect(()=>{const q=params.get('q');if(q)list.setQ(q)},[params]); // eslint-disable-line react-hooks/exhaustive-deps
  const loans=list.rows, loading=list.loading;
  const load=()=>{loadCounts();return list.reload()};
  const totalAll=Object.entries(counts).filter(([k])=>!k.startsWith('src:')).reduce((n,[,c])=>n+c,0);

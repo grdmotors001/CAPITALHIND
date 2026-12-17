@@ -11,6 +11,7 @@ export default function MastersHome() {
         </div>
       </div>
       <div className="admin-home-grid">
+        <Link to="party" className="admin-home-card"><span>👤</span><div><h3>Party Master</h3><p>Applicant / guarantor search aur unke saare loan cases.</p></div><b>→</b></Link>
         <Link to="oem" className="admin-home-card"><span>🏭</span><div><h3>OEM</h3><p>Manage vehicle manufacturers used in the vehicle model master.</p></div><b>→</b></Link>
         <Link to="hp" className="admin-home-card">
           <span>⚖</span>

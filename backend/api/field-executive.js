@@ -9,8 +9,10 @@ import route_repossession_6 from '../lib/api/field-executive/repossession.js';
 import route_documents_7 from '../lib/api/field-executive/documents.js';
 import route_upload_document_8 from '../lib/api/field-executive/upload-document.js';
 import route_loan_profile_9 from '../lib/api/field-executive/loan-profile.js';
+import route_search from '../lib/api/field-executive/search.js';
 
 const routes = {
+  '/search': route_search,
   '/collect-cash': route_collect_cash_0,
   '/list-assigned': route_list_assigned_1,
   '/submit-fi': route_submit_fi_2,

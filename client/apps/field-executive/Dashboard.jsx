@@ -3,6 +3,7 @@ import RoleNavigation from '../../components/RoleNavigation';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import NoteCounter from './NoteCounter';
+import LoanSearch from './LoanSearch';
 import { listAssignedVisits, submitFieldInvestigation, collectCash, getCollectionHistory, getRepoOptions, recordRepo, getLoanDocuments, uploadLoanDocument, getLoanProfile, uploadLoanProfileDocument } from './api';
 import { clearAppUserToken } from '../../utils/appUserAuth';
 import { clearCurrentUser, getCurrentUser } from '../../utils/session';
@@ -53,7 +54,8 @@ export default function FieldExecutiveDashboard(){
    {message&&<div className="admin-alert success">✓ {message}</div>}{error&&<div className="admin-alert error">⚠ {error}</div>}
    <section className="fe-kpis"><div><span>Cash in Hand</span><strong>{money(history.cash_in_hand)}</strong></div><div><span>Total Collected</span><strong>{money(history.total_collected)}</strong></div><div><span>Handed to Cashier</span><strong>{money(history.total_handed_over)}</strong></div></section>
    
-   <nav className="fe-tabs">{TABS.map(([k,label])=><button key={k} className={tab===k?'active':''} onClick={()=>goTab(k)}>{label}{k==='fi'&&pending.length>0?<em>{pending.length}</em>:null}</button>)}</nav>
+   <LoanSearch/>
+  <nav className="fe-tabs">{TABS.map(([k,label])=><button key={k} className={tab===k?'active':''} onClick={()=>goTab(k)}>{label}{k==='fi'&&pending.length>0?<em>{pending.length}</em>:null}</button>)}</nav>
    {tab==='fi'&&<div className="fe-tabs sub"><button className={!isHistory?'active':''} onClick={()=>goTab('fi')}>Pending ({pending.length})</button><button className={isHistory?'active':''} onClick={()=>goTab('fi',true)}>History ({completed.length})</button></div>}
    {tab==='repo'&&<div className="fe-tabs sub"><button className={!isHistory?'active':''} onClick={()=>goTab('repo')}>New Repo</button><button className={isHistory?'active':''} onClick={()=>goTab('repo',true)}>History ({repoHistory.length})</button></div>}
    {tab==='emi'&&<div className="fe-tabs sub"><button className={!isHistory?'active':''} onClick={()=>goTab('emi')}>Collect EMI</button><button className={isHistory?'active':''} onClick={()=>goTab('emi',true)}>History ({history.receipts?.length||0})</button></div>}

@@ -78,6 +78,7 @@ export const NAV_SECTIONS = [
   {
     key: 'masters', label: 'Masters', icon: 'database', base: `${A}/masters`,
     tabs: [
+      [`${A}/masters/party`, 'Party Master'],
       [`${A}/masters/oem`, 'OEM'],
       [`${A}/masters/hp`, 'Hypothecation'],
       [`${A}/masters/registers`, 'Registers'],

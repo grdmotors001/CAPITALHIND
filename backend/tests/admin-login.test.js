@@ -33,6 +33,8 @@ function makeFakeSupabase({ result = null, error = null } = {}) {
   const chain = {
     select: () => chain,
     eq: () => chain,
+    in: () => chain,
+    limit: () => chain,
     or: () => chain,
     maybeSingle: async () => ({ data: result, error }),
   };

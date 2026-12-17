@@ -10,6 +10,7 @@ import AssignApplications from './AssignApplications';
 import CreateLoan from './CreateLoan';
 import MastersHome from './masters/MastersHome';
 import ManageHP from './masters/ManageHP';
+import PartyMaster from './masters/PartyMaster';
 import ManageRegisters from './masters/ManageRegisters';
 import ManageOEM from './masters/ManageOEM';
 import ManageBatteries from './masters/ManageBatteries';
@@ -179,6 +180,7 @@ export default function AdminDashboard() {
           <Route path="masters" element={<MastersHome />} />
           <Route path="masters/oem" element={<ManageOEM />} />
           <Route path="masters/hp" element={<ManageHP />} />
+          <Route path="masters/party" element={<PartyMaster />} />
           <Route path="masters/registers" element={<ManageRegisters />} />
           <Route path="masters/batteries" element={<ManageBatteries />} />
           <Route path="masters/bank" element={<BankMaster />} />
