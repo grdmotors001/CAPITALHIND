@@ -57,6 +57,7 @@ import route_staff_update_36 from '../lib/api/admin/staff/update.js';
 import route_update_user_37 from '../lib/api/admin/update-user.js';
 
 import route_applicants_38 from '../lib/api/admin/applicants.js';
+import route_person_search from '../lib/api/admin/person-search.js';
 import route_expense_master_39 from '../lib/api/admin/expense-master.js';
 import route_loan_ledger_40 from '../lib/api/admin/loan-ledger.js';
 import route_repo_cases_41 from '../lib/api/admin/repo-cases.js';
@@ -78,6 +79,7 @@ const routes = {
   '/decide-application': route_decide_application_48,
   '/submit-tvr': route_submit_tvr_49,
   '/applicants': route_applicants_38,
+  '/person-search': route_person_search,
   '/expense-master': route_expense_master_39,
   '/loan-ledger': route_loan_ledger_40,
   '/repo-cases': route_repo_cases_41,

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import ExcelJS from 'exceljs';
 import { listReceiptLoans, listReceipts, listLoanCasesPaged, listLoanCaseCounts, listHPOptions } from './api';
+import PersonSearch from './PersonSearch';
 import DataTable from '../../components/DataTable';
 import { usePagedList } from '../../components/usePagedList';
 import { CASE_STATUS, caseStatusLabel } from './caseStatus';
@@ -166,7 +167,8 @@ export default function LoanCases(){
    {tabSlot&&createPortal(<nav className="admin-subnav" aria-label="Loan status">{statusTabs.map(([v,t,n])=><a key={v||'all'} href="#loan-status" className={statusFilter===v?'active':''} aria-current={statusFilter===v?'page':undefined} onClick={e=>{e.preventDefault();setStatusFilter(v)}}>{t}<span style={{marginLeft:6,opacity:.8,fontWeight:700}}>{n}</span></a>)}</nav>,tabSlot)}
    {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
-   <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns.map(c=>SORT_KEYS[c.key]?{...c,sortKey:SORT_KEYS[c.key]}:c)} sort={sort} onSort={onSort} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
+   <PersonSearch onCase={no=>{setStatusFilter('');list.setQ(no||'')}}/>
+  <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns.map(c=>SORT_KEYS[c.key]?{...c,sortKey:SORT_KEYS[c.key]}:c)} sort={sort} onSort={onSort} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
    {docsLoan&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setDocsLoan(null)}><section className="admin-modal large">
      <div className="admin-modal-head"><div><h2>{docsLoan.loan_account_no}</h2><div className="muted">{docsLoan.customer_profiles?.full_name||''}</div></div><button type="button" className="admin-btn secondary" onClick={()=>setDocsLoan(null)}>✕ Close</button></div>

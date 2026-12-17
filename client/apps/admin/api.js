@@ -193,6 +193,10 @@ export function createAdminLoanApplication(payload) {
   return usersRequest('create-loan-application', { method: 'POST', body: payload });
 }
 
+export function searchPerson(q) {
+  return usersRequest('person-search', { method: 'POST', body: { q } });
+}
+
 export function uploadAdminKycDocument({ loanApplicationId, customerId, docType, file }) {
   const token = getAdminToken();
   const body = new FormData();

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import PersonSearch from './PersonSearch';
 import { createAdminLoanApplication, listDealers, listVehicleModelsAdmin, uploadAdminKycDocument } from './api';
 import StepIndicator from '../dealer/components/StepIndicator';
 import StepCustomerDetails from '../dealer/components/StepCustomerDetails';
@@ -286,7 +287,10 @@ export default function ManualCreateLoan() {
           </div>
         )}
 
-        {step === 2 && <StepCustomerDetails data={customer} onChange={setCustomer} errors={errors} />}
+        {step === 2 && <>
+          <PersonSearch onUse={(k) => setCustomer((c) => ({ ...c, ...k }))} />
+          <StepCustomerDetails data={customer} onChange={setCustomer} errors={errors} />
+        </>}
 
         {step === 3 && (
           <div className="form-step">
@@ -338,7 +342,16 @@ export default function ManualCreateLoan() {
         )}
 
         {step === 4 && <StepKycUpload data={kyc} onChange={setKyc} errors={errors} />}
-        {step === 5 && <StepGuarantor data={guarantorData} onChange={setGuarantorData} errors={errors} />}
+        {step === 5 && <>
+          <PersonSearch onUse={(k) => setGuarantorData((d) => {
+            const list = [...d.guarantors];
+            const i = list.findIndex((g) => !g.full_name);
+            const filled = { ...emptyGuarantor, full_name: k.full_name || '', phone: k.phone || '', address: k.address || '', pan: k.pan || '', ...(k.aadhaar ? { aadhaar: k.aadhaar } : {}) };
+            if (i >= 0) list[i] = { ...list[i], ...filled }; else list.push(filled);
+            return { ...d, guarantors: list };
+          })} />
+          <StepGuarantor data={guarantorData} onChange={setGuarantorData} errors={errors} />
+        </>}
         {step === 6 && <Review dealer={dealer} customer={customer} vehicle={vehicleLoan} kyc={kyc} guarantors={guarantorData.guarantors} models={models} />}
 
         <div className="form-nav">
