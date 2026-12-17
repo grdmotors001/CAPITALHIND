@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       asOnDate = weekAsOnDate(month, week);
       if (!asOnDate) return sendError(res, 422, 'month (YYYY-MM) and cycle (W1/W2/W3/ME) are required');
       // A cycle cannot be generated before its reference date - the figures would not exist yet.
-      if (asOnDate > todayISO) return sendError(res, 422, `${cycleCode} ka reference date ${asOnDate} abhi aaya nahi hai.`);
+      if (asOnDate > todayISO) return sendError(res, 422, `The reference date for ${cycleCode} (${asOnDate}) has not arrived yet.`);
     }
 
     if (!asOnDate) {
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
 
     const supabase = getSupabase();
 
-    // Sirf wahi loans jinme CIBIL = Yes hai. Supabase ek baar me 1000 rows deta hai, isliye pages me.
+    // Only loans with CIBIL = Yes. Supabase returns at most 1000 rows per request, so fetch in pages.
     const applications = [];
     for (let from = 0; ; from += 1000) {
       let query = supabase
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
       if (noSchedule) res.setHeader('X-Cibil-No-Schedule', String(noSchedule));
     }
 
-    if (!reportable.length) return sendError(res, 404, 'Is cycle me report karne layak koi account nahi mila.');
+    if (!reportable.length) return sendError(res, 404, 'No reportable accounts found for this cycle.');
     console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', reportable.length);
     const rows = buildTudfRows(reportable, asOnDateDDMMYYYY, snapshots);
     const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId: cycleCode });

@@ -69,6 +69,7 @@ export const NAV_SECTIONS = [
       [`${A}/reports/expenses`, 'Expense / NOC'],
       [`${A}/reports/repo`, 'Repo Report'],
       [`${A}/reports/loan-ledger`, 'Loan Ledger'],
+      [`${A}/reports/cibil`, 'CIBIL Report'],
     ],
   },
   {

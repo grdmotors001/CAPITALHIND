@@ -174,6 +174,7 @@ export default function AdminDashboard() {
           <Route path="repo-cases" element={<Navigate to="all" replace />} />
           <Route path="repo-cases/:tab" element={<TabGuard keys={['all', 'hold', 'available', 'sold']} fallback="/app/admin/repo-cases/all"><RepoCases /></TabGuard>} />
           <Route path="reports" element={<Navigate to="daybook" replace />} />
+          <Route path="reports/cibil" element={<div className="admin-page"><ExportCibilCard /></div>} />
           <Route path="reports/:tab" element={<TabGuard keys={['daybook', 'collections', 'expenses', 'repo', 'loan-ledger']} fallback="/app/admin/reports/daybook"><Reports /></TabGuard>} />
           <Route path="collection-risk" element={<Navigate to="npa" replace />} />
           <Route path="collection-risk/:tab" element={<TabGuard keys={['fe-cash', 'npa', 'requests', 'config']} fallback="/app/admin/collection-risk/fe-cash"><CollectionRisk /></TabGuard>} />
@@ -359,9 +360,9 @@ function todayISO() {
 }
 
 const CYCLE_STATUS = {
-  upcoming: { text: 'Abhi nahi (reference date baaki)', color: '#8a8f98' },
-  due: { text: 'Ab upload karein', color: '#1a7f37' },
-  past: { text: 'Due date nikal chuki (re-submit ke liye download ho sakti hai)', color: '#b35900' },
+  upcoming: { text: 'Not yet available (reference date pending)', color: '#8a8f98' },
+  due: { text: 'Ready to upload', color: '#1a7f37' },
+  past: { text: 'Due date has passed (can still be downloaded for re-submission)', color: '#b35900' },
 };
 const fmtDay = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
 
@@ -379,7 +380,7 @@ function ExportCibilCard() {
     setError('');
     getCibilSchedule(month)
       .then((d) => alive && setCycles(d.cycles || []))
-      .catch((err) => alive && setError(err.message || 'Schedule load nahi hua'));
+      .catch((err) => alive && setError(err.message || 'Could not load schedule'));
     return () => { alive = false; };
   }, [month]);
 
@@ -398,10 +399,10 @@ function ExportCibilCard() {
   }
 
   return (
-    <div className="admin-card" style={{ marginTop: 24 }}>
+    <div className="admin-card">
       <div className="admin-card-title">
         <h2>Export CIBIL Data (TransUnion)</h2>
-        <span>Month chuno, phir jo cycle chahiye uski file download karo</span>
+        <span>Select a month, then download the file for the cycle you need</span>
       </div>
       {error && <div className="admin-alert error">{error}</div>}
       {message && <div className="admin-alert success">{message}</div>}
@@ -421,7 +422,7 @@ function ExportCibilCard() {
               <tr key={c.cycle}>
                 <td><strong>{c.cycle}</strong><br /><small>{c.label}</small></td>
                 <td>{fmtDay(c.referenceDate)}</td>
-                <td>{c.kind === 'full' ? 'Full (sab active + band hue)' : 'Incremental (naye / badle / overdue)'}</td>
+                <td>{c.kind === 'full' ? 'Full (all active + closed accounts)' : 'Incremental (new / changed / overdue)'}</td>
                 <td>{fmtDay(c.windowFrom)} → {fmtDay(c.referenceDate)}</td>
                 <td>{fmtDay(c.dueBy)}</td>
                 <td style={{ color: CYCLE_STATUS[c.status]?.color }}>{CYCLE_STATUS[c.status]?.text}</td>
@@ -441,11 +442,11 @@ function ExportCibilCard() {
         </table>
       </div>
       <p style={{ marginTop: 12, fontSize: 13, opacity: 0.8 }}>
-        Niyam (RBI, 1-Jul-2026 se): reference dates 9, 16, 23 aur month-end. 9/16/23 ki file sirf incremental accounts ki,
-        4 din ke andar. Month-end ki full file agle mahine ki 5 tareekh tak.
+        Rule (RBI, effective 1-Jul-2026): reference dates are the 9th, 16th, 23rd and month-end. The 9/16/23 files contain
+        incremental accounts only and are due within 4 days. The month-end full file is due by the 5th of the next month.
       </p>
       <button type="button" className="admin-btn secondary" onClick={() => setCustom((v) => !v)}>
-        {custom ? 'Custom date band karein' : 'Custom as-on date se export'}
+        {custom ? 'Close custom date' : 'Export with custom as-on date'}
       </button>
       {custom && (
         <form
