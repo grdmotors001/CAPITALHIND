@@ -31,6 +31,7 @@ export default async function handler(req, res) {
     // Weekly mode: { month: 'YYYY-MM', week: 1..4 } -> Date Reported = last day of that week's range
     // (1-9, 10-16, 17-23, 24-month end). Figures are rebuilt "as on" that date.
     const weekly = month !== undefined || week !== undefined;
+    const cycleCode = weekly ? (Number(week) === 4 ? 'ME' : `W${Number(week)}`) : null;
     let asOnDate = rawAsOn;
     if (weekly) {
       asOnDate = weekAsOnDate(month, week);
@@ -103,9 +104,9 @@ export default async function handler(req, res) {
 
     console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', reportable.length);
     const rows = buildTudfRows(reportable, asOnDateDDMMYYYY, snapshots);
-    const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY });
+    const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId: cycleCode });
     const buffer = await workbook.xlsx.writeBuffer();
-    const filename = buildExportFilename({ asOnDateDDMMYYYY });
+    const filename = buildExportFilename({ asOnDateDDMMYYYY, cycleCode });
 
     res.setHeader(
       'Content-Type',

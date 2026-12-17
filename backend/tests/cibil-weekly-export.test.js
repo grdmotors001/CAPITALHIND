@@ -32,6 +32,8 @@ test('week 1 of Nov 2026: Date Reported 09-11-2026, later loan skipped, receipts
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(res.buf);
   const ws = wb.getWorksheet('Data Submission Form');
   assert.equal(ws.getCell('D6').value, '09112026');
+  assert.equal(ws.getCell('C6').value, 'W1');
+  assert.match(res.headers['Content-Disposition'], /filename="NB85090001_CONSUMER_09112026_\d{12}W1\.xlsx"/);
   assert.equal(ws.getRow(11).getCell(1).value, 'Cust 1');
   assert.equal(ws.getRow(12).getCell(1).value, null); // loan 2 opened 12-11, not in week 1
   const hdr = ws.getRow(10).values;

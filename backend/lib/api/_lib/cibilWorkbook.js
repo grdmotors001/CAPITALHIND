@@ -8,7 +8,7 @@
 import ExcelJS from 'exceljs';
 import { REPORTING_MEMBER, TUDF_COLUMNS } from './cibilExport.js';
 
-export function buildCibilWorkbook({ rows, asOnDateDDMMYYYY }) {
+export function buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId }) {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Data Submission Form');
 
@@ -38,7 +38,7 @@ export function buildCibilWorkbook({ rows, asOnDateDDMMYYYY }) {
 
   ws.getCell('A6').value = REPORTING_MEMBER.memberId;
   ws.getCell('B6').value = REPORTING_MEMBER.shortName;
-  ws.getCell('C6').value = REPORTING_MEMBER.cycleId;
+  ws.getCell('C6').value = cycleId || REPORTING_MEMBER.cycleId; // weekly files: W1 / W2 / W3 / ME
   ws.getCell('D6').value = asOnDateDDMMYYYY;
   ws.getCell('F6').value = REPORTING_MEMBER.authenticationMethod;
   ws.getCell('G6').value = '00000';

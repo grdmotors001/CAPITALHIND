@@ -168,11 +168,14 @@ export function buildTudfRows(applications, asOnDateDDMMYYYY, snapshots = null) 
   return rows;
 }
 
-export function buildExportFilename({ asOnDateDDMMYYYY, now = new Date() }) {
+export function buildExportFilename({ asOnDateDDMMYYYY, now = new Date(), cycleCode = null }) {
   const creationDate = ddmmyyyy(now);
   const hh = String(now.getHours()).padStart(2, '0');
   const min = String(now.getMinutes()).padStart(2, '0');
   const ss = String(now.getSeconds()).padStart(2, '0');
+  // Weekly files follow the name TransUnion files already use here:
+  // NB85090001_CONSUMER_<as-on DDMMYYYY>_<created DDMMYYYY><HHMM><W1|W2|W3|ME>.xlsx
+  if (cycleCode) return `${REPORTING_MEMBER.memberId}_CONSUMER_${asOnDateDDMMYYYY}_${creationDate}${hh}${min}${cycleCode}.xlsx`;
   // Matches the "<MemberID>-<Data type>-<cycle date>-<creation date>-<HHMMSS>" convention
   // from the CIBIL template's Instruction sheet, minus the words the sheet
   // says to avoid in production filenames (test, uat, etc.).
