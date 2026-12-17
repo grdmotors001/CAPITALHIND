@@ -3,6 +3,7 @@ import { compressImage } from '../../utils/imageCompress';
 
 const BASE = '/api/field-executive';
 
+export function getLoanStatement(id) { return apiGet(BASE, `loan-statement?loan_application_id=${id}`); }
 export function searchLoans(q) { return apiPost(BASE, 'search', { q }); }
 export function listAssignedVisits() { return apiGet(BASE, 'list-assigned'); }
 export function submitFieldInvestigation(payload) { return apiPost(BASE, 'submit-fi', payload); }

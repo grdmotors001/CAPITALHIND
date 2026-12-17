@@ -10,8 +10,10 @@ import route_documents_7 from '../lib/api/field-executive/documents.js';
 import route_upload_document_8 from '../lib/api/field-executive/upload-document.js';
 import route_loan_profile_9 from '../lib/api/field-executive/loan-profile.js';
 import route_search from '../lib/api/field-executive/search.js';
+import route_loan_statement from '../lib/api/field-executive/loan-statement.js';
 
 const routes = {
+  '/loan-statement': route_loan_statement,
   '/search': route_search,
   '/collect-cash': route_collect_cash_0,
   '/list-assigned': route_list_assigned_1,
