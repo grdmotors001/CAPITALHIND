@@ -14,7 +14,7 @@ export default async function handler(req, res) {
         id, application_no, loan_account_no, application_status,
         loan_amount_requested, tenure_months, vehicle_price, down_payment,
         submitted_at, created_at, physical_register_serial_no, approval_valid_until, approved_at, tvr_status,
-        interest_rate, sanction_date, do_no, vehicle_condition, hypothecation, hypothecation_master(hp_name), loan_type_master(loan_type_name),
+        interest_rate, sanction_date, do_no, vehicle_no, chassis_no, engine_no, vehicle_condition, hypothecation, hypothecation_master(hp_name), loan_type_master(loan_type_name),
         customer_profiles ( full_name, phone, email, address, city, state, pincode, pan, occupation, monthly_income ),
         vehicle_model_master ( model_name ),
         dealer_master ( dealer_name, state )
@@ -54,6 +54,7 @@ export default async function handler(req, res) {
       interest_rate: row.interest_rate ?? null, sanction_date: row.sanction_date || null, do_no: row.do_no || null,
       customer: row.customer_profiles || null,
       vehicle_model: row.vehicle_model_master?.model_name || null,
+      vehicle_no: row.vehicle_no || null, chassis_no: row.chassis_no || null, engine_no: row.engine_no || null,
       dealer_name: row.dealer_master?.dealer_name || null,
     }));
 

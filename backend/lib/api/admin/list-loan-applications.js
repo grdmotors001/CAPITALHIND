@@ -63,6 +63,8 @@ function applyTab(query, tab) {
       return open().or(`and(application_status.eq.fi_done,or(tvr_status.is.null,tvr_status.neq.verified)),and(application_status.eq.approved,tvr_status.in.(hold,failed),or(${valid}))`);
     case 'bill':
       return open().eq('application_status', 'approved').not('tvr_status', 'in', '(submitted,hold,failed)').or(valid);
+    case 'review':
+      return open().not('grd_billed_at', 'is', null).neq('application_status', 'rejected');
     case 'loan':
       return query.not('loan_account_no', 'is', null);
     case 'expired':
@@ -100,7 +102,7 @@ export default async function handler(req, res) {
     const searchIds = q ? await customerIdsMatching(supabase, q) : [];
 
     // Keep the list working even if the new columns (migration 0043 / 0044) are not in the DB yet.
-    const OPTIONAL_COLS = 'tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks, source,';
+    const OPTIONAL_COLS = 'grd_bill_no, grd_billed_at, tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks, source,';
     const buildQuery = (optionalCols) => {
       let query = supabase
         .from('loan_applications')
@@ -188,6 +190,8 @@ export default async function handler(req, res) {
         tvr_done_at: row.tvr_done_at ?? null,
         do_hold_remarks: row.do_hold_remarks ?? null,
         source: row.source ?? null,
+        grd_bill_no: row.grd_bill_no ?? null,
+        grd_billed_at: row.grd_billed_at ?? null,
         vehicle_model_id: row.vehicle_model_id ?? null,
         vehicle_price: row.vehicle_price ?? null,
         down_payment: row.down_payment ?? null,
@@ -212,7 +216,7 @@ export default async function handler(req, res) {
     let counts = null;
     if (pg.hasPage) {
       const head = () => supabase.from('loan_applications').select('id', { count: 'exact', head: true });
-      const keys = ['assign', 'pending', 'fe', 'do', 'hold', 'tvr', 'bill', 'loan', 'expired', 'rejected'];
+      const keys = ['assign', 'pending', 'fe', 'do', 'hold', 'tvr', 'bill', 'review', 'loan', 'expired', 'rejected'];
       const results = await Promise.all([
         ...keys.map((k) => applyTab(head(), k)),
         supabase.from('loan_applications')

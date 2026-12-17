@@ -92,6 +92,9 @@ export default function CreateLoan() {
       branch: stateFromPincode(app.customer?.pincode) || stateFromPincode(app.customer?.address) || app.customer?.state || app.dealer_state || '',
       case_type: app.vehicle_condition || '',
       hypothecation: app.hypothecation || '',
+      vehicle_no: app.vehicle_no || '',
+      chassis_no: app.chassis_no || '',
+      engine_no: app.engine_no || '',
     });
   }
 

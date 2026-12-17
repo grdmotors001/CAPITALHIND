@@ -39,6 +39,7 @@ const TABS = [
   ['hold','HOLD','Cases put on hold by DO'],
   ['tvr','AT TVR','TVR pending / hold / failed after FI'],
   ['bill','Approved','Approved, disbursement baaki'],
+  ['review','GRD REVIEW','GRD me bill ban gaya, loan open karna baaki'],
   ['loan','LOAN','Loans whose EMI has started (also in Loan Register)'],
   ['expired','Expired','Not disbursed within 30 days'],
   ['rejected','REJECTED','Rejected applications'],
@@ -128,6 +129,7 @@ export default function LoanApplications() {
     </div>}]:[]),
     ...(tab==='pending'?[{key:'workflow',label:'Workflow',render:a=><Workflow app={a}/>}]:[]),
     ...(['bill','loan'].includes(tab)?[{key:'approved_at',label:'Date of Approved',render:a=>fmt(a.approved_at)},{key:'do_approved_by',label:'DO Approved By',render:a=>a.do_approved_by_name||'—'}]:[]),
+    ...(tab==='review'?[{key:'grd_bill',label:'GRD Bill',locked:true,render:a=><><strong>{a.grd_bill_no||'—'}</strong><div className="muted">{fmt(a.grd_billed_at)}</div></>}]:[]),
     ...(tab==='hold'?[{key:'hold_remarks',label:'Hold Remark',render:a=>a.do_hold_remarks||'—'}]:[]),
     ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} days left`}</div>}</>:'—'}]),
     ...(['pending','do','hold','tvr','bill','loan'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">{a.loan_account_no?'—':'Pending'}</span>}}]:[]),
@@ -160,10 +162,10 @@ export default function LoanApplications() {
       {a.tvr_status!=='verified'&&<div className="muted">Mark TVR Positive first to approve</div>}
     </>}]:[]),
     ...(tab==='tvr'?[{key:'tvr_action',label:'Action',locked:true,render:a=>actionCell(a,[['positive','Positive',''],['negative','Negative','danger']])}]:[]),
-    ...(tab==='bill'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
+    ...(tab==='bill'||tab==='review'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
       ? <span className="muted">View only</span>
       : !['bill','ready'].includes(statusFor(a).key)
-        ? null
+        ? (tab==='review'?<span className="muted">Pehle approval / TVR poora karein ({statusFor(a).label})</span>:null)
         : a.tvr_status==='verified'
           ? <Link className="admin-btn small" to={`/app/admin/create-loan?application=${a.id}`}>Open / Start EMI</Link>
           // EMI cannot start without a positive TVR, so do the TVR right here.
