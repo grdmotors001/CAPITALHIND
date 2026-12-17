@@ -157,7 +157,6 @@ export default function LoanCases(){
  async function save(e){e.preventDefault();setSaving(true);setError('');try{await request('loan-cases',{method:'POST',body:editing});setMessage('Loan case updated.');setEditing(null);await load()}catch(e){setError(e.message)}finally{setSaving(false)}}
 
  const dt=(v)=>v?String(v).slice(0,10):'—';
- const [docsLoan,setDocsLoan]=useState(null);
  const EDIT_FIELDS=['vehicle_no','chassis_no','engine_no','ledger_no','file_no','file_record_no','hypothecation','do_no','branch','security_type','loan_product','case_type','priority','loan_amount_requested','vehicle_price','down_payment','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','loan_remarks'];
  const toEdit=(l)=>{const o={...l,customer_phone:l.customer_profiles?.phone??l.customer_phone??l.customer?.phone??'',customer_pan:l.customer_profiles?.pan??l.customer?.pan??'',loan_application_id:l.id,case_status:l.case_status||'active',loan_status:l.application_status||'sanctioned',cheques_qty:l.cheques_qty||0};EDIT_FIELDS.forEach(k=>{o[k]=l[k]??''});['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date'].forEach(k=>{o[k]=String(o[k]||'').slice(0,10)});return o};
  const editRow=(l)=>setEditing(toEdit(l));
@@ -200,7 +199,6 @@ export default function LoanCases(){
   {key:'repo',label:'Repo',render:l=>{const r=l.vehicle_repossessions?.[0];return r?<><span className="role-pill admin">{REPO_STATUS[r.resale_status]||'Hold'}</span><div className="muted">{dt(r.repo_date)}{r.repo_by?` · ${r.repo_by}`:''}</div></>:<span className="muted">—</span>}},
   {key:'repo_date',label:'Repo Date',defaultHidden:true,render:l=>dt(l.vehicle_repossessions?.[0]?.repo_date)},
   {key:'repo_by',label:'Repo By',defaultHidden:true,render:l=>l.vehicle_repossessions?.[0]?.repo_by||'—'},
-  {key:'actions',label:'Action',locked:true,render:l=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>editRow(l)}>Edit</button><button className="admin-btn small secondary" onClick={()=>setDocsLoan(l)}>Documents</button></div>},
  ];
  return <div className="admin-page">
    <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Click a Loan No. to see the complete details in the side panel and print them.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{width:340,maxWidth:'100%'}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button><Link className="admin-btn" to="/app/admin/create-loan">＋ Create Loan</Link><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
@@ -210,10 +208,6 @@ export default function LoanCases(){
    <PersonSearch onCase={no=>{setStatusFilter('');list.setQ(no||'');if(no)openByNo(no)}}/>
   <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns.map(c=>SORT_KEYS[c.key]?{...c,sortKey:SORT_KEYS[c.key]}:c)} sort={sort} onSort={onSort} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
-   {docsLoan&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setDocsLoan(null)}><section className="admin-modal large">
-     <div className="admin-modal-head"><div><h2>{docsLoan.loan_account_no}</h2><div className="muted">{docsLoan.customer_profiles?.full_name||''}</div></div><button type="button" className="admin-btn secondary" onClick={()=>setDocsLoan(null)}>✕ Close</button></div>
-     <LoanDocsPanel loanId={docsLoan.id} loadProfile={getLoanProfile} uploadDoc={uploadLoanProfileDocument} parties={['vehicle']}/>
-   </section></div>}
    {editing&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setEditing(null)}><section className="admin-modal loan-edit-modal">
     <div className="loan-edit-hero"><div className="admin-modal-head"><div><div className="admin-eyebrow">LOAN CASE · EDIT</div><h2>{editing.loan_account_no||editing.application_no||'Loan Case'}</h2><div className="muted">{editing.customer_profiles?.full_name||editing.customer_name||'Applicant'} {editing.customer_profiles?.phone||editing.customer_phone?` · ${editing.customer_profiles?.phone||editing.customer_phone}`:''}</div><div className="loan-edit-id">✎ Edit existing loan record</div></div><button type="button" className="admin-btn secondary" aria-label="Close" onClick={()=>setEditing(null)}>✕</button></div></div>
     <form className="loan-edit-body" onSubmit={save}>
@@ -308,6 +302,7 @@ export default function LoanCases(){
            {ledgerExtras.expenses.map(x=><div key={x.id} style={{display:'flex',justifyContent:'space-between',padding:'7px 0',borderTop:'1px solid var(--line)'}}><span>Expense · {x.expense_master?.expense_name||'Expense'} <small className="muted">{x.expense_date}</small></span><b>{money(x.amount)}</b></div>)}
          </div>:<div className="muted" style={{marginTop:10}}>No charges or expenses added yet.</div>}
        </div>
+       <div style={{marginTop:12,padding:14,borderRadius:10,background:'var(--bg)',border:'1px solid var(--line)'}}><strong>Documents</strong><div style={{marginTop:10}}><LoanDocsPanel loanId={preview.loan.id} loadProfile={getLoanProfile} uploadDoc={uploadLoanProfileDocument} parties={['vehicle']}/></div></div>
        <div style={{display:'flex',gap:10,marginTop:22}}><button className="admin-btn" disabled={previewLoading} onClick={()=>printLoanDetail(preview.loan,preview.receipts,ledgerExtras)}>🖨 Print Loan Detail / PDF</button><button className="admin-btn secondary" onClick={()=>setEditing(toEdit(preview.loan))}>Edit Case</button></div>
      </aside>
    </div>}
