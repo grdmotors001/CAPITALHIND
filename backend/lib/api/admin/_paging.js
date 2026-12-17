@@ -20,3 +20,13 @@ export async function customerIdsMatching(supabase, q) {
     .limit(500);
   return (data || []).map((r) => r.id);
 }
+
+// dealer ids whose name / code matches the search text (so loans can be found by dealer)
+export async function dealerIdsMatching(supabase, q) {
+  const { data } = await supabase
+    .from('dealer_master')
+    .select('id')
+    .or(`dealer_name.ilike.%${q}%,dealer_code.ilike.%${q}%`)
+    .limit(200);
+  return (data || []).map((r) => r.id);
+}

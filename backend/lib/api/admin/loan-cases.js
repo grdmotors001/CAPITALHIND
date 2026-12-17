@@ -1,7 +1,7 @@
 // GET/POST /api/admin/loan-cases — manage active/suit-filed/seized case status and loan-entry fields.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
-import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
+import { parsePaging, cleanSearch, customerIdsMatching, dealerIdsMatching } from './_paging.js';
 // Allowed columns for header sorting.
 const SORTABLE=new Set(['loan_account_no','vehicle_no','chassis_no','ledger_no','file_no','cheques_qty','hypothecation','do_no','loan_amount_requested','principal_amount','interest_rate','interest_amount','emi_amount','emi_no','tenure_months','application_status','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approved_at','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','case_status']);
 export default async function handler(req,res){
@@ -30,6 +30,7 @@ export default async function handler(req,res){
    const sourceRaw=String(req.query?.source||'').toLowerCase();
    const sourceFilter=['salaryking','grd','manual'].includes(sourceRaw)?sourceRaw:'';
    const ids=q?await customerIdsMatching(s,q):[];
+   const dealerIds=q?await dealerIdsMatching(s,q):[];
    const repoOnly=String(req.query?.repo||'')==='1';
    const build=(cols)=>{
     if(repoOnly)cols=cols.replace('vehicle_repossessions(','vehicle_repossessions!inner(');
@@ -39,6 +40,7 @@ export default async function handler(req,res){
     if(q){
      const parts=[`loan_account_no.ilike.%${q}%`,`application_no.ilike.%${q}%`,`vehicle_no.ilike.%${q}%`,`ledger_no.ilike.%${q}%`,`chassis_no.ilike.%${q}%`];
      if(ids.length)parts.push(`customer_id.in.(${ids.join(',')})`);
+     if(dealerIds.length)parts.push(`dealer_id.in.(${dealerIds.join(',')})`);
      query=query.or(parts.join(','));
     }
     const sort=String(req.query?.sort||'');

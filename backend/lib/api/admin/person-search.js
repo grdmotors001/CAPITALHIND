@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       const cases = new Map();
       for (const r of g) {
         for (const l of loans.filter((x) => (r.role === 'B' ? x.customer_id === r.id : x.id === r.loan_application_id))) {
-          cases.set(`${l.id}${r.role}`, { role: r.role, application_no: l.application_no, loan_account_no: l.loan_account_no,
+          cases.set(`${l.id}${r.role}`, { loan_id: l.id, role: r.role, application_no: l.application_no, loan_account_no: l.loan_account_no,
             status: l.case_status || l.application_status });
         }
       }
@@ -71,7 +71,7 @@ export default async function handler(req, res) {
       const latest = [...g].sort((a, b) => Number(a.role === 'G') - Number(b.role === 'G') || b.id - a.id);
       const pick = (k) => latest.map((r) => r[k]).find(Boolean) || '';
       const kyc = Object.fromEntries(['full_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'].map((k) => [k, pick(k)]));
-      return { kyc, aadhaar_masked: pick('aadhaar_masked'), cases: [...cases.values()] };
+      return { kyc, aadhaar_masked: pick('aadhaar_masked'), records: g.map((r) => ({ role: r.role, id: r.id })), cases: [...cases.values()] };
     });
     return res.status(200).json({ success: true, persons });
   } catch (e) {

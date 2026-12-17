@@ -208,6 +208,10 @@ export function createAdminLoanApplication(payload) {
   return usersRequest('create-loan-application', { method: 'POST', body: payload });
 }
 
+export function updatePerson(records, fields) {
+  return usersRequest('update-person', { method: 'POST', body: { records, fields } });
+}
+
 export function searchPerson(q) {
   return usersRequest('person-search', { method: 'POST', body: { q } });
 }
