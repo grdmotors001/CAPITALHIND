@@ -7,6 +7,7 @@ export default async function handler(req,res){
   const session=requireAdminAuth(req,res); if(!session)return;
   try{
     const supabase=getSupabase();
+    const one=Number(req.query?.loan_application_id)||0; // ek loan ka poora data (500 ki limit se bahar wale bhi)
     const {data,error}=await supabase.from('loan_applications').select(`
       id, application_no, loan_account_no, application_status, loan_amount_requested, tenure_months,
       vehicle_price, down_payment, created_at, approved_at, approval_valid_until, disbursement_date, disbursed_amount,
@@ -16,7 +17,7 @@ export default async function handler(req,res){
       customer_profiles(full_name,phone,email,dob,gender,pan,aadhaar_masked,address,city,state,pincode,occupation,monthly_income,ownership_status,landmark,electricity_ca_no),
       dealer_master(dealer_name,dealer_code),
       vehicle_model_master(model_name,vehicle_type,ex_showroom_price,oem_id)
-    `).not('loan_account_no','is',null).order('created_at',{ascending:false}).limit(500);
+    `).match(one?{id:one}:{}).not('loan_account_no','is',null).order('created_at',{ascending:false}).limit(500);
     if(error){console.error('[admin/receipt-loans]',error.message);return sendError(res,500,'Could not load loans for receipt entry.');}
 
     const rows=data||[];

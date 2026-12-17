@@ -39,7 +39,7 @@ export default function LoanCases(){
  const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter,sort:sort.key,dir:sort.dir});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter,sort.key,sort.dir]});
  // Party Master se aaye to ?q= wala loan search ho.
  const [params]=useSearchParams();
- useEffect(()=>{const q=params.get('q');if(q)list.setQ(q)},[params]); // eslint-disable-line react-hooks/exhaustive-deps
+ useEffect(()=>{const q=params.get('q');if(q){list.setQ(q);openByNo(q)}},[params]); // eslint-disable-line react-hooks/exhaustive-deps
  const loans=list.rows, loading=list.loading;
  const load=()=>{loadCounts();return list.reload()};
  const totalAll=Object.entries(counts).filter(([k])=>!k.startsWith('src:')).reduce((n,[,c])=>n+c,0);
@@ -81,16 +81,24 @@ export default function LoanCases(){
  async function openPreview(row){
    setPreview({loan:row,receipts:[]});setPreviewLoading(true);setError('');
    try{
-     const [ld,rd,led]=await Promise.all([listReceiptLoans(),listReceipts(),request(`loan-ledger?loan_application_id=${encodeURIComponent(row.id)}`)]);
+     const [ld,rd,led]=await Promise.all([listReceiptLoans(row.id),listReceipts(row.id),request(`loan-ledger?loan_application_id=${encodeURIComponent(row.id)}`)]);
      const loan=(ld.loans||[]).find(x=>String(x.id)===String(row.id))||row;
      const receipts=(rd.receipts||[]).filter(r=>String(r.loan_application_id)===String(row.id));
      setPreview({loan,receipts});
      setLedgerExtras(toExtras(led));
    }catch(e){setPreview({loan:row,receipts:[]});setError(e.message)}finally{setPreviewLoading(false)}
  }
+ // Search dropdown se: loan dhoondh kar seedha detail + ledger panel kholo.
+ async function openByNo(no){
+   try{
+     const d=await listLoanCasesPaged({page:1,limit:25,q:no});
+     const row=(d.loans||[]).find(l=>l.loan_account_no===no||l.application_no===no);
+     if(row) await openPreview(row); else setError(`${no} ka loan account abhi nahi bana (sirf application hai).`);
+   }catch(e){setError(e.message)}
+ }
  async function reloadLedger(){
    const led=await request(`loan-ledger?loan_application_id=${encodeURIComponent(preview.loan.id)}`); setLedgerExtras(toExtras(led));
-   const rd=await listReceipts(); setPreview(p=>p&&({...p,receipts:(rd.receipts||[]).filter(r=>String(r.loan_application_id)===String(p.loan.id))}));
+   const rd=await listReceipts(preview.loan.id); setPreview(p=>p&&({...p,receipts:(rd.receipts||[]).filter(r=>String(r.loan_application_id)===String(p.loan.id))}));
  }
  async function addCharge(e){
    e.preventDefault(); if(!preview) return; setChargeSaving(true); setError(''); setMessage('');
@@ -170,7 +178,7 @@ export default function LoanCases(){
    {tabSlot&&createPortal(<nav className="admin-subnav" aria-label="Loan status">{statusTabs.map(([v,t,n])=><a key={v||'all'} href="#loan-status" className={statusFilter===v?'active':''} aria-current={statusFilter===v?'page':undefined} onClick={e=>{e.preventDefault();setStatusFilter(v)}}>{t}<span style={{marginLeft:6,opacity:.8,fontWeight:700}}>{n}</span></a>)}</nav>,tabSlot)}
    {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
-   <PersonSearch onCase={no=>{setStatusFilter('');list.setQ(no||'')}}/>
+   <PersonSearch onCase={no=>{setStatusFilter('');list.setQ(no||'');if(no)openByNo(no)}}/>
   <section className="admin-card staff-list-card"><DataTable storageKey="chfpl:cols:loan-cases" columns={columns.map(c=>SORT_KEYS[c.key]?{...c,sortKey:SORT_KEYS[c.key]}:c)} sort={sort} onSort={onSort} rows={loans} loading={loading} page={list.page} totalPages={list.totalPages} total={list.total} limit={list.limit} setPage={list.setPage} setLimit={list.setLimit} emptyText="No created loan accounts yet."/>
    </section>
    {docsLoan&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&setDocsLoan(null)}><section className="admin-modal large">

@@ -250,8 +250,9 @@ export function getLoanDocuments(id) { return usersRequest(`documents?loan_appli
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function getLoanLedger(loanId) { return usersRequest(`loan-ledger?loan_application_id=${encodeURIComponent(loanId)}`); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }
-export function listReceiptLoans() { return usersRequest('receipt-loans'); }
-export function listReceipts() { return usersRequest('receipts'); }
+const oneLoan = (id) => (id ? `?loan_application_id=${encodeURIComponent(id)}` : '');
+export function listReceiptLoans(loanId) { return usersRequest(`receipt-loans${oneLoan(loanId)}`); }
+export function listReceipts(loanId) { return usersRequest(`receipts${oneLoan(loanId)}`); }
 export function listBankAccounts() { return usersRequest('bank-accounts'); }
 export function saveBankAccount(payload) { return usersRequest('bank-accounts', { method: payload.id ? 'PUT' : 'POST', body: payload }); }
 export function getBankBook({ bankId, from, to } = {}) {
