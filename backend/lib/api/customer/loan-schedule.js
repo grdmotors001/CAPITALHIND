@@ -37,7 +37,9 @@ export default async function handler(req, res) {
       if (ee) { console.error('[customer/loan-schedule]', ee.message); return sendError(res, 500, 'Could not load schedule.'); }
       for (const e of emi || []) (byLoan[e.loan_application_id] ||= []).push(e);
     }
-    return res.status(200).json({ success: true, loans: (loans || []).map(({ loan_receipts, ...l }) => ({ ...l, emi: allocateReceipts(byLoan[l.id] || [], sumReceipts(loan_receipts)) })) });
+    let penal_rate_per_day = null;
+    try { const { data: cfg } = await s.from('risk_config').select('penal_interest_rate_per_day').eq('id', 1).maybeSingle(); if (cfg?.penal_interest_rate_per_day != null) penal_rate_per_day = Number(cfg.penal_interest_rate_per_day); } catch (e) { console.warn('[customer/loan-schedule] risk_config:', e.message); }
+    return res.status(200).json({ success: true, penal_rate_per_day, loans: (loans || []).map(({ loan_receipts, ...l }) => ({ ...l, emi: allocateReceipts(byLoan[l.id] || [], sumReceipts(loan_receipts)) })) });
   } catch (e) {
     console.error('[customer/loan-schedule]', e);
     return sendError(res, 500, 'Could not load schedule.');

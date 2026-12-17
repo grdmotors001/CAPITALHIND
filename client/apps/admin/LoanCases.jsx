@@ -55,7 +55,7 @@ export default function LoanCases(){
  const CHARGE_TYPES=[['notice','Notice'],['legal_notice','Legal Notice'],['bounce','Bank Bounce'],['bank_charge','Bank Charge'],['visit','Visit Charge'],['noc','NOC Charges'],['other','Other']];
  const blankCharge=()=>({charge_type:'notice',amount:'',date:new Date().toISOString().slice(0,10),emi_no:'',remarks:''});
  const [chargeOpen,setChargeOpen]=useState(false),[chargeForm,setChargeForm]=useState(blankCharge()),[chargeSaving,setChargeSaving]=useState(false),[chargeEditId,setChargeEditId]=useState(null);
- const toExtras=led=>({expenses:led.expenses||[],charges:led.charges||[],people:led.people||{},summary:led.summary||null,bounce_charge_flat:led.bounce_charge_flat??null});
+ const toExtras=led=>({expenses:led.expenses||[],charges:led.charges||[],people:led.people||{},summary:led.summary||null,bounce_charge_flat:led.bounce_charge_flat??null,penal_rate_per_day:led.penal_rate_per_day??null,emi:led.emi||[]});
  const [importing,setImporting]=useState(false),[importResult,setImportResult]=useState(null);
  // Header tabs: All + only the Loan Statuses that have at least one case (Running, Theft, Legal...).
  const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);

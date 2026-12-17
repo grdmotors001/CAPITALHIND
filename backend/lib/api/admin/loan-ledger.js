@@ -1,5 +1,6 @@
 // GET/POST /api/admin/loan-ledger — loan ledger extras: expenses + incidental charges (NOC, bounce, notice, legal notice, bank charge...).
 // POST entry_type: expense | charge | noc_charge (legacy) | edit_charge | waive_charge | restore_charge
+import { allocateReceipts, sumReceipts } from '../_lib/emiAllocation.js';
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { CHARGE_TYPES, chargeTotals } from '../_lib/charges.js';
@@ -47,15 +48,20 @@ export default async function handler(req, res) {
       if (cErr) { console.warn('[admin/loan-ledger] charges (new columns):', cErr.message); ({ data: charges, error: cErr } = await chargeQuery(CHARGE_COLS_LEGACY)); }
       if (eErr || cErr) { console.error('[admin/loan-ledger] load', (eErr || cErr).message); return sendError(res, 500, 'Could not load loan ledger entries.'); }
       const people = Number.isInteger(loanId) ? await loanPeople(s, loanId) : null;
-      let summary = null, bounce_charge_flat = null;
+      let summary = null, bounce_charge_flat = null, penal_rate_per_day = null, emi = [];
       if (Number.isInteger(loanId)) {
         const { data: crec, error: crErr } = await s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', loanId).eq('applies_to', 'charges');
         if (crErr) console.warn('[admin/loan-ledger] charge receipts (applies_to missing? run migration 0060):', crErr.message);
         summary = chargeTotals(charges, crErr ? [] : crec);
-        const { data: cfg } = await s.from('risk_config').select('bounce_charge_flat').eq('id', 1).maybeSingle();
+        const { data: cfg } = await s.from('risk_config').select('bounce_charge_flat, penal_interest_rate_per_day').eq('id', 1).maybeSingle();
         bounce_charge_flat = cfg?.bounce_charge_flat != null ? Number(cfg.bounce_charge_flat) : null;
+        penal_rate_per_day = cfg?.penal_interest_rate_per_day != null ? Number(cfg.penal_interest_rate_per_day) : null;
+        try {
+          const [{ data: sched }, { data: allRec }] = await Promise.all([s.from('emi_schedule').select('emi_no, due_date, emi_amount, paid_amount').eq('loan_application_id', loanId).order('emi_no', { ascending: true }), s.from('loan_receipts').select('amount, applies_to').eq('loan_application_id', loanId)]);
+          emi = allocateReceipts(sched || [], sumReceipts(allRec));
+        } catch (e) { console.warn('[admin/loan-ledger] emi for OD:', e.message); }
       }
-      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [], people, summary, bounce_charge_flat, charge_types: CHARGE_TYPES });
+      return res.status(200).json({ success: true, expenses: expenses || [], charges: charges || [], people, summary, bounce_charge_flat, penal_rate_per_day, emi, charge_types: CHARGE_TYPES });
     }
     if (req.method !== 'POST') return sendError(res, 405, 'Method not allowed');
     const b = req.body || {};
