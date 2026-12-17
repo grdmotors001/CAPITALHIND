@@ -2,6 +2,8 @@ import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { buildTudfRows, buildExportFilename } from '../_lib/cibilExport.js';
 import { buildCibilWorkbook } from '../_lib/cibilWorkbook.js';
+import { fetchByIds } from '../_lib/fetchAllRows.js';
+import { weekAsOnDate, openedOn, computeSnapshot } from '../_lib/cibilSnapshot.js';
 
 // Applications in these statuses are considered "live" loan accounts worth
 // reporting to the bureau. Adjust to match your actual reporting policy.
@@ -24,7 +26,16 @@ export default async function handler(req, res) {
   if (!admin) return;
 
   try {
-    const { asOnDate, dealerId } = req.body || {};
+    const { asOnDate: rawAsOn, dealerId, month, week } = req.body || {};
+
+    // Weekly mode: { month: 'YYYY-MM', week: 1..4 } -> Date Reported = last day of that week's range
+    // (1-9, 10-16, 17-23, 24-month end). Figures are rebuilt "as on" that date.
+    const weekly = month !== undefined || week !== undefined;
+    let asOnDate = rawAsOn;
+    if (weekly) {
+      asOnDate = weekAsOnDate(month, week);
+      if (!asOnDate) return sendError(res, 422, 'month (YYYY-MM) and week (1-4) are required');
+    }
 
     if (!asOnDate) {
       return sendError(res, 422, 'asOnDate is required (the date this export is "as on")');
@@ -44,7 +55,7 @@ export default async function handler(req, res) {
         .from('loan_applications')
         .select(
           `
-          id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status,
+          id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status, disbursement_date, case_status,
           customer:customer_profiles(full_name, dob, gender, pan, aadhaar_enc, phone, email, address, pincode, occupation, monthly_income),
           dealer:dealer_master(dealer_name, dealer_code),
           guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_enc)
@@ -63,12 +74,35 @@ export default async function handler(req, res) {
       if (!data || data.length < 1000) break;
     }
 
-    if (!applications || applications.length === 0) {
+    // Weekly mode: only loans already open on asOnDate, and not written off.
+    let reportable = applications;
+    let snapshots = null;
+    if (weekly) {
+      const asOn = asOnDate.length === 8 ? `${asOnDate.slice(4)}-${asOnDate.slice(2, 4)}-${asOnDate.slice(0, 2)}` : asOnDate;
+      reportable = applications.filter((a) => a.case_status !== 'written_off' && openedOn(a) && openedOn(a) <= asOn);
+    }
+
+    if (!reportable || reportable.length === 0) {
       return sendError(res, 404, 'No reportable loan applications found for export.');
     }
 
-    console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', applications.length);
-    const rows = buildTudfRows(applications, asOnDateDDMMYYYY);
+    if (weekly) {
+      const ids = reportable.map((a) => a.id);
+      const emis = await fetchByIds(ids, (c) => supabase.from('emi_schedule')
+        .select('loan_application_id, emi_no, due_date, emi_amount, principal_amount, paid_amount, paid_date').in('loan_application_id', c).order('id'));
+      const receipts = await fetchByIds(ids, (c) => supabase.from('loan_receipts')
+        .select('loan_application_id, receipt_date, amount, applies_to').in('loan_application_id', c).lte('receipt_date', asOnDate).order('id'));
+      const emisBy = new Map();
+      const recBy = new Map();
+      emis.forEach((e) => { (emisBy.get(e.loan_application_id) || emisBy.set(e.loan_application_id, []).get(e.loan_application_id)).push(e); });
+      receipts.forEach((r) => { (recBy.get(r.loan_application_id) || recBy.set(r.loan_application_id, []).get(r.loan_application_id)).push(r); });
+      snapshots = new Map(reportable.map((a) => [a.id, computeSnapshot({ asOn: asOnDate, emis: emisBy.get(a.id), receipts: recBy.get(a.id) })]));
+      const noSchedule = [...snapshots.values()].filter((x) => !x.hasSchedule).length;
+      if (noSchedule) res.setHeader('X-Cibil-No-Schedule', String(noSchedule));
+    }
+
+    console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', reportable.length);
+    const rows = buildTudfRows(reportable, asOnDateDDMMYYYY, snapshots);
     const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY });
     const buffer = await workbook.xlsx.writeBuffer();
     const filename = buildExportFilename({ asOnDateDDMMYYYY });

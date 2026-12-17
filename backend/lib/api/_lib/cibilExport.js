@@ -80,7 +80,7 @@ function genderCode(gender) {
 // One row per person on the loan (primary applicant, then each guarantor),
 // same shape the reference file uses (one TL/account row per person sharing
 // the account number).
-function buildRow({ person, isGuarantor, application, dealer, asOnDateDDMMYYYY }) {
+function buildRow({ person, isGuarantor, application, dealer, asOnDateDDMMYYYY, snapshot }) {
   const row = {};
   row['Consumer Name'] = person.full_name || '';
   row['Date of Birth'] = ddmmyyyy(person.dob);
@@ -100,15 +100,22 @@ function buildRow({ person, isGuarantor, application, dealer, asOnDateDDMMYYYY }
     ? FIXED_DEFAULTS.ownershipIndicatorGuarantor
     : FIXED_DEFAULTS.ownershipIndicatorPrimary;
 
-  row['Date Opened/Disbursed'] = ddmmyyyy(application.submitted_at || application.created_at);
+  row['Date Opened/Disbursed'] = ddmmyyyy(application.disbursement_date || application.submitted_at || application.created_at);
   row['Date Reported'] = asOnDateDDMMYYYY;
   row['High Credit/Sanctioned Amt'] = application.loan_amount_requested ?? '';
-  // No repayment-tracking table exists yet (see module header note) — best
-  // available proxy for an unpaid, freshly-disbursed loan is the sanctioned
-  // amount itself. Revisit once real repayment data exists.
-  row['Current  Balance'] = application.loan_amount_requested ?? '';
-  row['Amt Overdue'] = 0;
-  row['No of Days Past Due'] = 0;
+  if (snapshot && snapshot.hasSchedule) {
+    // Weekly point-in-time file: real figures as on the Date Reported.
+    row['Current  Balance'] = snapshot.currentBalance;
+    row['Amt Overdue'] = snapshot.amtOverdue;
+    row['No of Days Past Due'] = snapshot.dpd;
+    row['Date of Last Payment'] = ddmmyyyy(snapshot.lastPaymentDate);
+    row['Date Closed'] = ddmmyyyy(snapshot.closedDate);
+  } else {
+    // No repayment data available (legacy export, or loan without an EMI schedule).
+    row['Current  Balance'] = application.loan_amount_requested ?? '';
+    row['Amt Overdue'] = 0;
+    row['No of Days Past Due'] = 0;
+  }
 
   row['Occupation Code'] = person.occupation || '';
   row['Income'] = person.monthly_income ?? '';
@@ -120,11 +127,12 @@ function buildRow({ person, isGuarantor, application, dealer, asOnDateDDMMYYYY }
 // caller's Supabase select) with its `customer_profiles` row (as
 // `.customer`), `dealer_master` row (as `.dealer`), and array of
 // `guarantor_details` (as `.guarantors`).
-export function buildTudfRows(applications, asOnDateDDMMYYYY) {
+export function buildTudfRows(applications, asOnDateDDMMYYYY, snapshots = null) {
   const rows = [];
   for (const application of applications) {
     const customer = application.customer || {};
     const dealer = application.dealer || {};
+    const snapshot = snapshots ? snapshots.get(application.id) : null;
 
     rows.push(
       buildRow({
@@ -133,6 +141,7 @@ export function buildTudfRows(applications, asOnDateDDMMYYYY) {
         application,
         dealer,
         asOnDateDDMMYYYY,
+        snapshot,
       })
     );
 
@@ -151,6 +160,7 @@ export function buildTudfRows(applications, asOnDateDDMMYYYY) {
           application,
           dealer,
           asOnDateDDMMYYYY,
+          snapshot,
         })
       );
     }
