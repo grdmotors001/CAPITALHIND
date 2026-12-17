@@ -11,8 +11,8 @@ export function printLoanDetail(loan, loanReceipts = [], ledgerExtras = {}){
   const charges=allCharges.map(r=>({date:fmtDate(r.charge_date||r.created_at),receipt:CHG_LABEL[r.charge_type]||'CHARGE',details:`${String(r.charge_name||'Charge').toUpperCase()}${r.emi_no?` · EMI ${r.emi_no}`:''}${r.remarks?` · ${r.remarks}`:''}`,debit:Number(r.amount||0),credit:null,sort:new Date(r.charge_date||r.created_at||0).getTime()}));
   const waivers=allCharges.filter(r=>r.status==='waived').map(r=>({date:fmtDate(r.waived_at||r.charge_date),receipt:'WAIVER',details:`WAIVED · ${String(r.charge_name||'Charge').toUpperCase()}${r.waive_reason?` · ${r.waive_reason}`:''}`,debit:null,credit:Number(r.amount||0),sort:new Date(r.waived_at||r.charge_date||0).getTime()+1}));
   const receipts=(loanReceipts||[]).map(r=>({date:fmtDate(r.receipt_date||r.created_at),receipt:r.receipt_no||'—',details:`${r.applies_to==='charges'?'CHARGES PAYMENT · ':''}${String(r.payment_mode||'').toUpperCase()}${r.reference_no?` · ${r.reference_no}`:''}${r.remarks?` · ${r.remarks}`:''}`,debit:null,credit:Number(r.amount||0),sort:new Date(r.receipt_date||r.created_at||0).getTime()}));
-  let balance=totalLoan;
-  const ledger=[{date:fmtDate(loan.approved_at||loan.created_at),receipt:'—',details:'LOAN SANCTIONED',debit:totalLoan,credit:null,balance:totalLoan,sort:new Date(loan.approved_at||loan.created_at||0).getTime()},...expenses,...charges,...waivers,...receipts].sort((a,b)=>a.sort-b.sort);
+  let balance=0;
+  const ledger=[{date:fmtDate(loan.disbursement_date||loan.approved_at||loan.created_at),receipt:'—',details:'LOAN SANCTIONED',debit:totalLoan,credit:null,balance:totalLoan,sort:-Infinity},...expenses,...charges,...waivers,...receipts].sort((a,b)=>a.sort-b.sort);
   ledger.forEach(r=>{balance=balance+Number(r.debit||0)-Number(r.credit||0);r.balance=Math.max(0,balance);});
   const totalExpenses=expenses.reduce((n,r)=>n+Number(r.debit||0),0);
   const totalCharges=allCharges.filter(r=>r.status!=='waived').reduce((n,r)=>n+Number(r.amount||0),0);
