@@ -58,29 +58,29 @@ export default function CustomerLogin() {
     setError('');
     setInfo('');
     if (!/^[6-9]\d{9}$/.test(phone)) {
-      setError('Valid 10-digit mobile number daalein.');
+      setError('Please enter a valid 10-digit mobile number.');
       return;
     }
     if (!vehicle.trim() && !pan) {
-      setError('Vehicle number ya PAN number mein se koi ek daalein.');
+      setError('Please enter either the vehicle number or the PAN number.');
       return;
     }
     if (pan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) {
-      setError('Valid PAN number daalein (e.g. ABCDE1234F).');
+      setError('Please enter a valid PAN number (e.g. ABCDE1234F).');
       return;
     }
     if (step === 'phone' && !captchaRef.current?.validate()) {
-      setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
+      setError('Captcha is wrong. Enter the correct answer to the new captcha.');
       return;
     }
     setLoading(true);
     try {
       const res = await requestCustomerOtp(phone, vehicle, pan);
-      setInfo(res.message || 'OTP bhej diya gaya hai.');
+      setInfo(res.message || 'OTP has been sent.');
       setStep('code');
       setResendIn(RESEND_SECONDS);
     } catch (err) {
-      setError(err.message || 'OTP bhejne mein dikkat hui.');
+      setError(err.message || 'There was a problem sending the OTP.');
     } finally {
       setLoading(false);
     }
@@ -90,7 +90,7 @@ export default function CustomerLogin() {
     e.preventDefault();
     setError('');
     if (code.length !== 6) {
-      setError('6-digit OTP daalein.');
+      setError('Enter the 6-digit OTP.');
       return;
     }
     setLoading(true);
@@ -98,7 +98,7 @@ export default function CustomerLogin() {
       const res = await verifyCustomerOtp(phone, code);
       afterLogin(res.role, res.user);
     } catch (err) {
-      setError(err.message || 'OTP verify nahi hua.');
+      setError(err.message || 'OTP could not be verified.');
     } finally {
       setLoading(false);
     }
@@ -130,7 +130,7 @@ export default function CustomerLogin() {
           <h1>
             Welcome <span className="accent">Back!</span>
           </h1>
-          <p className="subtitle">Mobile number aur vehicle number ya PAN (koi ek) daalein — phir WhatsApp OTP se login karein.</p>
+          <p className="subtitle">Enter the mobile number and the vehicle number or PAN (either one) — then log in with a WhatsApp OTP.</p>
           <div className="login-divider" />
 
           {pinStage ? (
@@ -168,7 +168,7 @@ export default function CustomerLogin() {
                       autoComplete="off"
                     />
                   </div>
-                  <label htmlFor="c-pan">PAN number <span style={{fontWeight:400,opacity:.7}}>(vehicle ya PAN — koi ek bhi chalega)</span></label>
+                  <label htmlFor="c-pan">PAN number <span style={{fontWeight:400,opacity:.7}}>(vehicle or PAN — either one works)</span></label>
                   <div className="login-field">
                     <span className="icon">🪪</span>
                     <input
@@ -215,9 +215,9 @@ export default function CustomerLogin() {
                 </form>
               )}
 
-              <p className="hint">Mobile number zaroori hai, saath me vehicle number ya PAN (koi ek) loan record se match hona chahiye.</p>
+              <p className="hint">Mobile number is required, and the vehicle number or PAN (either one) must match the loan record.</p>
               <p className="login-footnote">
-                Staff / Dealer? <a href="/login">Yahan login karein</a>
+                Staff / Dealer? <a href="/login">Log in here</a>
               </p>
             </>
           )}

@@ -22,7 +22,7 @@ export default async function handler(req, res) {
     const approved = () => supabase.from('loan_applications').select(columns).eq('application_status', 'approved');
     let { data, error } = await approved().order('created_at', { ascending: false }).limit(200);
 
-    // List sirf latest 200 ki hai; jo case khola gaya hai wo purana ho to alag se jodo.
+    // The list has only the latest 200; if the opened case is older, add it separately.
     const id = Number(req.query?.id);
     if (!error && Number.isInteger(id) && id > 0 && !(data || []).some((r) => r.id === id)) {
       const one = await approved().eq('id', id);

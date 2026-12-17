@@ -71,7 +71,7 @@ export default async function handler(req, res) {
     if (!src) return sendError(res, 404, 'Source dealer not found.');
     if (src.grd_dealer_id) {
       const live = mapGrdDealers(await fetchGrdMasters()).map((d) => String(d.grd_dealer_id));
-      if (!live.length || live.includes(String(src.grd_dealer_id))) return sendError(res, 409, 'Ye dealer GRD me abhi maujood hai — pehle GRD me merge karein.');
+      if (!live.length || live.includes(String(src.grd_dealer_id))) return sendError(res, 409, 'This dealer still exists in GRD — merge it in GRD first.');
     }
     if (String(src.dealer_code || '').toUpperCase() === 'GRD-FACTORY') return sendError(res, 409, 'GRD Factory cannot be merged.');
 
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
     } else if (req.body?.target_id) {
       const { data } = await s.from('dealer_master').select('id,dealer_name,dealer_code,grd_dealer_id').eq('id', Number(req.body.target_id)).maybeSingle();
       // Only another import dealer can be picked this way; GRD dealers are chosen by target_grd_dealer_id.
-      if (data?.grd_dealer_id || String(data?.dealer_code || '').toUpperCase() === 'GRD-FACTORY') return sendError(res, 409, 'Target import dealer hona chahiye.');
+      if (data?.grd_dealer_id || String(data?.dealer_code || '').toUpperCase() === 'GRD-FACTORY') return sendError(res, 409, 'Target must be an import dealer.');
       target = data;
     }
     if (!target?.id) return sendError(res, 422, 'Target dealer is required.');

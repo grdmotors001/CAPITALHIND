@@ -40,13 +40,13 @@ export async function writeWorkbook(report, filePath) {
 
   const recCols = [
     ['Source', 'source', 22], ['Source ID', 'source_id', 10], ['Role', 'role', 13],
-    ['Naam', 'name', 26], ['PAN', 'pan', 13], ['Aadhaar', 'aadhaar', 16], ['Mobile', 'mobile', 13],
+    ['Name', 'name', 26], ['PAN', 'pan', 13], ['Aadhaar', 'aadhaar', 16], ['Mobile', 'mobile', 13],
     ['Address', 'address', 40], ['Applications', 'applications', 28],
   ];
 
-  // 1. Auto-merge (aapko kuch karna nahi, bas ek nazar)
+  // 1. Auto-merge (nothing for you to do, just a quick look)
   sheet(wb, 'Auto_Merge', [
-    ['Cluster', 'id', 9], ['Status', 'status', 12], ['Naam', 'name', 26], ['PAN', 'pan', 13],
+    ['Cluster', 'id', 9], ['Status', 'status', 12], ['Name', 'name', 26], ['PAN', 'pan', 13],
     ['Aadhaar', 'aadhaar', 16], ['Records', 'n', 9], ['Roles', 'roles', 24],
     ['KYC versions', 'kyc', 12], ['Applications', 'apps', 40],
   ], clusters.filter((c) => ['AUTO_MERGE', 'SINGLE'].includes(c.status)).map((c) => ({
@@ -61,7 +61,7 @@ export async function writeWorkbook(report, filePath) {
     apps: [...new Set(c.links.map((l) => l.application_no))].join(', '),
   })));
 
-  // 2. Review: conflict + naam mismatch. Har record ki ek row, saath me Decision dropdown
+  // 2. Review: conflict + name mismatch. One row per record, with a Decision dropdown
   const review = [];
   clusters.filter((c) => ['CONFLICT', 'REVIEW_NAME'].includes(c.status)).forEach((c) => {
     c.records.forEach((r) => review.push(recordRow({
@@ -70,7 +70,7 @@ export async function writeWorkbook(report, filePath) {
   });
   const ws = sheet(wb, 'Review', [
     ['Cluster', 'cluster', 9], ['Status', 'status', 13], ['Wajah', 'reasons', 40], ...recCols,
-    ['Decision (aap bharo)', 'decision', 20],
+    ['Decision (you fill)', 'decision', 20],
   ], review);
   for (let i = 2; i <= review.length + 1; i += 1) {
     ws.getCell(`M${i}`).dataValidation = {
@@ -85,7 +85,7 @@ export async function writeWorkbook(report, filePath) {
     grp: r.noIdGroup || '', sugg: (r.suggestions || []).join(', '),
   })(r)));
 
-  // 4. Galat PAN
+  // 4. Wrong PAN
   sheet(wb, 'Invalid_PAN', recCols, invalidPan.map(recordRow({})));
 
   // 5. Sab records

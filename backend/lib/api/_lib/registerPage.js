@@ -1,4 +1,4 @@
-// Page number: register_page_no, warna Ledger No. se (ER/152-091 ya DL-NEW-12/45).
+// Page number: register_page_no, otherwise from the Ledger No. (ER/152-091 or DL-NEW-12/45).
 export function registerPage(loan) {
   if (loan.register_page_no) return Number(loan.register_page_no);
   const ledger = String(loan.ledger_no || '').trim().toUpperCase();

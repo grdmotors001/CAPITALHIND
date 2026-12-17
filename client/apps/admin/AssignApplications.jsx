@@ -50,7 +50,7 @@ export default function AssignApplications() {
   async function handleAssign(appId) {
     const feId = selectedFe[appId];
     if (!feId) {
-      setError('Pehle Field Executive select karein.');
+      setError('Please select a Field Executive first.');
       return;
     }
     setAssigningId(appId);
@@ -72,7 +72,7 @@ export default function AssignApplications() {
         <div>
           <div className="admin-eyebrow">LOAN WORKFLOW</div>
           <h1>Assign Loan Applications</h1>
-          <p>Naye loan applications ko Field Executive ko FI ke liye assign karein.</p>
+          <p>Assign new loan applications to a Field Executive for FI.</p>
         </div>
         <div className="admin-count">{applications.length} application{applications.length === 1 ? '' : 's'}</div>
       </div>

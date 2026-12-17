@@ -12,11 +12,11 @@ export default async function handler(req, res) {
     const s = getSupabase();
     const { data: user } = await s.from('users').select('phone').eq('id', session.user_id).maybeSingle();
     const { data: own } = await s.from('emandate_records').select('customer_phone').eq('subscription_id', subId).maybeSingle();
-    if (!own || !user?.phone || own.customer_phone !== user.phone) return sendError(res, 404, 'Mandate nahi mila.');
+    if (!own || !user?.phone || own.customer_phone !== user.phone) return sendError(res, 404, 'Mandate not found.');
     const r = await reconcileMandate(subId);
     return res.status(200).json({ success: true, status: r.status });
   } catch (e) {
     console.error('[payment/mandate-status]', e);
-    return sendError(res, 500, 'Status check nahi ho paya.');
+    return sendError(res, 500, 'Could not check status.');
   }
 }

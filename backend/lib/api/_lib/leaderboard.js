@@ -1,5 +1,5 @@
 // GET /api/(tele-caller|team-leader)/leaderboard?period=today|week|month|last_month
-// Sirf totals bhejta hai — kisi dusre caller ka customer data nahi.
+// Sends only totals — no other caller's customer data.
 import { getSupabase } from './supabase.js';
 import { requireUserAuth, sendError, methodGuard } from './auth.js';
 import { fetchAllRows } from './fetchAllRows.js';

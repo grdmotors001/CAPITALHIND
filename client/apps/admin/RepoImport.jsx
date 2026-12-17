@@ -104,7 +104,7 @@ export default function RepoImport({ onDone }) {
       <section className="admin-modal" style={{ width: 'min(760px,96vw)' }}>
         <div className="admin-modal-head">
           <div><div className="admin-eyebrow">REPO · BULK IMPORT</div><h2>Import Repo Sheet</h2>
-            <span className="muted">REPO_SHEET-2023-2024.xlsx → “REPO NEW” sheet. Pehle Preview chalega, kuch save nahi hoga.</span></div>
+            <span className="muted">REPO_SHEET-2023-2024.xlsx → “REPO NEW” sheet. Preview runs first; nothing will be saved.</span></div>
           <button type="button" className="admin-btn secondary" onClick={close} disabled={!!busy}>✕</button>
         </div>
 
@@ -117,7 +117,7 @@ export default function RepoImport({ onDone }) {
 
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={includeReleased} onChange={(e) => setIncludeReleased(e.target.checked)} disabled={!!busy} />
-            RELEASE / CLOSED rows bhi import karo (Seized status ke saath)
+            Also import RELEASE / CLOSED rows (with Seized status)
           </label>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -141,9 +141,9 @@ export default function RepoImport({ onDone }) {
               🔁 GRD sale detail: <b>{report.grd.pending}</b> {report.dry ? 'bheji jayengi' : <>gaadi · {report.grd.ok} OK · {report.grd.failed} failed{report.grd.error ? ` — ${report.grd.error}` : ''}</>}
             </div>}
             {(report.feNew.length > 0 || report.dealerNew.length > 0 || report.dealerGrd.length > 0) && <div className="muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
-              {report.feNew.length > 0 && <div>👤 {report.dry ? 'Naye FE bante' : 'Naye FE bane'} (inactive): <b>{report.feNew.length}</b> — {report.feNew.slice(0, 30).join(', ')}{report.feNew.length > 30 ? '…' : ''}</div>}
+              {report.feNew.length > 0 && <div>👤 {report.dry ? 'Naye FE bante' : 'New FEs created'} (inactive): <b>{report.feNew.length}</b> — {report.feNew.slice(0, 30).join(', ')}{report.feNew.length > 30 ? '…' : ''}</div>}
               {report.dealerGrd.length > 0 && <div>🔗 GRD dealer se auto-link: <b>{report.dealerGrd.length}</b></div>}
-              {report.dealerNew.length > 0 && <div>🏬 {report.dry ? 'Naye dealer bante' : 'Naye dealer bane'} (GRD se match nahi): <b>{report.dealerNew.length}</b> — baad me Manage Accounts → Dealers → “Merge Dealers” se GRD dealer me merge karein.</div>}
+              {report.dealerNew.length > 0 && <div>🏬 {report.dry ? 'New dealers to be created' : 'New dealers created'} (not matched with GRD): <b>{report.dealerNew.length}</b> — later merge into a GRD dealer via Manage Accounts → Dealers → “Merge Dealers”.</div>}
             </div>}
             {issues.length > 0 && <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '10px 0 6px' }}>
@@ -152,7 +152,7 @@ export default function RepoImport({ onDone }) {
               <div style={{ maxHeight: 240, overflow: 'auto' }}>
                 <table className="admin-table"><thead><tr><th>Row</th><th>Loan</th><th>Status</th><th>Reason</th></tr></thead>
                   <tbody>{issues.slice(0, 300).map((r, i) => <tr key={i}><td>{r.row}</td><td>{r.loan_no || '—'}</td><td>{r.status}</td><td style={{ whiteSpace: 'normal' }}>{r.reason}</td></tr>)}</tbody></table>
-                {issues.length > 300 && <div className="muted">Pehli 300 dikh rahi hain — baaki CSV me.</div>}
+                {issues.length > 300 && <div className="muted">The first 300 are shown — the rest are in the CSV.</div>}
               </div>
             </>}
           </div>}

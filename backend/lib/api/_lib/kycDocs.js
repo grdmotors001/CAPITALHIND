@@ -6,9 +6,9 @@ const BUCKET = 'kyc-documents';
 const SIGNED_URL_SECONDS = 600;
 
 // ---------------------------------------------------------------------------
-// Document catalog. Sab kuch OPTIONAL hai — REQUIRED_DOCS khali hai, isliye
-// koi bhi document na hone par loan ya status ruka nahi rehta.
-// Baad me mandatory karna ho to sirf yahan 'party:doc_type' add karo.
+// Document catalog. Everything is OPTIONAL — REQUIRED_DOCS is empty, so
+// a missing document never blocks a loan or status.
+// To make something mandatory later, just add 'party:doc_type' here.
 // ---------------------------------------------------------------------------
 export const PARTIES = {
   applicant: 'Applicant',
@@ -40,10 +40,10 @@ export const DOC_SLOTS = {
   ],
 };
 
-export const REQUIRED_DOCS = []; // abhi kuch mandatory nahi
+export const REQUIRED_DOCS = []; // nothing mandatory for now
 
 const KYC_PARTIES = ['applicant', 'co_borrower', 'guarantor'];
-// Kaun kis party ke documents upload kar sakta hai.
+// Who can upload documents for which party.
 export const UPLOAD_RIGHTS = {
   dealer: [...KYC_PARTIES, 'vehicle'],            // customer papers + invoice/insurance/HSRP/disclaimer/RC
   field_executive: [...KYC_PARTIES, 'fe', 'vehicle'], // FE report + customer papers (+ repo photo)
@@ -61,7 +61,7 @@ export function defaultParty(docType) {
   return 'applicant';
 }
 
-// Upload se pehle doc_type + party check. Returns { party } ya { error }.
+// Check doc_type + party before upload. Returns { party } or { error }.
 export function resolveUpload(role, docType, partyIn) {
   if (!ALL_DOC_TYPES.includes(docType)) return { error: 'Invalid doc_type' };
   const party = partyIn || defaultParty(docType);
@@ -120,7 +120,7 @@ export async function loadKycDocuments(supabase, loanApplicationId) {
   }
   if (rows === null) throw lastErr;
 
-  // Ek hi call me saare signed links.
+  // All signed links in a single call.
   const urlByPath = {};
   if (rows.length) {
     const { data: signed } = await supabase.storage.from(BUCKET)
@@ -146,9 +146,9 @@ export async function loadKycDocuments(supabase, loanApplicationId) {
   });
 }
 
-// Replace flow: naya file upload ho jaane ke baad purani row hata do. Sirf same loan ke
-// aur same party + doc_type wale customer papers hi replace hote hain (invoice/RC etc. nahi).
-// File storage bucket me safe rehti hai (sirf listing se hatati hai), taaki zaroorat par wapas mil sake.
+// Replace flow: after the new file is uploaded, remove the old row. Only customer papers of the same loan
+// and same party + doc_type are replaced (not invoice/RC etc.).
+// The file stays safe in the storage bucket (only removed from the listing), so it can be recovered if needed.
 export async function removeReplacedDocument(supabase, { oldId, loanId, party, docType }) {
   const id = parseInt(oldId, 10);
   if (!Number.isFinite(id) || id <= 0 || !['applicant', 'co_borrower', 'guarantor'].includes(party)) return false;

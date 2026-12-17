@@ -73,10 +73,10 @@ function FeCashInHand() {
 
       <section className="admin-card report-table-card">
         <div className="admin-card-title">
-          <div><h2>FE-wise Cash in Hand</h2><span>EMI se collect kiya cash − Head Office ko handover = abhi FE ke paas</span></div>
+          <div><h2>FE-wise Cash in Hand</h2><span>Cash collected from EMI − handed over to Head Office = currently with the FE</span></div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12 }}>
-              <input type="checkbox" checked={onlyCash} onChange={(e) => setOnlyCash(e.target.checked)} /> Sirf jinke paas cash hai
+              <input type="checkbox" checked={onlyCash} onChange={(e) => setOnlyCash(e.target.checked)} /> Only those holding cash
             </label>
             <button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
           </div>
@@ -88,7 +88,7 @@ function FeCashInHand() {
               {loading ? <tr><td colSpan="7" className="empty-cell">Loading…</td></tr> : rows.map((r) => (
                 <FeRow key={r.id} r={r} expanded={open === r.id} toggle={() => setOpen(open === r.id ? null : r.id)} />
               ))}
-              {!loading && !rows.length && <tr><td colSpan="7" className="empty-cell">Koi FE cash record nahi mila.</td></tr>}
+              {!loading && !rows.length && <tr><td colSpan="7" className="empty-cell">No FE cash record found.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -270,7 +270,7 @@ function RestructureRequests() {
       {creating && (
         <div className="admin-modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setCreating(false)}>
           <form className="admin-modal" onSubmit={submitRequest}>
-            <div className="admin-modal-head"><h2>New Restructure / Foreclosure Request</h2><span>Loan ID se request raise karein, admin approve karega</span></div>
+            <div className="admin-modal-head"><h2>New Restructure / Foreclosure Request</h2><span>Raise a request by Loan ID; the admin will approve it</span></div>
             <div className="form-grid">
               <label>Loan ID (loan_applications.id)<input required value={form.loan_id} onChange={(e) => setForm({ ...form, loan_id: e.target.value })} placeholder="e.g. 142" /></label>
               <label>Request Type<select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })}>{REQUEST_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label>
@@ -315,7 +315,7 @@ function RiskConfig() {
 
   return (
     <section className="admin-card" style={{ padding: 22 }}>
-      <div className="admin-card-title"><div><h2>Penal Interest, Bounce Charge & NPA Thresholds</h2><span>In values ke hisaab se collection reports aur NPA bucket calculate hote hain</span></div></div>
+      <div className="admin-card-title"><div><h2>Penal Interest, Bounce Charge & NPA Thresholds</h2><span>Collection reports and NPA buckets are calculated based on these values</span></div></div>
       {error && <div className="admin-alert error">⚠ {error}</div>}
       {saved && <div className="admin-alert success">✓ {saved}</div>}
       <form onSubmit={save} className="form-grid" style={{ marginTop: 16 }}>

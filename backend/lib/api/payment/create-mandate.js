@@ -9,7 +9,7 @@ export default async function handler(req, res) {
   const session = requireUserAuth(req, res, ['customer']); if (!session) return;
   try {
     const loanId = Number(req.body?.loan_application_id);
-    if (!Number.isInteger(loanId) || loanId <= 0) return sendError(res, 422, 'Loan select karein.');
+    if (!Number.isInteger(loanId) || loanId <= 0) return sendError(res, 422, 'Please select a loan.');
 
     const s = getSupabase();
     const { data: user } = await s.from('users').select('id, full_name, phone, email').eq('id', session.user_id).maybeSingle();
@@ -20,16 +20,16 @@ export default async function handler(req, res) {
     const { data: loan } = ids.length
       ? await s.from('loan_applications').select('id, loan_account_no, case_status, emi_amount').eq('id', loanId).in('customer_id', ids).not('loan_account_no', 'is', null).maybeSingle()
       : { data: null };
-    if (!loan) return sendError(res, 404, 'Loan nahi mila.');
-    if (!['active', 'hold'].includes(loan.case_status || 'active')) return sendError(res, 422, 'Is loan par eNACH available nahi hai.');
+    if (!loan) return sendError(res, 404, 'Loan not found.');
+    if (!['active', 'hold'].includes(loan.case_status || 'active')) return sendError(res, 422, 'eNACH is not available on this loan.');
 
     // Max debit per cycle: EMI amount if known, otherwise what the customer typed.
     const maxAmount = Math.round(Number(loan.emi_amount || req.body?.max_amount) * 100) / 100;
-    if (!(maxAmount >= 1) || maxAmount > 500000) return sendError(res, 422, 'EMI amount valid nahi hai. Max debit amount daalein.');
+    if (!(maxAmount >= 1) || maxAmount > 500000) return sendError(res, 422, 'EMI amount is not valid. Please enter the max debit amount.');
 
     // Already active / in progress? Don't create duplicates.
     const { data: existing } = await s.from('emandate_records').select('mandate_status').eq('loan_application_id', loan.id).in('mandate_status', ['ACTIVE', 'PENDING']).limit(1);
-    if (existing?.length) return sendError(res, 409, `Is loan par eNACH already ${existing[0].mandate_status === 'ACTIVE' ? 'active' : 'process mein'} hai.`);
+    if (existing?.length) return sendError(res, 409, `eNACH is already ${existing[0].mandate_status === 'ACTIVE' ? 'active' : 'in process'} on this loan.`);
 
     const appBase = (process.env.APP_BASE_URL || `https://${req.headers.host}`).replace(/\/$/, '');
     const subscriptionId = `CHFNACH-${loan.id}-${Date.now()}`;
@@ -49,13 +49,13 @@ export default async function handler(req, res) {
       loan_application_id: loan.id, customer_phone: user.phone, subscription_id: subscriptionId,
       cf_subscription_id: cf.cf_subscription_id ? String(cf.cf_subscription_id) : null, max_amount: maxAmount, mandate_status: 'INITIATED',
     });
-    if (error) { console.error('[payment/create-mandate] insert', error.message); return sendError(res, 500, 'Mandate save nahi ho paya.'); }
+    if (error) { console.error('[payment/create-mandate] insert', error.message); return sendError(res, 500, 'Could not save mandate.'); }
 
     return res.status(200).json({ success: true, subscription_id: subscriptionId, subscription_session_id: cf.subscription_session_id, mode: isProd() ? 'production' : 'sandbox' });
   } catch (e) {
     console.error('[payment/create-mandate]', e?.cashfree ? JSON.stringify(e.cashfree) : e);
     // Cashfree's own message (e.g. "subscription feature not enabled") helps to fix the setup; it holds no secrets.
     const detail = e?.cashfree?.message ? ` (${String(e.cashfree.message).slice(0, 140)})` : '';
-    return sendError(res, 500, `eNACH shuru nahi ho paya. Dobara try karein.${detail}`);
+    return sendError(res, 500, `Could not start eNACH. Please try again.${detail}`);
   }
 }

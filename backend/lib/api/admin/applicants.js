@@ -150,7 +150,7 @@ export default async function handler(req, res) {
       try {
         const mid = await resolveVehicleModel(s, { ...body.vehicle_model, price: update.vehicle_price });
         if (mid) update.vehicle_model_id = mid;
-      } catch (e) { console.error('[admin/applicants vehicle model]', e.message || e); return sendError(res, 422, 'Vehicle model save nahi hua.'); }
+      } catch (e) { console.error('[admin/applicants vehicle model]', e.message || e); return sendError(res, 422, 'Could not save vehicle model.'); }
     }
     if (body.grd_dealer_id) {
       try { update.dealer_id = (await resolveGrdDealer(s, String(body.grd_dealer_id))).id; }
@@ -170,7 +170,7 @@ export default async function handler(req, res) {
           ? s.from('co_borrower_details').update({ ...cb, updated_at: new Date().toISOString() }).eq('id', existing.id)
           : s.from('co_borrower_details').insert({ ...cb, loan_application_id: id });
         const { error: cbErr } = await q;
-        if (cbErr) { console.error('[admin/applicants co-borrower]', cbErr.message); return sendError(res, 500, 'Co-borrower save nahi hua.'); }
+        if (cbErr) { console.error('[admin/applicants co-borrower]', cbErr.message); return sendError(res, 500, 'Could not save co-borrower.'); }
       }
     }
 
@@ -180,10 +180,10 @@ export default async function handler(req, res) {
         const gp = partyPayload(g || {}, G_FIELDS);
         if (g?.id) {
           const { error: gErr } = await s.from('guarantor_details').update(gp).eq('id', Number(g.id)).eq('loan_application_id', id);
-          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Guarantor save nahi hua.'); }
+          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Could not save guarantor.'); }
         } else if (gp.full_name && gp.phone) {
           const { error: gErr } = await s.from('guarantor_details').insert({ ...gp, loan_application_id: id });
-          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Guarantor save nahi hua.'); }
+          if (gErr) { console.error('[admin/applicants guarantor]', gErr.message); return sendError(res, 500, 'Could not save guarantor.'); }
         }
       }
     }

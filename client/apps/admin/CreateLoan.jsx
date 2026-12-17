@@ -41,7 +41,7 @@ const emptyEntry = {
 };
 
 export default function CreateLoan() {
-  // Loan Application list se "Open / Start EMI" par id URL me aati hai.
+  // The id comes in the URL from "Open / Start EMI" in the Loan Application list.
   const [params] = useSearchParams();
   const requestedId = params.get('application') || '';
   const [applications, setApplications] = useState([]);
@@ -53,13 +53,13 @@ export default function CreateLoan() {
   const [message, setMessage] = useState('');
   const [registers, setRegisters] = useState([]);
   const [financers, setFinancers] = useState([]);
-  const [changeLedger, setChangeLedger] = useState(false); // register+page select ho jaane ke baad bhi dobara badalne ke liye
-  const [createdId, setCreatedId] = useState(null); // loan khulne ke baad bhi documents upload ho sakein
+  const [changeLedger, setChangeLedger] = useState(false); // so it can be changed again even after register+page are selected
+  const [createdId, setCreatedId] = useState(null); // so that documents can be uploaded even after the loan is opened
 
   const loadRegisters = () => listRegisters().then((d) => setRegisters(d.registers)).catch((e) => setError(e.message));
   useEffect(() => {
     loadRegisters();
-    // HP / Financer: Masters -> Hypothecation me bane active HP records (pehle galti se GRD loan-type list se aa raha tha, isliye dropdown khali rehta tha).
+    // HP / Financer: active HP records created in Masters -> Hypothecation (earlier it wrongly came from the GRD loan-type list, so the dropdown stayed empty).
     listHPOptions().then((d) => setFinancers((d.items || []).filter((h) => h.is_active !== false))).catch((e) => setError(e.message));
   }, []);
 
@@ -88,7 +88,7 @@ export default function CreateLoan() {
       loan_amount: app.loan_amount_requested ?? '',
       duration: app.tenure_months ?? '',
       interest_rate: app.interest_rate ?? '',
-      // Branch (State): customer ke address ke pincode se; pincode na ho to customer state, phir dealer state.
+      // Branch (State): from the pincode of the customer address; if no pincode, customer state, then dealer state.
       branch: stateFromPincode(app.customer?.pincode) || stateFromPincode(app.customer?.address) || app.customer?.state || app.dealer_state || '',
       case_type: app.vehicle_condition || '',
       hypothecation: app.hypothecation || '',
@@ -97,7 +97,7 @@ export default function CreateLoan() {
 
   useEffect(() => { load(); }, []);
 
-  // Jis case se aaye hain, uska form seedha khol do (sirf ek baar).
+  // Open the form directly for the case we came from (only once).
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !requestedId || loading) return;
@@ -118,11 +118,11 @@ export default function CreateLoan() {
   async function handleCreate(e) {
     e.preventDefault();
     if (!selected) {
-      setError('Approved loan application select karein.');
+      setError('Please select an approved loan application.');
       return;
     }
     if (!entry.first_emi_date) {
-      setError('First EMI Date select karein.');
+      setError('Please select the First EMI Date.');
       return;
     }
 
@@ -149,7 +149,7 @@ export default function CreateLoan() {
   }
 
   const register = registers.find((r) => String(r.id) === String(entry.register_id));
-  // Backend jaisa hi ledger no: ER/023 + page 30 => ER/023-030
+  // Same ledger no as the backend: ER/023 + page 30 => ER/023-030
   const ledgerNo = register && entry.register_page_no
     ? (register.code.includes('/') ? `${register.code}-${String(entry.register_page_no).padStart(3, '0')}` : `${register.code}/${entry.register_page_no}`)
     : '';
@@ -167,7 +167,7 @@ export default function CreateLoan() {
         <div>
           <div className="admin-eyebrow">LOAN CREATION</div>
           <h1>Create Loan</h1>
-          <p>Approved Loan Application select karein. Application ki common details automatically use hongi; yahan sirf remaining loan-file, disbursement aur EMI details bharni hain.</p>
+          <p>Select an Approved Loan Application. Its common details will be used automatically; here you only need to fill in the remaining loan-file, disbursement and EMI details.</p>
         </div>
         <div className="admin-count">{applications.length} approved</div>
       </div>
@@ -179,7 +179,7 @@ export default function CreateLoan() {
         <div className="admin-card-title">
           <div>
             <h2>Approved Loan</h2>
-            <span>Loan Application dropdown se approved application select karein.</span>
+            <span>Select an approved application from the Loan Application dropdown.</span>
           </div>
           <button type="button" className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
         </div>
@@ -202,7 +202,7 @@ export default function CreateLoan() {
           {selected && (
             <>
               <div className="admin-alert" style={{ marginTop: 16 }}>
-                <strong>{selected.application_no}</strong> selected. Customer/dealer/model/loan amount/tenure jaise common application details dobara enter nahi karni hain.
+                <strong>{selected.application_no}</strong> selected. Common application details such as customer/dealer/model/loan amount/tenure do not need to be entered again.
               </div>
 
               <PartyPreview loanId={selected.id} />
@@ -219,7 +219,7 @@ export default function CreateLoan() {
                   ) : (
                     <div className="register-page-row">
                       <select required aria-label="Register" value={entry.register_id} onChange={e=>setEntry({...entry,register_id:e.target.value,register_page_no:''})}>
-                        <option value="">{registers.length ? 'Register…' : 'Pehle Masters → Registers me register banayein'}</option>
+                        <option value="">{registers.length ? 'Register…' : 'First create a register in Masters → Registers'}</option>
                         {registers.map(r => <option key={r.id} value={r.id} disabled={!remainingPages(r).length}>{r.code} · {remainingPages(r).length} baaki</option>)}
                       </select>
                       <select required aria-label="Page No." disabled={!register} value={entry.register_page_no} onChange={e=>{setEntry({...entry,register_page_no:e.target.value});setChangeLedger(false);}}>
@@ -262,7 +262,7 @@ export default function CreateLoan() {
               </div>
 
               <div className="admin-alert" style={{ marginTop: 16 }}>
-                <strong>EMI:</strong> Loan activate hone par EMI schedule automatically create hoga. Interest rate aur First EMI Date yahin se schedule ke liye use honge.
+                <strong>EMI:</strong> The EMI schedule will be created automatically when the loan is activated. The interest rate and First EMI Date entered here will be used for the schedule.
               </div>
 
               <button type="submit" className="admin-btn" disabled={saving}>
@@ -273,7 +273,7 @@ export default function CreateLoan() {
 
           {!selected && !loading && applications.length === 0 && (
             <div className="empty-cell" style={{ marginTop: 18 }}>
-              Koi approved loan ready nahi hai.
+              No approved loan is ready.
             </div>
           )}
         </form>
@@ -284,7 +284,7 @@ export default function CreateLoan() {
         <section className="admin-card staff-list-card">
           <div className="admin-card-title"><div>
             <h2>Loan documents</h2>
-            <span>{selected ? selected.application_no : 'Abhi khule loan ke'} · RC, Insurance, HSRP, Disclaimer, Invoice — abhi ya baad me upload karein.</span>
+            <span>{selected ? selected.application_no : 'Of currently open loans'} · RC, Insurance, HSRP, Disclaimer, Invoice — upload now or later.</span>
           </div></div>
           <LoanDocsPanel key={selected?.id || createdId} loanId={selected?.id || createdId} loadProfile={getLoanProfile} uploadDoc={uploadLoanProfileDocument} parties={['vehicle']} />
         </section>

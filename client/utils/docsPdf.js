@@ -1,6 +1,6 @@
-// Loan ke saare documents (images + PDF) ko browser me hi ek PDF banakar download karta hai.
-// Documents kisi server par nahi jaate. pdf-lib pehli baar click par load hoti hai
-// (version fixed + integrity check, isliye badli hui file chalegi hi nahi).
+// Combines all documents of a loan (images + PDF) into one PDF in the browser itself and downloads it.
+// Documents never go to any server. pdf-lib is loaded on the first click
+// (version fixed + integrity check, so a tampered file will not run at all).
 const LIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
 const LIB_SRI = 'sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI';
 const A4 = [595.28, 841.89];
@@ -14,12 +14,12 @@ function loadPdfLib() {
     el.integrity = LIB_SRI;
     el.crossOrigin = 'anonymous';
     el.onload = () => resolve(window.PDFLib);
-    el.onerror = () => { el.remove(); reject(new Error('PDF tool load nahi hua. Internet check karke dobara try karein.')); };
+    el.onerror = () => { el.remove(); reject(new Error('Could not load the PDF tool. Check your internet and try again.')); };
     document.head.appendChild(el);
   });
 }
 
-// Photo ko seedha (camera rotation ke saath) aur chhota JPEG banata hai.
+// Makes the photo upright (with camera rotation) and a smaller JPEG.
 async function toJpeg(blob) {
   const bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' });
   const scale = Math.min(1, 1800 / Math.max(bmp.width, bmp.height));
@@ -34,7 +34,7 @@ async function toJpeg(blob) {
   return out.arrayBuffer();
 }
 
-// PDF ka default font sirf English characters likh sakta hai.
+// The default PDF font can only write English characters.
 const ascii = (s) => String(s || '').replace(/[^\x20-\x7E]/g, ' ').trim();
 
 // docs: [{ url, title }]. Returns { added, failed: [title] }.
@@ -54,7 +54,7 @@ export async function downloadDocsAsPdf({ docs, fileName, onProgress }) {
       const blob = await res.blob();
       const head = new TextDecoder().decode(await blob.slice(0, 5).arrayBuffer());
       if (head.startsWith('%PDF')) {
-        const src = await PDFDocument.load(await blob.arrayBuffer()); // password wali PDF yahan fail hogi
+        const src = await PDFDocument.load(await blob.arrayBuffer()); // a password-protected PDF will fail here
         (await out.copyPages(src, src.getPageIndices())).forEach((p) => out.addPage(p));
       } else {
         const img = await out.embedJpg(await toJpeg(blob));
@@ -74,7 +74,7 @@ export async function downloadDocsAsPdf({ docs, fileName, onProgress }) {
     }
   }
 
-  if (!added) throw new Error('Koi bhi document PDF me nahi jud paya.');
+  if (!added) throw new Error('No document could be added to the PDF.');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([await out.save()], { type: 'application/pdf' }));
   link.download = `${String(fileName || 'documents').replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;

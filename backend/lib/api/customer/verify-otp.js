@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     const { phone, otp } = req.body || {};
 
     if (!phone || !/^[6-9]\d{9}$/.test(phone) || !otp) {
-      return sendError(res, 422, 'Mobile number aur OTP dono required hain');
+      return sendError(res, 422, 'Mobile number and OTP are both required');
     }
 
     const supabase = getSupabase();
@@ -40,15 +40,15 @@ export default async function handler(req, res) {
     }
 
     if (!otpRow || otpRow.consumed_at) {
-      return sendError(res, 401, 'OTP expire ho chuka hai. Naya OTP mangwayein.');
+      return sendError(res, 401, 'The OTP has expired. Please request a new OTP.');
     }
 
     if (new Date(otpRow.expires_at).getTime() < Date.now()) {
-      return sendError(res, 401, 'OTP expire ho chuka hai. Naya OTP mangwayein.');
+      return sendError(res, 401, 'The OTP has expired. Please request a new OTP.');
     }
 
     if (otpRow.attempts >= MAX_ATTEMPTS) {
-      return sendError(res, 429, 'Bahut zyada galat attempts. Naya OTP mangwayein.');
+      return sendError(res, 429, 'Too many incorrect attempts. Please request a new OTP.');
     }
 
     const otpOk = await bcrypt.compare(otp, otpRow.otp_hash);
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
         .from('otp_codes')
         .update({ attempts: otpRow.attempts + 1 })
         .eq('id', otpRow.id);
-      return sendError(res, 401, 'Galat OTP. Dobara try karein.');
+      return sendError(res, 401, 'Incorrect OTP. Please try again.');
     }
 
     await supabase
@@ -109,16 +109,16 @@ export default async function handler(req, res) {
           return sendError(
             res,
             409,
-            'Ye mobile number staff/admin account se registered hai, customer login nahi ho sakta. Branch se sampark karein.'
+            'This mobile number is registered to a staff/admin account, so customer login is not possible. Please contact the branch.'
           );
         }
-        return sendError(res, 500, 'Account create nahi ho paya. Please try again.');
+        return sendError(res, 500, 'Could not create the account. Please try again.');
       }
       user = created;
     }
 
     if (!user.is_active) {
-      return sendError(res, 403, 'Ye account deactivate hai. Branch se sampark karein.');
+      return sendError(res, 403, 'This account is deactivated. Please contact the branch.');
     }
 
     const block = customerApprovalBlock(user);

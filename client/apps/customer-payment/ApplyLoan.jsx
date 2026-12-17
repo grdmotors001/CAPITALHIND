@@ -42,11 +42,11 @@ export default function CustomerApplyLoan() {
         vehicle_price: form.vehicle_price ? Number(form.vehicle_price) : null,
         monthly_income: form.monthly_income ? Number(form.monthly_income) : null,
       });
-      setDone(d.message || 'Request bhej di gayi hai.');
+      setDone(d.message || 'The request has been submitted.');
       setForm((f) => ({ ...f, vehicle_type: '', vehicle_model: '', vehicle_price: '', loan_amount: '', tenure_months: '', monthly_income: '', remarks: '' }));
       load();
     } catch (err) {
-      setError(err.message || 'Request bhejne mein dikkat hui.');
+      setError(err.message || 'There was a problem submitting the request.');
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,7 @@ export default function CustomerApplyLoan() {
           <div>
             <div className="customer-eyebrow">NEW LOAN</div>
             <h1>Apply for a new loan</h1>
-            <p>Neeche details bharein, hamari team aapse sampark karegi.</p>
+            <p>Fill in the details below and our team will contact you.</p>
           </div>
         </div>
 
@@ -72,7 +72,7 @@ export default function CustomerApplyLoan() {
         {done && <div className="customer-error" style={{ background: '#eef7ee', color: '#1e6b2f' }}>✅ {done}</div>}
 
         <section className="customer-card">
-          <div className="customer-card-head"><h2>Loan request</h2><p>* wali fields zaroori hain.</p></div>
+          <div className="customer-card-head"><h2>Loan request</h2><p>Fields marked * are required.</p></div>
           <form onSubmit={submit} style={{ padding: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16 }}>
             <label style={lab}>Full name *<input style={field} required minLength={2} value={form.full_name} onChange={set('full_name')} /></label>
             <label style={lab}>Mobile number *<input style={field} required inputMode="numeric" maxLength={10} pattern="[6-9][0-9]{9}" title="10-digit mobile number" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="10-digit mobile" /></label>
@@ -99,7 +99,7 @@ export default function CustomerApplyLoan() {
         </section>
 
         <section className="customer-card">
-          <div className="customer-card-head"><h2>My requests</h2><p>Aapki bheji hui requests ka status.</p></div>
+          <div className="customer-card-head"><h2>My requests</h2><p>Status of the requests you submitted.</p></div>
           <div className="customer-table-wrap">
             <table className="customer-table">
               <thead><tr><th>Date</th><th>Vehicle</th><th>Amount</th><th>Tenure</th><th>Status</th></tr></thead>
@@ -107,7 +107,7 @@ export default function CustomerApplyLoan() {
                 {requests.map((r) => (
                   <tr key={r.id}><td>{fmtDate(r.created_at)}</td><td>{[r.vehicle_type, r.vehicle_model].filter(Boolean).join(' · ') || '—'}</td><td>{money(r.loan_amount)}</td><td>{r.tenure_months ? `${r.tenure_months} months` : '—'}</td><td><span className="customer-status">{label(r.status)}</span></td></tr>
                 ))}
-                {!requests.length && <tr><td colSpan="5" className="customer-empty">Abhi tak koi request nahi bheji.</td></tr>}
+                {!requests.length && <tr><td colSpan="5" className="customer-empty">You have not submitted any request yet.</td></tr>}
               </tbody>
             </table>
           </div>

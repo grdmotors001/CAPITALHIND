@@ -6,7 +6,7 @@ const money = (v) => (v || v === 0 ? `₹${Number(v).toLocaleString('en-IN')}` :
 const Row = ({ k, v }) => (v ? <div style={{ display: 'flex', gap: 8, padding: '3px 0' }}><span className="muted" style={{ minWidth: 110 }}>{k}</span><span>{v}</span></div> : null);
 
 function Table({ head, rows }) {
-  if (!rows.length) return <div className="muted">Koi entry nahi.</div>;
+  if (!rows.length) return <div className="muted">No entries.</div>;
   return (
     <div style={{ overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -21,7 +21,7 @@ function Person({ title, p }) {
   return (
     <div style={{ marginBottom: 12 }}>
       <strong>{title}</strong>
-      <Row k="Naam" v={p.full_name} />
+      <Row k="Name" v={p.full_name} />
       <Row k="Relation" v={p.relation_with_customer} />
       <Row k="Mobile" v={p.phone && <a href={`tel:${p.phone}`}>{p.phone}</a>} />
       <Row k="Address" v={[p.address, p.landmark, p.city, p.state, p.pincode].filter(Boolean).join(', ')} />
@@ -44,7 +44,7 @@ export default function LoanView({ id, onClose }) {
           <button type="button" className="admin-btn secondary" onClick={onClose}>✕</button>
         </div>
         {error && <div className="admin-alert error">⚠ {error}</div>}
-        {!data && !error && <div className="muted">Load ho raha hai…</div>}
+        {!data && !error && <div className="muted">Loading…</div>}
         {data && <>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
             {[['details', 'Details'], ['ledger', 'Ledger'], ['emi', 'EMI']].map(([k, t]) => (

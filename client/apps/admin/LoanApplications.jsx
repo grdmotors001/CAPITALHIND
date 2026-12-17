@@ -32,15 +32,15 @@ const inr = v => `₹${Number(v||0).toLocaleString('en-IN')}`;
 const daysLeft = d => Math.round((new Date(d) - new Date(new Date().toISOString().slice(0,10))) / 86400000);
 
 const TABS = [
-  ['assign','New','Kise assign karna hai'],
-  ['pending','Pending','Saari pending applications (rejected nahi)'],
+  ['assign','New','Who to assign to'],
+  ['pending','Pending','All pending applications (not rejected)'],
   ['fe','AT FE','Field Executive ke paas'],
-  ['do','AT DO','TVR ke baad DO approval'],
-  ['hold','HOLD','DO ne hold kiye hue cases'],
-  ['tvr','AT TVR','FI ke baad TVR baaki / hold / failed'],
+  ['do','AT DO','DO approval after TVR'],
+  ['hold','HOLD','Cases put on hold by DO'],
+  ['tvr','AT TVR','TVR pending / hold / failed after FI'],
   ['bill','Approved','Approved, disbursement baaki'],
-  ['loan','LOAN','EMI start ho chuke loans (Loan Register me bhi)'],
-  ['expired','Expired','30 din me disburse nahi hua'],
+  ['loan','LOAN','Loans whose EMI has started (also in Loan Register)'],
+  ['expired','Expired','Not disbursed within 30 days'],
   ['rejected','REJECTED','Rejected applications'],
   ['salaryking','SALARY KING','Salary King app se aaye loans'],
   ['grd','GRD MOTORS','GRD Motors applications only · View access only'],
@@ -75,7 +75,7 @@ export default function LoanApplications() {
 
   async function assign(a){
     const {fe,cibil=a.cibil_score}=pick[a.id]||{};
-    if(!fe){setNotice({type:'error',text:'Pehle Field Executive select karein.'});return}
+    if(!fe){setNotice({type:'error',text:'Please select a Field Executive first.'});return}
     setBusyId(a.id);setNotice({type:'',text:''});
     try{
       const d=await assignFieldExecutive({loan_application_id:a.id,fe_user_id:fe,cibil_score:cibil});
@@ -92,9 +92,9 @@ export default function LoanApplications() {
   async function act(a,decision){
     const isTvr=decision==='positive'||decision==='negative';
     const note=String(remarks[a.id]||'').trim();
-    if(!note&&decision!=='approved'){setNotice({type:'error',text:`${a.application_no}: Remark likhna zaroori hai.`});return}
+    if(!note&&decision!=='approved'){setNotice({type:'error',text:`${a.application_no}: A remark is required.`});return}
     const name={approved:'APPROVE',hold:'HOLD',rejected:'REJECT',positive:'TVR POSITIVE',negative:'TVR NEGATIVE'}[decision];
-    if(!window.confirm(`${a.application_no}: ${name} karein?`))return;
+    if(!window.confirm(`${a.application_no}: ${name}?`))return;
     setBusyId(a.id);setNotice({type:'',text:''});
     try{
       const d=await (isTvr?submitTvr:decideApplication)({loan_application_id:a.id,decision,remarks:note});
@@ -112,7 +112,7 @@ export default function LoanApplications() {
     </div>
   </div>;
 
-  // Jis din application bani (dealer ne bheji).
+  // The day the application was created (sent by the dealer).
   const dateCol={key:'app_date',label:'Application Date',render:a=>fmt(a.submitted_at||a.created_at)};
   const allColumns=[
     {key:'application',label:'Application',locked:true,render:a=><><strong>{a.application_no||'—'}</strong><div className="muted">{a.physical_register_serial_no||''}</div>{a.vehicle_condition&&<div style={{marginTop:3}}><span className={`role-pill ${a.vehicle_condition==='old'?'staff':'field_executive'}`} style={{fontSize:10,padding:'2px 8px'}}>{a.vehicle_condition==='old'?'OLD':'NEW'}</span></div>}{a.source==='salaryking'&&<div style={{marginTop:3}}><span className="role-pill" style={{fontSize:10,padding:'2px 8px',background:'#0a5a47',color:'#fff'}}>SALARY KING</span></div>}</>},
@@ -129,7 +129,7 @@ export default function LoanApplications() {
     ...(tab==='pending'?[{key:'workflow',label:'Workflow',render:a=><Workflow app={a}/>}]:[]),
     ...(['bill','loan'].includes(tab)?[{key:'approved_at',label:'Date of Approved',render:a=>fmt(a.approved_at)},{key:'do_approved_by',label:'DO Approved By',render:a=>a.do_approved_by_name||'—'}]:[]),
     ...(tab==='hold'?[{key:'hold_remarks',label:'Hold Remark',render:a=>a.do_hold_remarks||'—'}]:[]),
-    ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} din baaki`}</div>}</>:'—'}]),
+    ...(tab==='assign'||tab==='fe'?[]:[{key:'do_valid',label:'DO Valid Till',render:a=>a.approval_valid_until&&['approved','sanctioned','disbursed'].includes(a.application_status)?<>{fmt(a.approval_valid_until)}{['approved','sanctioned'].includes(a.application_status)&&<div className="muted">{daysLeft(a.approval_valid_until)<0?'Expired':`${daysLeft(a.approval_valid_until)} days left`}</div>}</>:'—'}]),
     ...(['pending','do','hold','tvr','bill','loan'].includes(tab)?[{key:'tvr_info',label:'TVR',render:a=>{const t=a.tvr_status;const res=t==='verified'?'Positive':t==='failed'?'Negative':null;return res?<><span className={`role-pill ${t==='verified'?'field_executive':'staff'}`}>{res}</span><div className="muted">{a.tvr_done_by_name?`by ${a.tvr_done_by_name}`:''}{a.tvr_done_at?` · ${fmt(a.tvr_done_at)}`:''}</div>{a.tvr_remarks&&<div className="muted">“{a.tvr_remarks}”</div>}</>:<span className="muted">{a.loan_account_no?'—':'Pending'}</span>}}]:[]),
     ...(tab==='assign'?[]:[{key:'status',label:'Current Status',render:a=>{const st=statusFor(a);return <><span className={`role-pill ${st.cls}`}>{st.label}</span><div className="muted" style={{marginTop:4}}>System: {a.application_status||'—'}{a.tvr_status?` · TVR: ${a.tvr_status}`:''}</div></>}}]),
     ...(tab==='assign'?[]:[{key:'cibil_score',label:'CIBIL',defaultHidden:true,render:a=>a.cibil_score??'—'}]),
@@ -154,10 +154,10 @@ export default function LoanApplications() {
     ...(tab==='assign'?[]:[{key:'created_at',label:'Created',defaultHidden:true,render:a=>fmt(a.created_at)}]),
     ...(tab==='do'?[{key:'do_action',label:'Action',locked:true,render:a=>a.application_status==='fi_done'
       ? <>{actionCell(a,[['approved','Approve',''],['hold','Hold','secondary'],['rejected','Reject','danger']])}</>
-      : <span className="muted">Pehle se approved · TVR review DO panel me</span>}]:[]),
+      : <span className="muted">Already approved · TVR review in the DO panel</span>}]:[]),
     ...(tab==='hold'?[{key:'hold_action',label:'Action',locked:true,render:a=><>
       {actionCell(a,[...(a.tvr_status==='verified'?[['approved','Approve','']]:[]),['rejected','Reject','danger']])}
-      {a.tvr_status!=='verified'&&<div className="muted">Approve ke liye pehle TVR Positive karein</div>}
+      {a.tvr_status!=='verified'&&<div className="muted">Mark TVR Positive first to approve</div>}
     </>}]:[]),
     ...(tab==='tvr'?[{key:'tvr_action',label:'Action',locked:true,render:a=>actionCell(a,[['positive','Positive',''],['negative','Negative','danger']])}]:[]),
     ...(tab==='bill'||isGrd?[{key:'action',label:'Action',locked:true,render:a=>isGrd
@@ -166,7 +166,7 @@ export default function LoanApplications() {
         ? null
         : a.tvr_status==='verified'
           ? <Link className="admin-btn small" to={`/app/admin/create-loan?application=${a.id}`}>Open / Start EMI</Link>
-          // TVR positive hue bina EMI start nahi hoti, isliye yahin TVR karein.
+          // EMI cannot start without a positive TVR, so do the TVR right here.
           : actionCell(a,[['positive','TVR Positive',''],['negative','TVR Negative','danger']])}]:[]),
   ];
   // AT FE tab: only these columns, in this order, all visible by default.
@@ -175,7 +175,7 @@ export default function LoanApplications() {
   const LOAN_KEYS=['loan_account_no','application','app_date','approved_at','do_approved_by','customer','dealer','vehicle','loan_amount_requested','cibil_score','fi_remarks','fe','tvr_info'];
   const SORT_KEYS={application:'application',customer:'customer',dealer:'dealer',vehicle:'vehicle',loan_amount_requested:'amount',approved_at:'approved_at',do_valid:'do_valid',tvr_info:'tvr',status:'status',workflow:'status',cibil_score:'cibil',fi_recommendation:'fi_recommendation',fi_remarks:'fi_remarks',loan_account_no:'loan_account_no',fe:'fe',assigned_at:'assigned_at',app_date:'submitted_at',created_at:'created_at',hold_remarks:'hold_remarks'};
   allColumns.forEach(c=>{if(SORT_KEYS[c.key])c.sortKey=SORT_KEYS[c.key]});
-  // AT DO tab me ye columns nahi chahiye.
+  // These columns are not needed in the AT DO tab.
   const DO_HIDDEN=['do_valid','status','loan_account_no'];
   const columns=tab==='do'||tab==='hold'
     ? allColumns.filter(c=>!DO_HIDDEN.includes(c.key))
@@ -239,7 +239,7 @@ export default function LoanApplications() {
         limit={list.limit}
         setPage={list.setPage}
         setLimit={list.setLimit}
-        emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'Koi new case nahi hai.':'No applications in this tab.'}
+        emptyText={isGrd?'No GRD Motors applications found.':tab==='assign'?'There is no new case.':'No applications in this tab.'}
       />
     </section>
     {editRow&&<QuickEdit row={editRow} onClose={()=>setEditRow(null)} onSaved={()=>{setEditRow(null);list.reload()}}/>}

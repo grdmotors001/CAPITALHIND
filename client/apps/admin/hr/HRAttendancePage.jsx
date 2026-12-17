@@ -9,28 +9,28 @@ import { punchCells, SINGLE_PUNCH_OUT_FROM_HOUR } from './punchView';
 const emptyEmployee = { employee_code:'', name:'', department:'', designation:'', location:'', mobile:'', photo_url:'', joining_date:'', machine_user_id:'', basic_salary:'', hra:'', other_allowance:'', overtime_rate:'' };
 const timeIST = (v) => { if(!v) return '-'; const d=new Date(v); return isNaN(d)?'-':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kolkata'}); };
 const dateText = (v) => String(v||'').slice(0,10);
-// Late cut: 4 late = aadha din, 6 late = 1 poora din (har 6 par 1 din, bacha 4 ya 5 par aadha). Slip me manual badal sakte hain.
+// Late cut: 4 late = half day, 6 late = 1 full day (1 day for every 6, remainder of 4 or 5 = half day). Can be changed manually in the slip.
 const lateCutFor = (n) => { n = Math.floor(num(n)); const full = Math.floor(n/6), rem = n%6; return full + (rem>=4 ? 0.5 : 0); };
-const PAID_LEAVES = 1; // mahine me 1 paid leave, absent me se adjust hoti hai
-const MONTH_DAYS = 30; // per-day = salary / 30 (Excel slip jaisa)
+const PAID_LEAVES = 1; // 1 paid leave per month, adjusted from absent
+const MONTH_DAYS = 30; // per-day = salary / 30 (like the Excel slip)
 const num = (v) => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 const money = (v) => num(v).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});
 const slipMonthTitle = (m) => { if(!/^\d{4}-\d{2}$/.test(m||'')) return '____'; const [y,mo]=m.split('-').map(Number); return new Date(y,mo-1,1).toLocaleDateString('en-IN',{month:'long',year:'numeric'}).toUpperCase(); };
 const monthEnd = (m) => { if(!/^\d{4}-\d{2}$/.test(m||'')) return ''; const [y,mo]=m.split('-').map(Number); const d=new Date(y,mo,0).getDate(); return `${String(d).padStart(2,'0')}-${String(mo).padStart(2,'0')}-${y}`; };
 const dmy = (v) => { const t=String(v||'').slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t.split('-').reverse().join('-') : ''; };
-// Slip ke figures (server ke hr-salary.ts jaisa hi formula)
+// Slip figures (same formula as the server hr-salary.ts)
 const slipMath = (r, f) => {
   const perDay = num(r.basic_salary)/MONTH_DAYS;
   const present = num(f.present), extraAmt = perDay*num(f.extra_days), holAmt = perDay*num(f.holiday_days);
   const allow = num(r.hra)+num(r.other_allowance), otHrs = (f.ot!==undefined&&f.ot!==null) ? num(f.ot) : num(r.overtime_hours), otAmt = otHrs*num(r.overtime_rate);
-  // Weekly off + holiday paid hain; off din par aaya to wo Extra me (present me se hata kar). Absent me se 1 paid leave adjust.
+  // Weekly off + holidays are paid; if the employee came on an off day it counts as Extra (removed from present). 1 paid leave is adjusted from absent.
   const off = num(f.off), offWorked = num(f.offWorked), preJoin = num(f.preJoin), days = num(f.days)||MONTH_DAYS;
   const regular = Math.max(0, present-offWorked);
   const working = Math.max(0, days-off-preJoin);
   const absentRaw = Math.max(0, working-regular);
   const plUsed = Math.min(PAID_LEAVES, absentRaw);
   const absent = absentRaw-plUsed;
-  // Chhutti nahi li (paid leave bachi) aur late cut ho raha ho to bachi paid leave late cut me adjust ho jati hai.
+  // If no leave was taken (paid leave left) and a late cut applies, the remaining paid leave is adjusted against the late cut.
   const lateCut = num(f.late_cut);
   const plLate = Math.min(Math.max(0,PAID_LEAVES-plUsed), lateCut);
   const lateNet = lateCut-plLate;
@@ -43,7 +43,7 @@ const slipMath = (r, f) => {
 const hm = (h) => { const t=Math.round(Number(h||0)*60); if(!(t>0)) return '-'; const hh=Math.floor(t/60), mm=t%60; return hh>0 ? hh+' hrs '+mm+' min' : mm+' min'; };
 const istDate = (offsetDays=0) => new Date(Date.now()+19800000+offsetDays*86400000).toISOString().slice(0,10);
 
-// ---- Salary slip ko PDF banakar WhatsApp par bhejna (koi extra library nahi: slip canvas par bana kar single-page PDF me daalte hain) ----
+// ---- Create the salary slip as a PDF and send it on WhatsApp (no extra library: the slip is drawn on a canvas and put into a single-page PDF) ----
 function drawSlipCanvas(d) {
   const S = 2, W = 900, cw = [330, 190, 170, 210], RH = 44, HH = 56;
   const rows = d.rows, H = RH * (rows.length + 4) + 8;
@@ -112,7 +112,7 @@ async function canvasToPdfBlob(canvas) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-// Salary tab hamesha pichhle mahine se khulta hai (salary agle mahine banti hai); baaki tabs chalu mahine se.
+// The Salary tab always opens with the previous month (salary is made the next month); other tabs use the current month.
 const prevMonthIST = () => { const d = new Date(Date.now() + 19800000); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 7); };
 const lateText = (m) => { m=Number(m||0); return m>0 ? (m>=60?Math.floor(m/60)+'h ':'')+(m%60)+'m' : '-'; };
 
@@ -127,7 +127,7 @@ const ICONS = {
 const IconBtn = ({ icon, title, onClick, disabled }) => <button type="button" className="btn iconBtn" title={title} aria-label={title} disabled={disabled} onClick={onClick}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICONS[icon]}</svg></button>;
 
 export function HRAttendancePage() {
-  const hrCtx=useContext(HRTabContext); // Shell ke header me tabs hon to wahi use hota hai
+  const hrCtx=useContext(HRTabContext); // If the Shell header has tabs, those are used
   const [localTab,setLocalTab]=useState('dashboard');
   const tab=hrCtx?hrCtx.tab:localTab;
   const setTab=hrCtx?hrCtx.setTab:setLocalTab;
@@ -150,16 +150,16 @@ export function HRAttendancePage() {
   const [punchRows,setPunchRows]=useState([]);
   const [profileView,setProfileView]=useState(null);
   const [offSet,setOffSet]=useState({weekly_off:[],holidays:[]});
-  // Slip ke liye: is mahine ke off din (Sunday/weekly off/holiday), off din par aaye din, joining se pehle ke din
+  // For the slip: off days of this month (Sunday/weekly off/holiday), days worked on off days, days before joining
   const salCtx=(empId,month,attList)=>{ const e=employees.find(z=>String(z.id)===String(empId))||{}; const [y,m]=String(month||'').split('-').map(Number); if(!y||!m) return {off:0,wk:0,wkLost:0,hol:0,offWorked:0,preJoin:0,days:MONTH_DAYS};
     const n=new Date(y,m,0).getDate(); const jd=String(e.joining_date||'').slice(0,10); let off=0,wk=0,hol=0,offWorked=0,preJoin=0;
     const worked={}; (attList||attendance).forEach(r=>{ if(String(r.employee_id)!==String(empId)) return; const v=r.status==='Half Day'?0.5:(r.status==='Present'?1:0); if(v) worked[String(r.work_date||'').slice(0,10)]=v; });
     for(let i=1;i<=n;i++){ const k=y+'-'+String(m).padStart(2,'0')+'-'+String(i).padStart(2,'0'); if(/^\d{4}-\d{2}-\d{2}$/.test(jd)&&k<jd){ preJoin++; continue; } const oi=offInfo(e,k,offSet); if(new Date(k+'T00:00:00Z').getUTCDay()===0||oi){ off++; if(String(oi).startsWith('Holiday')) hol++; else wk++; offWorked+=worked[k]||0; } }
-    // Weekly off ke 2 din pehle aur 2 din baad bhi absent ho to wo weekly off paid nahi, absent me ginte hain.
+    // If absent 2 days before and 2 days after a weekly off, that weekly off is not paid and is counted as absent.
     const lost=lostWeeklyOffs(e,month,new Set(Object.keys(worked)),offSet,{today:istDate(0),joinDate:jd}); off-=lost.size; wk-=lost.size;
     return {off,wk,wkLost:lost.size,hol,offWorked,preJoin,days:n}; };
-  // Slip ke figures (absent, extra sunday) us employee-mahine ki apni attendance se nikalte hain (popup me load hoti hai).
-  // Pehle page ki list (chalu mahina) use hoti thi, to doosre mahine ki slip me off din par kaam aur absent galat (0) aa jate the.
+  // Slip figures (absent, extra sunday) come from that employee-month own attendance (loaded in the popup).
+  // Earlier the page list (current month) was used, so slips of other months showed wrong (0) work on off days and absents.
   const slipAtt=(empId,mth)=>(attView&&!attView.loading&&String(attView.employee_id)===String(empId)&&String(attView.month)===String(mth))?attView.rows:undefined;
   const slipCtxOf=(s)=>salCtx(s.employee_id,s.salary_month,slipAtt(s.employee_id,s.salary_month));
   const lateCutOf=(r)=>(r.late_cut!==null&&r.late_cut!==undefined&&r.late_cut!=='')?num(r.late_cut):lateCutFor(r.late_days);
@@ -171,20 +171,20 @@ export function HRAttendancePage() {
   const [salaries,setSalaries]=useState([]);
   const [timings,setTimings]=useState([]);
   const [month,setMonth]=useState(new Date().toISOString().slice(0,7));
-  // Salary tab (header ke tab se ya page ke button se, dono tareeke) pichhle mahine se khulta hai; usse bahar jaane par chalu mahina.
+  // The Salary tab (from the header tab or the page button, either way) opens with the previous month; on leaving it, the current month.
   const prevTabRef=useRef(tab);
   useEffect(()=>{
     const prev=prevTabRef.current; prevTabRef.current=tab;
     if(tab==='salary'&&prev!=='salary')setMonth(prevMonthIST());
     else if(prev==='salary'&&tab!=='salary')setMonth(new Date().toISOString().slice(0,7));
   },[tab]);
-  useEffect(()=>{ if(tab==='salary')setMonth(prevMonthIST()); },[]); // seedha Salary par khulne par bhi
+  useEffect(()=>{ if(tab==='salary')setMonth(prevMonthIST()); },[]); // also when opening directly on Salary
   const [form,setForm]=useState(emptyEmployee);
   const [showAdd,setShowAdd]=useState(false);
   const [empSearch,setEmpSearch]=useState('');
   const [users,setUsers]=useState([]);
   const [userPick,setUserPick]=useState('');
-  const [fromUser,setFromUser]=useState(null); // employee jise user se update karna hai
+  const [fromUser,setFromUser]=useState(null); // employee to be updated from a user
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -203,7 +203,7 @@ export function HRAttendancePage() {
   const [slip,setSlip]=useState(null);
   const [issuedBy,setIssuedBy]=useState('');
   useEffect(()=>{ let alive=true; get('/auth/me').then(d=>{ const u=(d&&d.user)||d||{}; const n=String(u.full_name||u.name||u.salesman_name||u.username||'').trim(); if(alive) setIssuedBy(n); }).catch(()=>{}); return ()=>{alive=false;}; },[]);
-  const [ledger,setLedger]=useState(null); // Employees tab: naam par click -> salary ledger {emp,rows,loading}
+  const [ledger,setLedger]=useState(null); // Employees tab: click a name -> salary ledger {emp,rows,loading}
   const openLedger=async(e)=>{
     setError(''); setLedger({emp:e,rows:[],loading:true});
     try { const r=await get('/hr/salary?month=&employee_id='+e.id); const lrows=r.salaries||r.rows||[]; setLedger({emp:e,rows:lrows,att:{},loading:false});
@@ -220,7 +220,7 @@ export function HRAttendancePage() {
   const [newDept,setNewDept]=useState('');
 
   const locations=[...new Set(employees.map(e=>e.location).filter(Boolean))];
-  // Employee form ke dropdown: Department = Dept Timing ke departments + jo employees me pehle se hain; Location = Outlets + pehle se bhari locations (jaise factory).
+  // Employee form dropdowns: Department = Dept Timing departments + those already in employees; Location = Outlets + already-filled locations (e.g. factory).
   const uniqSorted=(arr)=>[...new Set(arr.map(v=>String(v||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   const deptOptions=uniqSorted([...timings.map(t=>t.department),...employees.map(e=>e.department)]);
   const locOptions=uniqSorted([...outlets.filter(o=>o.active!==false).map(o=>o.name),...employees.map(e=>e.location)]);
@@ -256,7 +256,7 @@ export function HRAttendancePage() {
     setBusy(true); setError('');
     try {
       await post('/hr/employees/update',{id:x.id,user_id:u.id,name:u.full_name||u.salesman_name||u.username||x.name,department:u.department||x.department||'',designation:x.designation||'',location:x.location||'',machine_user_id:x.machine_user_id||'',mobile:u.mobile||'',basic_salary:Number(x.basic_salary||0),hra:Number(x.hra||0),other_allowance:Number(x.other_allowance||0),overtime_rate:Number(x.overtime_rate||0),active:x.active!==false});
-      setFromUser(null); setUserPick(''); setNotice(`${x.name} ki detail user "${u.username}" se update ho gayi.`); await load();
+      setFromUser(null); setUserPick(''); setNotice(`Details of ${x.name} updated from user "${u.username}".`); await load();
     } catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const attNameClick=(empId,name)=>{ const e=employees.find(z=>String(z.id)===String(empId)); if(!e){setError('Employee not found.');return;} toggleActive(e); };
@@ -265,7 +265,7 @@ export function HRAttendancePage() {
   const attPresentRows=attActive.filter(x=>x.status!=='Absent'&&(!attDay||dayKey(x.work_date)===attDay));
   const attAbsentList=attDay?employees.filter(e=>e.active!==false&&!offInfo(e,attDay,offSet)&&!attActive.some(x=>String(x.employee_id)===String(e.id)&&dayKey(x.work_date)===attDay&&x.status!=='Absent')):[];
   const qOk=(n,c)=>{ const q=attSearch.trim().toLowerCase(); return !q||String(n||'').toLowerCase().includes(q)||String(c||'').toLowerCase().includes(q); };
-  // Department / Location filter (ek machine/location par 2-3 department ke log hote hain)
+  // Department / Location filter (one machine/location has people from 2-3 departments)
   const empById=(id)=>employees.find(z=>String(z.id)===String(id))||{};
   const NONE='__none';
   const avatar=(photo,name)=>photo?<img src={photo} alt="" style={{width:28,height:28,borderRadius:'50%',objectFit:'cover',border:'1px solid var(--line)',flexShrink:0}}/>:<span style={{width:28,height:28,borderRadius:'50%',background:'var(--th-bg)',color:'var(--muted)',display:'grid',placeItems:'center',fontSize:12,fontWeight:700,flexShrink:0}}>{String(name||'?').trim().charAt(0).toUpperCase()}</span>;
@@ -284,14 +284,14 @@ export function HRAttendancePage() {
       setNotice(`${x.name} ${next?'Enable':'Disable'} done.`); await load();
     } catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
-  // Blank field seedha table me bharo (Enter / bahar click par save); bhar jane ke baad Edit button se badlein
+  // Fill blank fields directly in the table (saved on Enter / click outside); once filled, change them with the Edit button
   const [fill,setFill]=useState({});
   const saveField=async(x,k,val)=>{
     const v=String(val||'').trim(); if(!v) return;
     setBusy(true); setError('');
     try {
       await post('/hr/employees/update',{id:x.id,name:x.name,department:x.department||'',designation:x.designation||'',location:x.location||'',machine_user_id:x.machine_user_id||'',mobile:x.mobile||'',basic_salary:Number(x.basic_salary||0),hra:Number(x.hra||0),other_allowance:Number(x.other_allowance||0),overtime_rate:Number(x.overtime_rate||0),active:x.active!==false,[k]:k==='basic_salary'?Number(v):v});
-      setFill(f=>{const n={...f};delete n[x.id+':'+k];return n;}); setNotice(`${x.name} ki detail save ho gayi.`); await load();
+      setFill(f=>{const n={...f};delete n[x.id+':'+k];return n;}); setNotice(`Details of ${x.name} saved.`); await load();
     } catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const fillCell=(x,k,type)=>{
@@ -300,9 +300,9 @@ export function HRAttendancePage() {
     return <input className="fillIn" type={type||'text'} placeholder="+ fill" value={val} disabled={busy} onChange={ev=>setFill({...fill,[key]:ev.target.value})} onBlur={()=>saveField(x,k,val)} onKeyDown={ev=>{if(ev.key==='Enter'){ev.preventDefault();saveField(x,k,val);}}}/>;
   };
   const isBlank=(v)=>!String(v==null?'':v).trim();
-  // Salary tab: jo rows screen par dikhti hain wahi export hoti hain
+  // Salary tab: the rows shown on screen are the ones exported
   const salBase=()=>salaries.filter(x=>{const emp=employees.find(z=>String(z.id)===String(x.employee_id)); if(emp&&emp.active===false) return false; const q=salSearch.trim().toLowerCase();return !q||String(x.employee_name||'').toLowerCase().includes(q)||String(x.employee_code||'').toLowerCase().includes(q);});
-  // Salary ka status (table ke Status column jaisa): Paid / Partial / Voucher Created / Issued (release date) / Unpaid
+  // Salary status (like the table Status column): Paid / Partial / Voucher Created / Issued (release date) / Unpaid
   const salStatusOf=(x)=>{ const c=salCtx(x.employee_id,x.salary_month||month); const m=slipMath(x,{present:x.present_days,extra_days:extraOf(x,c),holiday_days:x.holiday_days,late_cut:lateCutOf(x),advance:x.advance,pl_loan:x.pl_loan,...c}); const paid=num(x.paid_amount),bal=Math.max(0,m.net-paid),inproc=num(x.in_process_amount); return paid>0&&bal<=0.5?'Paid':paid>0?'Partial':inproc>0?'Voucher Created':String(x.paid_on||'').slice(0,10)?'Issued':'Unpaid'; };
   const salShown=()=>salBase().filter(x=>!salStatus||salStatusOf(x)===salStatus);
   const exportSalary=async()=>{
@@ -323,10 +323,10 @@ export function HRAttendancePage() {
   const [editTab,setEditTab]=useState('details'); // profile popup: details | profile
   const [profForm,setProfForm]=useState({});
   const profileOf=(x)=>({full_name:x.profile_full_name||'',mobile:x.profile_mobile||x.mobile||'',email:x.profile_email||'',gender:x.profile_gender||'',date_of_birth:x.profile_dob?String(x.profile_dob).slice(0,10):'',address:x.profile_address||''});
-  // Photo: square crop + chhota size (200px JPEG) karke turant save
+  // Photo: square crop + small size (200px JPEG), saved immediately
   const pickPhoto=(ev)=>{
     const f=ev.target.files&&ev.target.files[0]; ev.target.value=''; if(!f) return;
-    if(!/^image\//.test(f.type)){ setError('Sirf image file chunein.'); return; }
+    if(!/^image\//.test(f.type)){ setError('Please choose an image file only.'); return; }
     const img=new Image(), url=URL.createObjectURL(f);
     img.onload=async()=>{
       try {
@@ -340,12 +340,12 @@ export function HRAttendancePage() {
   };
   const savePhoto=async(data)=>{
     setBusy(true); setError('');
-    try { await post('/hr/employees/profile',{id:editId,photo_url:data}); setNotice(data?'Photo save ho gayi.':'Photo hata di gayi.'); await load(); }
+    try { await post('/hr/employees/profile',{id:editId,photo_url:data}); setNotice(data?'Photo saved.':'Photo removed.'); await load(); }
     catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const saveProfile=async()=>{
     setBusy(true); setError('');
-    try { await post('/hr/employees/profile',{id:editId,...profForm}); setNotice('Profile save ho gayi.'); await load(); }
+    try { await post('/hr/employees/profile',{id:editId,...profForm}); setNotice('Profile saved.'); await load(); }
     catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const saveEdit=async()=>{
@@ -391,7 +391,7 @@ export function HRAttendancePage() {
     catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const renameDept=async(d)=>{
-    const n=window.prompt('"'+d+'" ka naya naam:',d); if(n===null) return;
+    const n=window.prompt('"'+d+'" - new name:',d); if(n===null) return;
     const name=n.trim(); if(!name||name===d) return;
     setBusy(true); setError(''); setNotice('');
     try{ await post('/hr/department-timings/rename',{old:d,name}); setNotice(d+' → '+name+': renamed (in Employees too).'); await load(); }
@@ -447,7 +447,7 @@ export function HRAttendancePage() {
           <div className="actions" style={{marginTop:12,display:'flex',gap:8}}>
             <button className="btn primary" disabled={busy} onClick={()=>saveSlip(false)}>{busy?'Saving…':'Save'}</button>
             <button className="btn" onClick={printSlip}>Print</button>
-            <button className="btn" onClick={shareSlipWhatsApp} title="Slip ki PDF banakar WhatsApp par bhejein">📤 Share (WhatsApp)</button>
+            <button className="btn" onClick={shareSlipWhatsApp} title="Create the slip PDF and send it on WhatsApp">📤 Share (WhatsApp)</button>
             {slipMsg&&<span className="muted" style={{marginLeft:8}}>{slipMsg}</span>}
           </div>
     </>; };
@@ -455,7 +455,7 @@ export function HRAttendancePage() {
     setSlip(r); setNotice(''); setError('');
     setSlipForm({present:num(r.present_days),extra_days:extraOf(r,salCtx(r.employee_id,r.salary_month,att||slipAtt(r.employee_id,r.salary_month))),holiday_days:num(r.holiday_days),late_cut:lateCutOf(r),ot:num(r.overtime_hours),otManual:r.ot_override!==null&&r.ot_override!==undefined,advance:num(r.advance),pl_loan:num(r.pl_loan),paid_on:String(r.paid_on||'').slice(0,10),manual:r.present_override!==null&&r.present_override!==undefined});
   };
-  // Salary tab ke "Slip" button se: wahi popup (Attendance + Salary dono tab), Salary tab pehle se khula.
+  // From the Salary tab "Slip" button: the same popup (both Attendance + Salary tabs), with the Salary tab already open.
   const openSlipPopup=async(x)=>{
     const mth=x.salary_month||month;
     setAttPop('salary'); setError(''); setNotice('');
@@ -524,7 +524,7 @@ export function HRAttendancePage() {
       const body={employee_id:slip.employee_id,month:slip.salary_month,extra_days:num(slipForm.extra_days),holiday_days:num(slipForm.holiday_days),late_cut:(num(slipForm.late_cut)===lateCutFor(slip.late_days)?null:num(slipForm.late_cut)),ot_override:(slipForm.otManual?num(slipForm.ot):null),advance:num(slipForm.advance),pl_loan:num(slipForm.pl_loan),paid_on:slipForm.paid_on||null};
       body.present_override = useAttendance ? null : (slipForm.manual ? num(slipForm.present) : null);
       const r=await post('/hr/salary/adjust',body);
-      setSalaries(r.salaries||[]); if(r.salary) openSlip(r.salary); setNotice('Slip save ho gayi.');
+      setSalaries(r.salaries||[]); if(r.salary) openSlip(r.salary); setNotice('Slip saved.');
     } catch(err){ setError(err.message); } finally{ setBusy(false); }
   };
   const shareSlipWhatsApp=async()=>{
@@ -553,7 +553,7 @@ export function HRAttendancePage() {
       const file=new File([blob],fname,{type:'application/pdf'});
       const text='Namaste '+slip.employee_name+', '+slip.salary_month+' ki salary slip. Net salary: '+money(m.net);
       if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:'Salary Slip',text}); return; }
-      // Computer par seedha file attach nahi ho sakti: PDF download hogi aur employee ki WhatsApp chat khulegi, wahan Attach se bhej dein.
+      // A file cannot be attached directly on a computer: the PDF will download and the employee WhatsApp chat will open; send it from there with Attach.
       const url=URL.createObjectURL(blob), a=document.createElement('a'); a.href=url; a.download=fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),10000);
       const mob=String(empById(slip.employee_id).mobile||'').replace(/\D/g,'').slice(-10);
       window.open('https://wa.me/'+(mob?'91'+mob:'')+'?text='+encodeURIComponent(text),'_blank');
@@ -603,7 +603,7 @@ export function HRAttendancePage() {
   const tabName={dashboard:'Dashboard',employees:'Employees',attendance:'Attendance',punches:'Outlet Punches',outlets:'Outlets',timing:'Department',offs:'Off / Holiday',salary:'Salary'};
   const makeLogin=async(e)=>{
     setError(''); setNotice('');
-    const pw=window.prompt((e.user_id?'Naya password':'Login password')+' likhein ('+e.name+', login = mobile '+(e.mobile||'-')+'):');
+    const pw=window.prompt((e.user_id?'New password':'Login password')+' - enter ('+e.name+', login = mobile '+(e.mobile||'-')+'):');
     if(!pw)return;
     try{ const r=await post('/hr/employees/login',{employee_id:e.id,password:pw}); setNotice(e.name+': '+(r.note||'done.')+' Login ID (mobile): '+r.username); await load(); }
     catch(err){ setError(err.message||'Could not create login.'); }
@@ -616,18 +616,18 @@ export function HRAttendancePage() {
     }catch(err){ setError(err.message||'Could not save outlet.'); }
   };
   const renameOutlet=(o)=>{
-    const n=window.prompt('"'+o.name+'" ka naya naam:',o.name); if(n===null) return;
+    const n=window.prompt('"'+o.name+'" - new name:',o.name); if(n===null) return;
     const name=n.trim(); if(!name||name===o.name) return;
     saveOutlet(o,{name});
   };
   const toggleOutlet=(o)=>{
     const off=o.active!==false;
-    if(off&&!window.confirm('"'+o.name+'" disable karein? Is outlet ke employees ka punch band ho jayega (dobara Enable kar sakte hain).')) return;
+    if(off&&!window.confirm('"'+o.name+'" - disable? Punching for this outlet employees will stop (you can Enable it again).')) return;
     saveOutlet(o,{active:!off});
   };
   const setHere=(o)=>{
     if(!navigator.geolocation){ setError('This browser does not support location.'); return; }
-    if(!window.confirm('"'+o.name+'" ki location abhi aapki current jagah par set hogi. Kya aap us outlet par khade hain?'))return;
+    if(!window.confirm('The location of "'+o.name+'" will be set to your current position. Are you standing at that outlet?'))return;
     navigator.geolocation.getCurrentPosition(
       pos=>saveOutlet(o,{latitude:Number(pos.coords.latitude.toFixed(6)),longitude:Number(pos.coords.longitude.toFixed(6))}),
       ()=>setError('Could not get location. Allow location permission, go to the outlet and try again.'),
@@ -635,7 +635,7 @@ export function HRAttendancePage() {
   };
   const addOutlet=async()=>{
     const name=newOutlet.trim(); if(!name)return;
-    try{ await post('/hr/outlets/save',{name,radius_m:150}); setNewOutlet(''); await load(); }catch(err){ setError(err.message||'Outlet add nahi hua.'); }
+    try{ await post('/hr/outlets/save',{name,radius_m:150}); setNewOutlet(''); await load(); }catch(err){ setError(err.message||'Could not add the outlet.'); }
   };
   const showPhoto=async(r)=>{
     try{ const d=await get('/hr/punch-photo?id='+r.id,{noClientCache:true}); setPhoto({name:r.employee_name+' • '+(r.kind==='in'?'Punch In':'Punch Out'),src:d.selfie}); }catch(err){ setError(err.message||'Photo not found.'); }
@@ -663,7 +663,7 @@ export function HRAttendancePage() {
         </tr>; })}
         {!outlets.length&&<tr><td colSpan="6" className="muted">No outlets.</td></tr>}
       </tbody></table>
-      <div className="toolbar" style={{marginTop:12}}><div className="field"><label>Naya outlet</label><input value={newOutlet} onChange={e=>setNewOutlet(e.target.value)} placeholder="Outlet ka naam"/></div><button className="btn" onClick={addOutlet}>Add</button></div>
+      <div className="toolbar" style={{marginTop:12}}><div className="field"><label>New outlet</label><input value={newOutlet} onChange={e=>setNewOutlet(e.target.value)} placeholder="Outlet name"/></div><button className="btn" onClick={addOutlet}>Add</button></div>
     </div>}
 
     {tab==='punches' && <div className="card tableWrap">
@@ -672,8 +672,8 @@ export function HRAttendancePage() {
         <div className="field"><label>Punch</label><select value={punchKind} onChange={e=>setPunchKind(e.target.value)}><option value="all">All (In + Out)</option><option value="in">In only</option><option value="out">Out only</option></select></div>
         <div className="field"><label>From</label><input type="date" value={punchFrom} max={punchTo} onChange={e=>setPunchFrom(e.target.value)}/></div>
         <div className="field"><label>Tak</label><input type="date" value={punchTo} min={punchFrom} onChange={e=>setPunchTo(e.target.value)}/></div>
-        <button className="btn" onClick={()=>{setPunchFrom(istDate(0));setPunchTo(istDate(0));}}>Aaj</button>
-        <button className="btn" onClick={()=>{setPunchFrom(istDate(-1));setPunchTo(istDate(-1));}}>Kal</button>
+        <button className="btn" onClick={()=>{setPunchFrom(istDate(0));setPunchTo(istDate(0));}}>Today</button>
+        <button className="btn" onClick={()=>{setPunchFrom(istDate(-1));setPunchTo(istDate(-1));}}>Yesterday</button>
         <button className="btn" onClick={()=>{setPunchFrom(istDate(-6));setPunchTo(istDate(0));}}>Last 7 days</button>
         <button className="btn" onClick={()=>{setPunchFrom(istDate(0).slice(0,8)+'01');setPunchTo(istDate(0));}}>This month</button>
       </div>
@@ -710,7 +710,7 @@ export function HRAttendancePage() {
         {error && <div className="error">{error}</div>}
         <div className="field" style={{marginTop:12}}><label>Select user</label>
           <select value={userPick} onChange={e=>setUserPick(e.target.value)}><option value="">-- Select user --</option>{users.map(u=><option key={u.id} value={u.id}>{userLabel(u)}</option>)}</select></div>
-        {findUser(userPick) && <div className="muted" style={{marginTop:10}}>Update hoga → Name: <strong>{findUser(userPick).full_name||findUser(userPick).salesman_name||findUser(userPick).username}</strong>, Mobile: <strong>{findUser(userPick).mobile||'-'}</strong>, Department: <strong>{findUser(userPick).department||'-'}</strong>. Salary, code and other details will remain the same.</div>}
+        {findUser(userPick) && <div className="muted" style={{marginTop:10}}>Will update → Name: <strong>{findUser(userPick).full_name||findUser(userPick).salesman_name||findUser(userPick).username}</strong>, Mobile: <strong>{findUser(userPick).mobile||'-'}</strong>, Department: <strong>{findUser(userPick).department||'-'}</strong>. Salary, code and other details will remain the same.</div>}
         <div className="actions" style={{marginTop:16,display:'flex',gap:8}}><button className="btn primary" disabled={busy||!userPick} onClick={applyUserToEmployee}>{busy?'Updating…':'Update'}</button><button className="btn" onClick={()=>{setFromUser(null);setUserPick('');}}>Cancel</button></div>
       </div></div>}
       <style>{`.empTable{min-width:0}.empTable th,.empTable td{padding:6px 8px;font-size:12px}.empTable .btn{padding:4px 9px;font-size:12px}.empTable .fillIn{width:100px;padding:4px 6px;font-size:12px;border:1px dashed #b7791f;border-radius:6px;background:var(--input-bg);color:var(--ink)}.empTable select{padding:4px;font-size:12px}.stBtn{border:0;border-radius:999px;padding:3px 12px;font-size:11.5px;font-weight:700;cursor:pointer;color:#fff}.stBtn.on{background:#1e8e3e}.stBtn.off{background:#c0392b}.stBtn:disabled{opacity:.6;cursor:default}.iconBtn{padding:5px 7px!important;line-height:0;display:inline-flex;align-items:center}`}</style>
@@ -767,7 +767,7 @@ export function HRAttendancePage() {
         <p className="muted">From Smart Office, export the <strong>Monthly Detailed Report (.xls)</strong> and upload it here. Employee Code is matched with the Punch Machine User ID. Importing again updates that day's old data; it does not create duplicates.</p>
         <div className="toolbar" style={{flexWrap:'wrap',gap:12}}>
           <div className="field"><label>Report file</label><input type="file" accept=".xls,.xlsx" onChange={pickFile}/></div>
-          <div className="field"><label>Location (machine location)</label><input list="hrLocations" value={importLoc} onChange={e=>setImportLoc(e.target.value)} placeholder="jaise Showroom 1"/><datalist id="hrLocations">{locations.map(l=><option key={l} value={l}/>)}</datalist></div>
+          <div className="field"><label>Location (machine location)</label><input list="hrLocations" value={importLoc} onChange={e=>setImportLoc(e.target.value)} placeholder="e.g. Showroom 1"/><datalist id="hrLocations">{locations.map(l=><option key={l} value={l}/>)}</datalist></div>
           <label style={{display:'flex',gap:6,alignItems:'center'}}><input type="checkbox" checked={createMissing} onChange={e=>setCreateMissing(e.target.checked)}/> Create new employees</label>
         </div>
         {parsed && <div style={{marginTop:12}}>
@@ -798,7 +798,7 @@ export function HRAttendancePage() {
     {tab==='offs' && <HROffHoliday/>}
     {tab==='timing' && <div className="card tableWrap">
       <h3>Department</h3>
-      <p className="muted">Set the duty start, grace, office hours and OT rule for each department. <strong>Late = pehla punch − (duty start + grace)</strong>; late punches are counted day-wise (Attendance aur Salary me "Late Days"). <strong>Office End = duty start + office hours</strong>; extra time after Office End counts <strong>tabhi OT</strong> as OT only when it is at least the "OT Start After" minutes (e.g. if 30, no OT for less than 30 min extra). If Office Hours is 0, OT comes only from the punch machine file. <strong>Half Day / Full Day Min (hr)</strong>: day hours (first punch to last punch) <strong>below Half Day Min = Absent</strong>, <strong>below Full Day Min = Half Day (0.5 day)</strong>, otherwise Full Day. If both are 0 this rule is off. Saving recalculates the old attendance.</p>
+      <p className="muted">Set the duty start, grace, office hours and OT rule for each department. <strong>Late = pehla punch − (duty start + grace)</strong>; late punches are counted day-wise (Attendance aur Salary me "Late Days"). <strong>Office End = duty start + office hours</strong>; extra time after Office End counts as <strong>OT</strong> only when it is at least the "OT Start After" minutes (e.g. if 30, no OT for less than 30 min extra). If Office Hours is 0, OT comes only from the punch machine file. <strong>Half Day / Full Day Min (hr)</strong>: day hours (first punch to last punch) <strong>below Half Day Min = Absent</strong>, <strong>below Full Day Min = Half Day (0.5 day)</strong>, otherwise Full Day. If both are 0 this rule is off. Saving recalculates the old attendance.</p>
       <table className="table reportTable"><thead><tr><th>Department</th><th>Duty Start</th><th>Grace (min)</th><th>Office Hours</th><th>OT Start After (min)</th><th>Office End</th><th>Half Day Min (hr)</th><th>Full Day Min (hr)</th><th></th></tr></thead><tbody>
         {timings.map(t=>{ const e=timeEdit[t.department]||{}; const st=e.start_time ?? t.start_time ?? ''; const oh=num(e.office_hours ?? t.office_hours ?? 0);
           const endText=(()=>{ if(!/^\d{1,2}:\d{2}$/.test(st)||!(oh>0)) return '-'; const [h,m]=st.split(':').map(Number); const tot=Math.round(h*60+m+oh*60); const hh=Math.floor(tot/60)%24, mm=tot%60; return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0'); })();
@@ -813,7 +813,7 @@ export function HRAttendancePage() {
           <td style={{whiteSpace:'nowrap'}}><button className="btn primary" disabled={busy} onClick={()=>saveTiming(t.department)}>Save</button> <button className="btn" disabled={busy} onClick={()=>renameDept(t.department)}>Rename</button> <button className="btn" disabled={busy} onClick={()=>deleteDept(t.department)}>Delete</button></td></tr>; })}
         {!timings.length&&<tr><td colSpan="9" className="muted">No departments yet. Fill Department in Employees or add a new department below.</td></tr>}
       </tbody></table>
-      <div className="toolbar" style={{marginTop:12}}><div className="field"><label>Naya department</label><input value={newDept} onChange={e=>setNewDept(e.target.value)} placeholder="jaise Sales"/></div><button className="btn" onClick={addDept}>Jodein</button></div>
+      <div className="toolbar" style={{marginTop:12}}><div className="field"><label>New department</label><input value={newDept} onChange={e=>setNewDept(e.target.value)} placeholder="e.g. Sales"/></div><button className="btn" onClick={addDept}>Jodein</button></div>
     </div>}
 
     {tab==='salary' && <>
@@ -850,7 +850,7 @@ export function HRAttendancePage() {
         const pdfAtt=()=>{
           const w=window.open('','_blank','width=900,height=720'); if(!w) return;
           const esc=(v)=>String(v==null?'':v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-          const pc=(x)=>{ const n=Number(x.punch_count)||0; if(x.single_punch){ const h=Number(new Date(x.first_in).toLocaleString('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Asia/Kolkata'})); if(!isNaN(h)&&h>=SINGLE_PUNCH_OUT_FROM_HOUR) return ['No Punch In',timeIST(x.first_in)+' (sirf Out)']; return [timeIST(x.first_in),'1 punch']; } return [timeIST(x.first_in),timeIST(x.last_out)+(n>2?' · '+n+' punches':'')]; };
+          const pc=(x)=>{ const n=Number(x.punch_count)||0; if(x.single_punch){ const h=Number(new Date(x.first_in).toLocaleString('en-GB',{hour:'numeric',hourCycle:'h23',timeZone:'Asia/Kolkata'})); if(!isNaN(h)&&h>=SINGLE_PUNCH_OUT_FROM_HOUR) return ['No Punch In',timeIST(x.first_in)+' (Out only)']; return [timeIST(x.first_in),'1 punch']; } return [timeIST(x.first_in),timeIST(x.last_out)+(n>2?' · '+n+' punches':'')]; };
           const body=shown.map(({row:x,key:k,absent,lost})=>{ const di=dayInfo(k);
             if(!x&&absent) return `<tr class="ab"><td>${dmy(k)}</td><td>${dow(k)}</td><td colspan="6" class="rd">Absent${lost?' (absent around weekly off)':''}</td></tr>`;
             if(!x) return `<tr style="background:${di.bg}"><td>${dmy(k)}</td><td>${dow(k)}</td><td colspan="6"><b>${esc(di.label)}</b></td></tr>`;

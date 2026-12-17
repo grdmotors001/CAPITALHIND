@@ -1,4 +1,4 @@
-// GET /api/field-executive/loan-statement?loan_application_id=ID : search se khulne wala detail + ledger (sirf dekhne ke liye).
+// GET /api/field-executive/loan-statement?loan_application_id=ID : detail + ledger opened from search (view only).
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { allocateReceipts, sumReceipts } from '../_lib/emiAllocation.js';
@@ -28,7 +28,7 @@ export default async function handler(req, res) {
     if (!loan.data) return sendError(res, 404, 'Loan not found');
     const l = loan.data;
 
-    // Running ledger, admin statement jaisa: debit badhata hai, credit ghatata hai.
+    // Running ledger, like the admin statement: debit increases, credit decreases.
     const day = (v) => String(v || '').slice(0, 10);
     const entries = [
       { date: day(l.approved_at || l.created_at), details: 'LOAN SANCTIONED', debit: Number(l.loan_amount_requested || 0) },
@@ -52,6 +52,6 @@ export default async function handler(req, res) {
     });
   } catch (e) {
     console.error('[field-executive/loan-statement]', e.message || e);
-    return sendError(res, 500, 'Loan detail load nahi hua.');
+    return sendError(res, 500, 'Could not load loan details.');
   }
 }

@@ -24,7 +24,7 @@ const emptyGuarantor = {
 
 function validateCustomer(c) {
   const errors = {};
-  if (!c.full_name) errors.full_name = 'Naam bharein';
+  if (!c.full_name) errors.full_name = 'Enter the name';
   if (!/^\\d{10}$/.test(c.phone || '')) errors.phone = '10-digit phone number bharein';
   if (!c.dob) errors.dob = 'Date of birth bharein';
   if (!/^[A-Z]{5}\\d{4}[A-Z]$/.test(c.pan || '')) errors.pan = 'Valid PAN bharein (ABCDE1234F)';
@@ -36,13 +36,13 @@ function validateCustomer(c) {
 
 function validateVehicleLoan(v) {
   const errors = {};
-  if (!v.vehicle_model_id) errors.vehicle_model_id = 'Vehicle model select karein';
+  if (!v.vehicle_model_id) errors.vehicle_model_id = 'Select a vehicle model';
   if (!v.vehicle_price || Number(v.vehicle_price) <= 0) errors.vehicle_price = 'Vehicle price bharein';
   if (v.down_payment === '' || v.down_payment === undefined || Number(v.down_payment) < 0)
     errors.down_payment = 'Down payment bharein';
   if (Number(v.down_payment) >= Number(v.vehicle_price))
-    errors.down_payment = 'Down payment, vehicle price se kam hona chahiye';
-  if (!v.tenure_months) errors.tenure_months = 'Tenure select karein';
+    errors.down_payment = 'Down payment must be less than the vehicle price';
+  if (!v.tenure_months) errors.tenure_months = 'Select a tenure';
   return errors;
 }
 
@@ -56,7 +56,7 @@ function validateGuarantors(list) {
   const errors = {};
   const guarantors = list && list.length ? list : [{}];
   guarantors.forEach((g, idx) => {
-    if (!g.full_name) errors[`guarantor_${idx}_full_name`] = 'Naam bharein';
+    if (!g.full_name) errors[`guarantor_${idx}_full_name`] = 'Enter the name';
     if (!/^\\d{10}$/.test(g.phone || '')) errors[`guarantor_${idx}_phone`] = '10-digit phone number bharein';
   });
   return errors;
@@ -111,7 +111,7 @@ function Review({ dealer, customer, vehicle, kyc, guarantors, models }) {
           </div>
         ))}
       </div>
-      <p className="step-note">Submit karne ke baad status <strong>submitted</strong> rahega. FI aur existing loan follow-up flow uske baad continue hoga.</p>
+      <p className="step-note">After submitting, the status <strong>submitted</strong> will remain. FI and the existing loan follow-up flow will continue after that.</p>
     </div>
   );
 }
@@ -135,7 +135,7 @@ export default function ManualCreateLoan() {
   useEffect(() => {
     listDealers()
       .then((d) => setDealers(d.dealers || []))
-      .catch((e) => setError(e.message || 'Dealer list load nahi hua.'))
+      .catch((e) => setError(e.message || 'Could not load the dealer list.'))
       .finally(() => setLoadingMasters(false));
   }, []);
 
@@ -147,12 +147,12 @@ export default function ManualCreateLoan() {
     setModelsError('');
     listVehicleModelsAdmin()
       .then((m) => setModels(m.items || []))
-      .catch((e) => setModelsError(e.message || 'Vehicle models load nahi hue.'));
+      .catch((e) => setModelsError(e.message || 'Could not load vehicle models.'));
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function validateCurrentStep() {
     let next = {};
-    if (step === 1 && !dealer) next = { dealer: 'Dealer select karein' };
+    if (step === 1 && !dealer) next = { dealer: 'Please select a dealer' };
     if (step === 2) next = validateCustomer(customer);
     if (step === 3) next = validateVehicleLoan(vehicleLoan);
     if (step === 4) next = validateKyc(kyc);
@@ -217,7 +217,7 @@ export default function ManualCreateLoan() {
 
       setSubmitted(result);
     } catch (e) {
-      setError(e.details ? e.details.join(', ') : (e.message || 'Application create nahi hui.'));
+      setError(e.details ? e.details.join(', ') : (e.message || 'Could not create the application.'));
     } finally {
       setSubmitting(false);
     }
@@ -255,12 +255,12 @@ export default function ManualCreateLoan() {
         <div>
           <div className="admin-eyebrow">DEALER BEHALF ENTRY</div>
           <h1>Create Loan Application</h1>
-          <p>CHFPL admin selected dealer ke behalf par dealer jaisa complete loan application enter karega.</p>
+          <p>The CHFPL admin will enter the complete loan application on behalf of the selected dealer, just like a dealer.</p>
         </div>
       </div>
 
       {error && <div className="admin-alert error">⚠ {error}</div>}
-      {loadingMasters && <div className="admin-alert">Dealer aur vehicle master load ho raha hai…</div>}
+      {loadingMasters && <div className="admin-alert">Loading dealer and vehicle master…</div>}
 
       <div className="admin-card">
         <StepIndicator steps={STEPS} currentStep={step} />
@@ -268,7 +268,7 @@ export default function ManualCreateLoan() {
         {step === 1 && (
           <div className="form-step">
             <h3>Select dealer</h3>
-            <p className="step-note">Yahan CHFPL khud dealer select karega. Application usi dealer ke naam se create hogi.</p>
+            <p className="step-note">Here CHFPL selects the dealer itself. The application will be created in that dealers name.</p>
             <div className="form-grid">
               <div className="form-field form-field-full">
                 <label>Dealer *</label>

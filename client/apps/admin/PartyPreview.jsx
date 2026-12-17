@@ -24,7 +24,7 @@ export default function PartyPreview({ loanId }) {
     return () => { live = false; };
   }, [loanId]);
   if (error) return <div className="admin-alert error">⚠ {error}</div>;
-  if (!data) return <p className="muted">Details load ho rahi hain…</p>;
+  if (!data) return <p className="muted">Loading details…</p>;
   const guarantors = data.guarantors.length ? data.guarantors : [null];
   return (
     <div style={{ marginTop: 16 }}>

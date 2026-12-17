@@ -1,6 +1,6 @@
 // Shared helpers for FE cash handover (cashier panel + admin Cash Book).
 
-// Supabase ek baar me max 1000 rows deta hai, isliye page-by-page.
+// Supabase returns at most 1000 rows at a time, so page by page.
 export async function fetchAll(supabase, table, cols, apply) {
   const out = [];
   for (let from = 0; ; from += 1000) {
@@ -14,7 +14,7 @@ export async function fetchAll(supabase, table, cols, apply) {
   return out;
 }
 
-// FE ne jo cash collect ki (collect-cash endpoint 'field_executive' source set karta hai).
+// Cash collected by the FE (the collect-cash endpoint sets source 'field_executive').
 export const feCashOnly = (q) => q.eq('collection_source', 'field_executive');
 
 export const num = (v) => Number(v || 0);

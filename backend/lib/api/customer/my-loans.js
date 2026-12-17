@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     if (block) return sendError(res, block.status, block.message, { code: block.code });
 
     if (user.account_scope === 'apply_only') {
-      return sendError(res, 403, 'Abhi aapke account par koi loan record nahi hai. Aap naya loan apply kar sakte hain.', { code: 'APPLY_ONLY' });
+      return sendError(res, 403, 'There is no loan record on your account yet. You can apply for a new loan.', { code: 'APPLY_ONLY' });
     }
 
     const { data: profiles, error: pe } = await s.from('customer_profiles').select('id').eq('phone', user.phone);

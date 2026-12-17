@@ -11,16 +11,16 @@ const MONTH_DAYS = 30;
 const timeIST = (v) => { if (!v) return '-'; const t = new Date(v); return isNaN(t) ? '-' : t.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }); };
 
 function Kpi({ label, value, sub, color, onClick }) {
-  return <div className="card" onClick={onClick} title={onClick ? 'List dekhne ke liye dabayein' : undefined} style={{ borderTop: '4px solid ' + color, cursor: onClick ? 'pointer' : undefined }}>
+  return <div className="card" onClick={onClick} title={onClick ? 'Click to see the list' : undefined} style={{ borderTop: '4px solid ' + color, cursor: onClick ? 'pointer' : undefined }}>
     <div className="muted" style={{ fontSize: 13 }}>{label}</div>
     <div style={{ fontSize: 30, fontWeight: 800, margin: '6px 0 2px' }}>{value}</div>
     {sub ? <div className="muted" style={{ fontSize: 12 }}>{sub}</div> : null}
   </div>;
 }
 
-// Simple SVG bar chart (koi library nahi chahiye)
+// Simple SVG bar chart (no library needed)
 function BarChart({ data, color = '#3f7edb', height = 220, fmt = (v) => v, rotate = false }) {
-  if (!data.length) return <div className="muted">Data nahi mila.</div>;
+  if (!data.length) return <div className="muted">No data found.</div>;
   const W = Math.max(520, data.length * 34), H = height, padL = 40, padB = rotate ? 70 : 34, padT = 14;
   const max = Math.max(1, ...data.map(d => d.value));
   const step = (W - padL - 10) / data.length, bw = Math.min(26, step * 0.7);
@@ -87,7 +87,7 @@ export function HRDashboard() {
     const empById = new Map(emps.map(e => [String(e.id), e]));
     const presentList = todayRows.map(a => ({ ...a, emp: empById.get(String(a.employee_id)) || {} })).sort((x, y) => String(x.first_in || '').localeCompare(String(y.first_in || '')));
 
-    // payable: processed salary ho to wahi, warna estimate (basic/30 x present + allowances)
+    // payable: the processed salary if available, otherwise an estimate (basic/30 x present + allowances)
     const sal = salaries.filter(s => empIds.has(String(s.employee_id)));
     let payable = 0, paidAmt = 0, estimated = false;
     const byDept = {};
@@ -112,7 +112,7 @@ export function HRDashboard() {
     }
     for (const p of perDay) p.color = month + '-' + String(p.label).padStart(2, '0') === day ? '#d17b08' : '#3f7edb';
     const deptData = Object.entries(byDept).map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
-    // location wise aaj
+    // location-wise today
     const locMap = {};
     for (const e of emps) { const k = e.location || 'No location'; locMap[k] = locMap[k] || { total: 0, present: 0 }; locMap[k].total++; if (presentIds.has(String(e.id))) locMap[k].present++; }
     return { present: presentIds.size, presentList, absentList, offCount: offList.length, late, payable, paidAmt, estimated, perDay, deptData, locMap, processed: sal.length };
@@ -131,7 +131,7 @@ export function HRDashboard() {
       <Kpi label="Total Employees" value={emps.length} sub={loc || 'All locations'} color="#3f7edb" />
       <Kpi label="Present" value={d.present} sub={day + ' · list dekhein'} color="#279d8c" onClick={() => setListKind('present')} />
       <Kpi label="Absent" value={d.absentList.length} sub={(d.late ? d.late + ' late aaye · ' : '') + (d.offCount ? d.offCount + ' off/holiday · ' : '') + 'list dekhein'} color="#c0392b" onClick={() => setListKind('absent')} />
-      <Kpi label={'Payable (' + month + ')'} value={'₹ ' + money(d.payable)} sub={d.estimated ? 'Estimate - Salary tab me Process Salary baaki hai' : 'Paid ₹ ' + money(d.paidAmt) + ' · Baaki ₹ ' + money(Math.max(0, d.payable - d.paidAmt))} color="#8b67c9" />
+      <Kpi label={'Payable (' + month + ')'} value={'₹ ' + money(d.payable)} sub={d.estimated ? 'Estimate - Process Salary is still pending in the Salary tab' : 'Paid ₹ ' + money(d.paidAmt) + ' · Baaki ₹ ' + money(Math.max(0, d.payable - d.paidAmt))} color="#8b67c9" />
     </div>
 
     <div className="card" style={{ marginBottom: 14 }}>
@@ -148,7 +148,7 @@ export function HRDashboard() {
         <h3 style={{ marginTop: 0 }}>Location-wise Present ({day})</h3>
         <table className="table"><thead><tr><th>Location</th><th>Present</th><th>Total</th><th>Absent</th></tr></thead><tbody>
           {Object.entries(d.locMap).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v.present}</td><td>{v.total}</td><td style={v.total - v.present ? { color: '#c0392b', fontWeight: 600 } : undefined}>{v.total - v.present}</td></tr>)}
-          {!Object.keys(d.locMap).length && <tr><td colSpan="4" className="muted">Koi employee nahi.</td></tr>}
+          {!Object.keys(d.locMap).length && <tr><td colSpan="4" className="muted">No employees.</td></tr>}
         </tbody></table>
       </div>
     </div>
@@ -157,9 +157,9 @@ export function HRDashboard() {
       <h3 style={{ marginTop: 0 }}>Absent ({day}) - {d.absentList.length}</h3>
       <div className="tableWrap" style={{ maxHeight: 320, overflow: 'auto' }}><table className="table"><thead><tr><th>Code</th><th>Name</th><th>Department</th><th>Location</th></tr></thead><tbody>
         {d.absentList.map(e => <tr key={e.id}><td>{e.employee_code}</td><td>{e.name}</td><td>{e.department || '-'}</td><td>{e.location || '-'}</td></tr>)}
-        {!d.absentList.length && <tr><td colSpan="4" className="muted">Sab present hain.</td></tr>}
+        {!d.absentList.length && <tr><td colSpan="4" className="muted">Everyone is present.</td></tr>}
       </tbody></table></div>
-      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>Absent = jinka us din koi punch nahi. Weekly off ya holiday (HR &gt; Off / Holiday me set) wale employee Absent me nahi ginte.</p>
+      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>Absent = no punch on that day. Employees on a weekly off or holiday (set in HR &gt; Off / Holiday) are not counted as Absent.</p>
     </div>
     {listKind && <div className="modal" onClick={() => setListKind('')}><div className="modalbox" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -170,11 +170,11 @@ export function HRDashboard() {
         {listKind === 'present'
           ? <table className="table"><thead><tr><th>Code</th><th>Name</th><th>Location</th><th>In</th><th>Out</th><th>Late</th></tr></thead><tbody>
               {d.presentList.map(a => { const isLate = num(a.late_minutes) > 0; return <tr key={a.id || a.employee_id} style={{ background: isLate ? 'rgba(192,57,43,.12)' : 'rgba(30,142,58,.12)' }}><td>{a.emp.employee_code}</td><td>{a.emp.name || a.employee_name}</td><td>{a.emp.location || '-'}</td><td style={{ color: isLate ? '#c0392b' : '#1e8e3e', fontWeight: 700 }}>{timeIST(a.first_in)}</td><td>{a.single_punch ? '1 punch' : timeIST(a.last_out)}</td><td>{isLate ? num(a.late_minutes) + ' min' : '-'}</td></tr>; })}
-              {!d.presentList.length && <tr><td colSpan="6" className="muted">Is din koi present nahi.</td></tr>}
+              {!d.presentList.length && <tr><td colSpan="6" className="muted">Nobody is present on this day.</td></tr>}
             </tbody></table>
           : <table className="table"><thead><tr><th>Code</th><th>Name</th><th>Department</th><th>Location</th></tr></thead><tbody>
               {d.absentList.map(e => <tr key={e.id}><td>{e.employee_code}</td><td>{e.name}</td><td>{e.department || '-'}</td><td>{e.location || '-'}</td></tr>)}
-              {!d.absentList.length && <tr><td colSpan="4" className="muted">Sab present hain.</td></tr>}
+              {!d.absentList.length && <tr><td colSpan="4" className="muted">Everyone is present.</td></tr>}
             </tbody></table>}
       </div>
     </div></div>}

@@ -32,7 +32,7 @@ export default async function handler(req, res) {
       const serial = normalizeSerial(row.physical_register_serial_no);
       if (serial) loanCounts[serial] = (loanCounts[serial] || 0) + 1;
     }
-    // Masters → Registers wale register loan aane se pehle bhi assign ho sakein.
+    // So that registers from Masters → Registers can be assigned even before a loan arrives.
     const { data: masters } = await supabase.from('loan_registers').select('code');
     const allSerials = [...new Set([...existingSerials, ...Object.keys(loanCounts), ...(masters || []).map(m => m.code)])];
     const assignedBySerial = {};

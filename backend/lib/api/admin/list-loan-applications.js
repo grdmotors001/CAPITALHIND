@@ -99,7 +99,7 @@ export default async function handler(req, res) {
 
     const searchIds = q ? await customerIdsMatching(supabase, q) : [];
 
-    // Naye columns (migration 0043 / 0044) abhi DB me na hon tab bhi list chalti rahe.
+    // Keep the list working even if the new columns (migration 0043 / 0044) are not in the DB yet.
     const OPTIONAL_COLS = 'tvr_remarks, tvr_done_by_name, tvr_done_at, vehicle_condition, do_hold_remarks, source,';
     const buildQuery = (optionalCols) => {
       let query = supabase
@@ -146,7 +146,7 @@ export default async function handler(req, res) {
       feNames = Object.fromEntries((feUsers || []).map((u) => [u.id, u.full_name]));
     }
 
-    // DO ne approve kiya ho to uska naam (application_status_history se); purane imported cases me Excel wala `approved_by` text.
+    // If a DO approved it, their name (from application_status_history); for old imported cases, the `approved_by` text from Excel.
     let approverNames = {};
     try {
       const rowIds = (data || []).map((r) => r.id);

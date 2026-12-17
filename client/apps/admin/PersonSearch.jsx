@@ -3,7 +3,7 @@ import { searchPerson } from './api';
 
 const ROLE = { B: 'Borrower', C: 'Co-borrower', G: 'Guarantor' };
 
-// Type karte hi dropdown: person aur uske saare cases.
+// As you type, a dropdown shows the person and all their cases.
 export default function PersonSearch({ onCase, onUse }) {
   const [q, setQ] = useState('');
   const [persons, setPersons] = useState(null);
@@ -32,12 +32,12 @@ export default function PersonSearch({ onCase, onUse }) {
     <div style={{ position: 'relative', margin: '8px 0', maxWidth: 560 }}>
       <input className="admin-search" style={{ width: '100%' }} value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); }}
-        placeholder="👤 Person search: naam / mobile / PAN / Aadhaar" />
+        placeholder="👤 Person search: name / mobile / PAN / Aadhaar" />
       {q.trim().length >= 3 && (
         <div className="admin-card" style={{ position: 'absolute', zIndex: 30, left: 0, right: 0, maxHeight: 380, overflowY: 'auto' }}>
           {error && <div>⚠ {error}</div>}
-          {!error && persons === null && <div className="muted">Dhoondh rahe hain…</div>}
-          {persons?.length === 0 && <div className="muted">Koi record nahi mila.</div>}
+          {!error && persons === null && <div className="muted">Searching…</div>}
+          {persons?.length === 0 && <div className="muted">No record found.</div>}
           {persons?.map((p, i) => (
             <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid rgba(128,128,128,.3)' }}>
               <div><strong>{p.kyc.full_name}</strong> · {p.kyc.phone} {p.kyc.pan && `· ${p.kyc.pan}`} {p.aadhaar_masked && `· ${p.aadhaar_masked}`}</div>

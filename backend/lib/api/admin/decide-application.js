@@ -10,7 +10,7 @@ export default async function handler(req, res) {
 
   const { decision, remarks } = req.body || {};
   if (!['approved', 'hold', 'rejected'].includes(decision)) return sendError(res, 422, 'Invalid decision');
-  if (decision !== 'approved' && !String(remarks || '').trim()) return sendError(res, 422, 'Remark likhna zaroori hai.');
+  if (decision !== 'approved' && !String(remarks || '').trim()) return sendError(res, 422, 'A remark is required.');
 
   return decideApplication(req, res, session, 'admin');
 }

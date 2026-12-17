@@ -5,7 +5,7 @@ import {
 
 const db = createClient(
   process.env.SUPABASE_URL,
-  process.env.SUPABASE_SERVICE_ROLE_KEY, // sirf backend me
+  process.env.SUPABASE_SERVICE_ROLE_KEY, // backend only
 );
 
 const ROLE_LABEL = { B: 'Borrower', C: 'Co-borrower', G: 'Guarantor' };
@@ -17,13 +17,13 @@ const norm = {
 };
 const pid = (n) => `P${String(n).padStart(6, '0')}`;
 
-// TODO: apne existing admin/dealer auth check se replace karo
-// (aapke users/staff_accounts/dealer_users ka session check yahan lagega)
+// TODO: replace with your existing admin/dealer auth check
+// (the session check for your users/staff_accounts/dealer_users goes here)
 async function requireAuth(req) {
   return true;
 }
 
-// ---- response shaping: aadhaar_hash / aadhaar_enc kabhi bahar nahi jayega ----
+// ---- response shaping: aadhaar_hash / aadhaar_enc never leaves the server ----
 function publicParty(p, kyc, cases) {
   return {
     party_id: p.party_id,
@@ -59,7 +59,7 @@ function shape(row) {
 
 // ------------------------------------------------------------------
 // POST /api/parties  { pan, aadhaar, mobile, address, name }
-// Autofill ke liye: PAN/Aadhaar se purana record dhundta hai
+// For autofill: finds an old record by PAN/Aadhaar
 // ------------------------------------------------------------------
 async function lookup(req, res) {
   const { pan: rawPan, aadhaar: rawAad, mobile, address } = req.body || {};
@@ -67,10 +67,10 @@ async function lookup(req, res) {
   const hasAad = !!cleanAadhaar(rawAad);
 
   if (hasAad && !isValidAadhaar(rawAad)) {
-    return res.status(400).json({ error: 'Aadhaar 12 digit ka hona chahiye' });
+    return res.status(400).json({ error: 'Aadhaar must be 12 digits' });
   }
   if (!pan && !hasAad) {
-    return res.status(400).json({ error: 'PAN ya Aadhaar dalo' });
+    return res.status(400).json({ error: 'Enter PAN or Aadhaar' });
   }
 
   const h = hasAad ? aadhaarHash(rawAad) : null;
@@ -80,20 +80,20 @@ async function lookup(req, res) {
     h ? db.from('parties').select(PARTY_SELECT).eq('aadhaar_hash', h).maybeSingle() : { data: null },
   ]);
   if (byPan.error || byAad.error) {
-    return res.status(500).json({ error: 'Lookup fail hua' });
+    return res.status(500).json({ error: 'Lookup failed' });
   }
 
   const a = byPan.data;
   const b = byAad.data;
 
-  // Kuch nahi mila -> nayi Person ID banegi
+  // Nothing found -> a new Person ID will be created
   if (!a && !b) return res.json({ status: 'none' });
 
-  // PAN aur Aadhaar alag-alag logon se mile -> conflict, auto-join nahi
+  // PAN and Aadhaar matched different people -> conflict, no auto-join
   if (a && b && a.party_id !== b.party_id) {
     return res.json({
       status: 'conflict',
-      reason: 'PAN aur Aadhaar alag-alag Person ID par mile',
+      reason: 'PAN and Aadhaar matched different Person IDs',
       candidates: [shape(a).out, shape(b).out],
     });
   }
@@ -101,24 +101,24 @@ async function lookup(req, res) {
   const found = a || b;
   const { out } = shape(found);
 
-  // Ek ID same, par doosri record me alag hai -> conflict
+  // One ID matches, but the other differs in the record -> conflict
   const aadMismatch = a && h && a.aadhaar_hash && a.aadhaar_hash !== h;
   const panMismatch = b && pan && b.pan && b.pan !== pan;
   if (aadMismatch || panMismatch) {
     return res.json({
       status: 'conflict',
       reason: aadMismatch
-        ? 'PAN match hua par Aadhaar alag hai'
-        : 'Aadhaar match hua par PAN alag hai',
+        ? 'PAN matched but Aadhaar is different'
+        : 'Aadhaar matched but PAN is different',
       candidates: [out],
     });
   }
 
-  // Dono ID dali gayi aur dono match -> auto-fill. Sirf ek ID dali -> confirm.
+  // Both IDs entered and both match -> auto-fill. Only one ID entered -> confirm.
   const bothMatched = pan && hasAad && found.pan === pan && found.aadhaar_hash === h;
   const status = bothMatched ? 'exact' : 'confirm';
 
-  // KYC badla ya nahi (nayi version tabhi banegi jab kuch alag ho)
+  // Whether KYC changed (a new version is created only if something differs)
   let kycChanged = null;
   if (mobile || address) {
     const cur = out.kyc;
@@ -131,8 +131,8 @@ async function lookup(req, res) {
 }
 
 // ------------------------------------------------------------------
-// GET /api/parties?q=...  -> search dropdown, saare cases ke saath
-// q: naam, PAN, 10-digit mobile, 12-digit Aadhaar, ya Person ID (P000103)
+// GET /api/parties?q=...  -> search dropdown, with all cases
+// q: name, PAN, 10-digit mobile, 12-digit Aadhaar, or Person ID (P000103)
 // ------------------------------------------------------------------
 async function search(req, res) {
   const q = String(req.query.q || '').trim();
@@ -142,7 +142,7 @@ async function search(req, res) {
   const ids = new Set();
   const safe = q.replace(/[,()%*\\]/g, ' ').trim(); // PostgREST or-filter ko todne se bachao
 
-  // naam / PAN
+  // name / PAN
   const base = await db
     .from('parties')
     .select('party_id')
@@ -163,7 +163,7 @@ async function search(req, res) {
     (r.data || []).forEach((x) => ids.add(x.party_id));
   }
 
-  // Mobile: purane KYC versions me bhi dhundo (is_current filter nahi)
+  // Mobile: search old KYC versions too (no is_current filter)
   if (digits.length >= 10) {
     const r = await db.from('party_kyc').select('party_id').eq('mobile', digits.slice(-10)).limit(15);
     (r.data || []).forEach((x) => ids.add(x.party_id));
@@ -176,7 +176,7 @@ async function search(req, res) {
     .select(PARTY_SELECT)
     .in('party_id', [...ids])
     .limit(10);
-  if (error) return res.status(500).json({ error: 'Search fail hua' });
+  if (error) return res.status(500).json({ error: 'Search failed' });
 
   return res.json({ results: (data || []).map((p) => shape(p).out) });
 }
@@ -188,7 +188,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') return await search(req, res);
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) {
-    // request body (Aadhaar) kabhi log mat karo
+    // never log the request body (Aadhaar)
     console.error('parties api error:', e.message);
     return res.status(500).json({ error: 'Server error' });
   }

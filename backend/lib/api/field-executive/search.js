@@ -1,4 +1,4 @@
-// POST /api/field-executive/search { q } : naam / mobile / vehicle / DO / chassis no. se loan record (sirf dekhne ke liye).
+// POST /api/field-executive/search { q } : loan record by name / mobile / vehicle / DO / chassis no. (view only).
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { cleanSearch, customerIdsMatching } from '../admin/_paging.js';
@@ -27,6 +27,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, results });
   } catch (e) {
     console.error('[field-executive/search]', e.message || e);
-    return sendError(res, 500, 'Search nahi hua.');
+    return sendError(res, 500, 'Search failed.');
   }
 }

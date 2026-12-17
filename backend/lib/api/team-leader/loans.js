@@ -21,7 +21,7 @@ export default async function handler(req, res) {
       fetchAllRows(() => s.from('telecaller_registers').select('id, register_serial_no, assigned_telecaller_id').eq('is_active', true).order('id')),
       fetchAllRows(() => s.from('users').select('id, full_name').eq('role', 'tele_caller').order('id')),
     ]);
-    // Poori table ek saath (kam requests). Receipts bahut hain, isliye sirf EMI schedule wale loans ki.
+    // Whole table at once (fewer requests). There are many receipts, so only for loans with an EMI schedule.
     const [schedule, logs, ptps] = await Promise.all([
       fetchAllRows(() => s.from('emi_schedule').select('id, loan_application_id, emi_no, due_date, emi_amount, paid_amount').order('id')),
       fetchAllRows(() => s.from('telecaller_call_logs').select('id, loan_application_id, outcome, called_at, notes, callback_at').order('id')),
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
 
     const loans = loanRows.map(l => {
       const emis = (emiBy[l.id] || []).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)) || a.emi_no - b.emi_no);
-      // Receipts sabse purani EMI se adjust hote hain.
+      // Receipts are adjusted against the oldest EMI first.
       let pool = Math.max(
         (rcBy[l.id] || []).reduce((n, r) => n + Number(r.amount || 0), 0),
         emis.reduce((n, e) => n + Number(e.paid_amount || 0), 0),
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         call_count: calls.length, last_call: calls[0] || null, ptp,
       };
     });
-    // Register aur page ke order me, jaise physical register.
+    // In register and page order, like the physical register.
     loans.sort((a, b) => a.register.localeCompare(b.register, 'en', { numeric: true }) || (a.page_no ?? Infinity) - (b.page_no ?? Infinity));
     return res.status(200).json({ success: true, today, loans });
   } catch (err) {

@@ -11,8 +11,8 @@ export default async function handler(req, res) {
   try {
     const loanId = Number(req.body?.loan_application_id);
     const amount = Math.round(Number(req.body?.amount) * 100) / 100;
-    if (!Number.isInteger(loanId) || loanId <= 0) return sendError(res, 422, 'Loan select karein.');
-    if (!(amount >= MIN) || amount > MAX) return sendError(res, 422, `Amount ₹${MIN} se ₹${MAX.toLocaleString('en-IN')} ke beech hona chahiye.`);
+    if (!Number.isInteger(loanId) || loanId <= 0) return sendError(res, 422, 'Please select a loan.');
+    if (!(amount >= MIN) || amount > MAX) return sendError(res, 422, `Amount must be between ₹${MIN} and ₹${MAX.toLocaleString('en-IN')}.`);
 
     const s = getSupabase();
     const { data: user } = await s.from('users').select('id, full_name, phone, email').eq('id', session.user_id).maybeSingle();
@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     const { data: loan } = ids.length
       ? await s.from('loan_applications').select('id, loan_account_no, case_status').eq('id', loanId).in('customer_id', ids).not('loan_account_no', 'is', null).maybeSingle()
       : { data: null };
-    if (!loan) return sendError(res, 404, 'Loan nahi mila.');
+    if (!loan) return sendError(res, 404, 'Loan not found.');
 
     const appBase = (process.env.APP_BASE_URL || `https://${req.headers.host}`).replace(/\/$/, '');
     const orderId = `CHF-${loan.id}-${Date.now()}`;
@@ -36,11 +36,11 @@ export default async function handler(req, res) {
     });
 
     const { error } = await s.from('online_payment_orders').insert({ order_id: orderId, loan_application_id: loan.id, customer_phone: user.phone, amount });
-    if (error) { console.error('[payment/create-order] insert', error.message); return sendError(res, 500, 'Order save nahi ho paya.'); }
+    if (error) { console.error('[payment/create-order] insert', error.message); return sendError(res, 500, 'Could not save order.'); }
 
     return res.status(200).json({ success: true, order_id: orderId, payment_session_id: cf.payment_session_id, mode: isProd() ? 'production' : 'sandbox' });
   } catch (e) {
     console.error('[payment/create-order]', e);
-    return sendError(res, 500, 'Payment shuru nahi ho paya. Dobara try karein.');
+    return sendError(res, 500, 'Could not start payment. Please try again.');
   }
 }

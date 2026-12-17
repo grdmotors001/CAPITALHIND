@@ -111,7 +111,7 @@ export default async function handler(req, res) {
       .single();
     if (ue) {
       console.error('[admin/customer-approvals] update', ue.code, ue.message);
-      if (ue.code === '23505') return sendError(res, 409, 'Ye Google account pehle se kisi aur customer se juda hua hai.');
+      if (ue.code === '23505') return sendError(res, 409, 'This Google account is already linked to another customer.');
       return sendError(res, 500, 'Could not update approval.');
     }
 

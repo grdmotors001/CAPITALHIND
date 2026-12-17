@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   if (!session) return;
   const { dealer = {}, customer = {}, vehicleLoan = {}, guarantors = [] } = req.body || {};
   const errors = [...validateCustomer(customer), ...validateVehicleLoan(vehicleLoan), ...validateGuarantors(guarantors)];
-  if (!dealer.id) errors.unshift('Dealer select karein');
+  if (!dealer.id) errors.unshift('Please select a dealer');
   if (errors.length) return res.status(422).json({ success: false, errors });
   let customerId = null;
   let applicationId = null;

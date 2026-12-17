@@ -26,8 +26,8 @@ export default async function handler(req, res) {
     }
     const vehicleNo = normVehicle(vehicle_no);
     const panNo = String(pan || '').trim().toUpperCase();
-    if (!vehicleNo && !panNo) return sendError(res, 422, 'Vehicle number ya PAN number mein se koi ek daalein.');
-    if (panNo && !/^[A-Z]{5}\d{4}[A-Z]$/.test(panNo)) return sendError(res, 422, 'Valid PAN number daalein (e.g. ABCDE1234F).');
+    if (!vehicleNo && !panNo) return sendError(res, 422, 'Please enter either the vehicle number or the PAN number.');
+    if (panNo && !/^[A-Z]{5}\d{4}[A-Z]$/.test(panNo)) return sendError(res, 422, 'Please enter a valid PAN number (e.g. ABCDE1234F).');
 
     const supabase = getSupabase();
 
@@ -40,10 +40,10 @@ export default async function handler(req, res) {
       .eq('purpose', 'customer_detail_fail')
       .gte('created_at', failStart);
     if ((failCount || 0) >= MAX_DETAIL_FAILS) {
-      return sendError(res, 429, 'Bahut zyada galat attempts. Kuch der baad try karein.');
+      return sendError(res, 429, 'Too many incorrect attempts. Please try again after some time.');
     }
 
-    // Mobile zaroori + (Vehicle No. ya PAN) mein se jo diya ho wo ek hi customer / loan se match hona chahiye.
+    // Mobile is required + whichever of (Vehicle No. or PAN) was given must match a single customer / loan.
     const { data: profiles } = await supabase
       .from('customer_profiles')
       .select('id, pan')
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         phone, otp_hash: 'x', purpose: 'customer_detail_fail',
         expires_at: new Date(Date.now() + WINDOW_MINUTES * 60 * 1000).toISOString(),
       });
-      return sendError(res, 404, 'Details match nahi hui. Mobile number aur vehicle number / PAN loan record ke hisaab se sahi daalein, ya branch se sampark karein.');
+      return sendError(res, 404, 'Details did not match. Please enter the mobile number and vehicle number / PAN exactly as in the loan record, or contact the branch.');
     }
 
     // Rate-limit: max MAX_REQUESTS_PER_WINDOW OTP requests per phone per window.
@@ -82,7 +82,7 @@ export default async function handler(req, res) {
       .gte('created_at', windowStart);
 
     if ((count || 0) >= MAX_REQUESTS_PER_WINDOW) {
-      return sendError(res, 429, 'Bahut zyada attempts. Kripya kuch der baad try karein.');
+      return sendError(res, 429, 'Too many attempts. Please try again after some time.');
     }
 
     const otp = generateOtp();
@@ -98,18 +98,18 @@ export default async function handler(req, res) {
 
     if (insertError) {
       console.error('[customer/request-otp] insert', insertError.message);
-      return sendError(res, 500, 'OTP bhejne mein dikkat hui. Dobara try karein.');
+      return sendError(res, 500, 'There was a problem sending the OTP. Please try again.');
     }
 
     await sendOtpSms(phone, otp);
 
     return res.status(200).json({
       success: true,
-      message: `OTP bhej diya gaya hai ${phone} par. ${OTP_TTL_MINUTES} minute tak valid hai.`,
+      message: `OTP has been sent to ${phone}. It is valid for ${OTP_TTL_MINUTES} minutes.`,
       expires_in_seconds: OTP_TTL_MINUTES * 60,
     });
   } catch (err) {
     console.error('[customer/request-otp] unhandled', err);
-    return sendError(res, 500, 'OTP bhejne mein dikkat hui. Dobara try karein.');
+    return sendError(res, 500, 'There was a problem sending the OTP. Please try again.');
   }
 }

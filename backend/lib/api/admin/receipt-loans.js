@@ -7,7 +7,7 @@ export default async function handler(req,res){
   const session=requireAdminAuth(req,res); if(!session)return;
   try{
     const supabase=getSupabase();
-    const one=Number(req.query?.loan_application_id)||0; // ek loan ka poora data (500 ki limit se bahar wale bhi)
+    const one=Number(req.query?.loan_application_id)||0; // full data of one loan (including those beyond the 500 limit)
     const {data,error}=await supabase.from('loan_applications').select(`
       id, application_no, loan_account_no, application_status, loan_amount_requested, tenure_months,
       vehicle_price, down_payment, created_at, approved_at, approval_valid_until, disbursement_date, disbursed_amount,

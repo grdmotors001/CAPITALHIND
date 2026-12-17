@@ -88,7 +88,7 @@ export default function QuickEdit({ row, onClose, onSaved }) {
           vehicle_price: v(d.loan?.vehicle_price ?? p.vehicle_price), down_payment: v(d.loan?.down_payment ?? p.down_payment),
         }));
       })
-      .catch(() => setError('Applicant / co-borrower / guarantor details load nahi hui. Page refresh karke dobara try karein.'))
+      .catch(() => setError('Could not load applicant / co-borrower / guarantor details. Refresh the page and try again.'))
       .finally(() => setLoading(false));
   }, [row.id]);
 
@@ -131,7 +131,7 @@ export default function QuickEdit({ row, onClose, onSaved }) {
         }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.success) throw new Error(d.error || 'Save nahi hua.');
+      if (!r.ok || !d.success) throw new Error(d.error || 'Could not save.');
       onSaved();
     } catch (err) { setError(err.message); setSaving(false); }
   }
@@ -142,14 +142,14 @@ export default function QuickEdit({ row, onClose, onSaved }) {
     <div className="qe-top"><h2>Edit {row.application_no}</h2><button type="button" className="admin-btn secondary" onClick={onClose}>✕</button></div>
     <div className="qe-body">
       {error && <div className="admin-alert error">⚠ {error}</div>}
-      {loading && <div className="admin-alert">Details load ho rahi hain…</div>}
+      {loading && <div className="admin-alert">Loading details…</div>}
       <div className="qe-tools">
         <button type="button" onClick={() => setOpen(Object.fromEntries(['applicant', 'vehicle', 'co', ...gs.map((_, i) => `g${i}`)].map((k) => [k, true])))}>Sab kholo</button>
-        <button type="button" onClick={() => setOpen({})}>Sab band karo</button>
+        <button type="button" onClick={() => setOpen({})}>Close all</button>
       </div>
       {section('applicant', 'Applicant', [app.full_name, app.phone].filter(Boolean).join(' · ') || '—', <>
         {render(APPLICANT_FIELDS, app, (k, val) => setApp((p) => ({ ...p, [k]: val })))}
-        {field(`Dealer (abhi: ${row.dealer_name || '—'})`, <select value={f.grd_dealer_id} onChange={(e) => set('grd_dealer_id', e.target.value)}><option value="">Change nahi karna</option>{dealers.map((d) => <option key={d.id} value={d.grd_dealer_id}>{d.dealer_name}</option>)}</select>, true)}
+        {field(`Dealer (current: ${row.dealer_name || '—'})`, <select value={f.grd_dealer_id} onChange={(e) => set('grd_dealer_id', e.target.value)}><option value="">Do not change</option>{dealers.map((d) => <option key={d.id} value={d.grd_dealer_id}>{d.dealer_name}</option>)}</select>, true)}
       </>)}
       {section('vehicle', 'Vehicle & Loan', [model.name, f.loan_amount_requested ? `₹${Number(f.loan_amount_requested).toLocaleString('en-IN')}` : '', f.tenure_months ? `${f.tenure_months} months` : ''].filter(Boolean).join(' · ') || '—', <>
         {field('Old / New', <select value={f.vehicle_condition} onChange={(e) => set('vehicle_condition', e.target.value)}><option value="">Select…</option><option value="new">New</option><option value="old">Old</option></select>)}
@@ -162,11 +162,11 @@ export default function QuickEdit({ row, onClose, onSaved }) {
         {input('loan_amount_requested', 'Loan Amount (₹)', 'number')}{input('tenure_months', 'Tenure (months)', 'number')}
         {input('vehicle_no', 'Vehicle No.')}{input('chassis_no', 'Chassis No.')}
       </>)}
-      {section('co', 'Co-borrower', cb.full_name || 'Add nahi hua', render(CO_FIELDS, cb, (k, val) => setCb((p) => ({ ...p, [k]: val }))))}
-      {gs.map((g, i) => section(`g${i}`, `Guarantor ${i + 1}${g.id ? '' : ' (new)'}`, [g.full_name, g.phone].filter(Boolean).join(' · ') || 'Naya', render(G_FIELDS, g, (k, val) => setGs(gs.map((x, j) => (j === i ? { ...x, [k]: val } : x)))),
+      {section('co', 'Co-borrower', cb.full_name || 'Could not add', render(CO_FIELDS, cb, (k, val) => setCb((p) => ({ ...p, [k]: val }))))}
+      {gs.map((g, i) => section(`g${i}`, `Guarantor ${i + 1}${g.id ? '' : ' (new)'}`, [g.full_name, g.phone].filter(Boolean).join(' · ') || 'New', render(G_FIELDS, g, (k, val) => setGs(gs.map((x, j) => (j === i ? { ...x, [k]: val } : x)))),
         !g.id && <button type="button" className="qe-rm" onClick={() => setGs(gs.filter((_, j) => j !== i))}>Remove</button>))}
-      {!loading && gs.length === 0 && <div className="muted" style={{ marginTop: 12 }}>Koi guarantor nahi hai.</div>}
-      <div style={{ marginTop: 12 }}><button type="button" className="admin-btn small secondary" onClick={() => { setGs([...gs, blankG()]); setOpen((p) => ({ ...p, [`g${gs.length}`]: true })); }}>＋ Guarantor add karein</button></div>
+      {!loading && gs.length === 0 && <div className="muted" style={{ marginTop: 12 }}>There is no guarantor.</div>}
+      <div style={{ marginTop: 12 }}><button type="button" className="admin-btn small secondary" onClick={() => { setGs([...gs, blankG()]); setOpen((p) => ({ ...p, [`g${gs.length}`]: true })); }}>＋ Add Guarantor</button></div>
     </div>
     <div className="qe-foot">
       <button type="button" className="admin-btn secondary" onClick={onClose}>Cancel</button>

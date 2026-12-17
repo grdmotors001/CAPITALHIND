@@ -1,4 +1,4 @@
-// Ek hi aadmi ke records ek group me: PAN same, ya mobile + pehla naam same (alag PAN ho to kabhi nahi).
+// Records of the same person in one group: same PAN, or same mobile + first name (never if PAN differs).
 export const isPan = (v) => /^[A-Z]{5}\d{4}[A-Z]$/i.test(String(v || ''));
 export const mobile10 = (v) => { const d = String(v || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? d : ''; };
 const firstName = (v) => String(v || '').toLowerCase().replace(/^\s*(mr|mrs|ms|mohd|md|smt|shri)\b\.?/, '').trim().split(/\s+/)[0] || '';
@@ -6,7 +6,7 @@ const firstName = (v) => String(v || '').toLowerCase().replace(/^\s*(mr|mrs|ms|m
 export function groupPersons(rows) {
   const groups = [];
   const pan = (r) => (isPan(r.pan) ? String(r.pan).toUpperCase() : '');
-  // PAN wale pehle, taaki bina PAN wale record unse jud sakein.
+  // Records with PAN first, so records without PAN can attach to them.
   for (const r of [...rows].sort((a, b) => Number(!pan(a)) - Number(!pan(b)))) {
     const g = groups.find((list) => {
       const pans = list.map(pan).filter(Boolean);

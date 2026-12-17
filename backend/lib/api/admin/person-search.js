@@ -1,5 +1,5 @@
-// POST /api/admin/person-search { q } : naam / mobile / PAN / Aadhaar se person aur uske saare cases (B/C/G).
-// Maujooda teeno tables se padhta hai. Aadhaar URL ya log me na jaye isliye POST.
+// POST /api/admin/person-search { q } : finds a person and all their cases (B/C/G) by name / mobile / PAN / Aadhaar.
+// Reads from the three existing tables. POST so that Aadhaar does not end up in URLs or logs.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { decryptAadhaar } from '../_lib/aadhaarCrypto.js';
@@ -34,11 +34,11 @@ export default async function handler(req, res) {
       if (isPan(compact)) return query.ilike('pan', compact);
       return query.ilike('full_name', `%${q}%`);
     });
-    // Poora Aadhaar: last-4 wale records ko decrypt karke pakka match.
+    // Full Aadhaar: decrypt the last-4 records to confirm the match.
     if (aadhaar) hits = hits.filter((r) => decryptAadhaar(r.aadhaar_enc) === aadhaar);
     if (!hits.length) return res.status(200).json({ success: true, persons: [] });
 
-    // Usi aadmi ke doosre records (PAN ya mobile se), chahe naam ki spelling alag ho.
+    // Other records of the same person (by PAN or mobile), even if the name spelling differs.
     const pans = [...new Set(hits.map((r) => String(r.pan || '').toUpperCase()).filter(isPan))].slice(0, 40);
     const phones = [...new Set(hits.map((r) => mobile10(r.phone)).filter(Boolean))].slice(0, 40);
     const or = [pans.length && `pan.in.(${pans.join(',')})`, phones.length && `phone.in.(${phones.join(',')})`].filter(Boolean).join(',');
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
             status: l.case_status || l.application_status });
         }
       }
-      // Autofill ke liye sabse naya record; khali field purane record se.
+      // Newest record for autofill; empty fields filled from older records.
       const latest = [...g].sort((a, b) => Number(a.role === 'G') - Number(b.role === 'G') || b.id - a.id);
       const pick = (k) => latest.map((r) => r[k]).find(Boolean) || '';
       const kyc = Object.fromEntries(['full_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'].map((k) => [k, pick(k)]));
@@ -76,6 +76,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, persons });
   } catch (e) {
     console.error('[admin/person-search]', e.message || e);
-    return sendError(res, 500, 'Person search nahi hua.');
+    return sendError(res, 500, 'Person search failed.');
   }
 }

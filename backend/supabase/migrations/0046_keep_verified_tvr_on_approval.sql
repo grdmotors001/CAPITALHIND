@@ -1,5 +1,5 @@
--- TVR ab approval se PEHLE hota hai. Purana trigger (0027) approve hote hi
--- tvr_status ko wapas 'pending' kar deta tha. Ab TVR ke result ko nahi chhedega.
+-- TVR now happens BEFORE approval. The old trigger (0027) used to, as soon as approved,
+-- set tvr_status back to 'pending'. Now it will not touch the TVR result.
 create or replace function public.create_tvr_after_approval()
 returns trigger
 language plpgsql
@@ -21,8 +21,8 @@ begin
 end;
 $$;
 
--- Jo cases pehle hi galat 'pending' ho gaye: history me aakhri TVR result
--- positive hai to wapas 'verified' karo.
+-- For cases that were already wrongly set to 'pending': if the last TVR result in history
+-- is positive, set back to 'verified'.
 with last_tvr as (
   select distinct on (loan_application_id) loan_application_id, remarks
   from public.application_status_history
@@ -37,8 +37,8 @@ where t.loan_application_id = la.id
   and la.tvr_status = 'pending'
   and t.remarks ~* '^TVR (positive|verified)';
 
--- History na mili ho tab bhi: DO/Admin approve TVR positive ke bina ho hi nahi sakta,
--- isliye approved case jisme TVR kiya gaya tha, use 'verified' karo.
+-- Even if no history is found: DO/Admin cannot approve without a positive TVR,
+-- so for an approved case where TVR was done, set it to 'verified'.
 update public.loan_applications la
 set tvr_status = 'verified'
 where la.application_status = 'approved'

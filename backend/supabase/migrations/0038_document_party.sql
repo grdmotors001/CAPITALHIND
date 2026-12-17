@@ -1,5 +1,5 @@
--- Documents ab "kis ke hain" (party) ke hisaab se group hote hain + naye document types.
--- Run once in Supabase SQL Editor. Kuch bhi mandatory nahi hai (koi NOT NULL / required rule nahi).
+-- Documents are now grouped by "whose they are" (party) + new document types.
+-- Run once in Supabase SQL Editor. Nothing is mandatory (no NOT NULL / required rule).
 
 alter table public.kyc_documents
   add column if not exists party text;
@@ -12,7 +12,7 @@ alter table public.kyc_documents
 -- Naye types:
 --   voter_front, voter_back, electricity_bill  -> guarantor/applicant KYC
 --   fir_form                                   -> FE ki Field Investigation Report scan
---   invoice, insurance, hsrp, disclaimer, rc_photo -> approval / invoice ke baad
+--   invoice, insurance, hsrp, disclaimer, rc_photo -> after approval / invoice
 alter table public.kyc_documents drop constraint if exists kyc_documents_doc_type_check;
 alter table public.kyc_documents
   add constraint kyc_documents_doc_type_check
@@ -23,7 +23,7 @@ alter table public.kyc_documents
     'invoice','insurance','hsrp','disclaimer','rc_photo'
   ));
 
--- Purane rows ko party de do.
+-- Assign a party to the old rows.
 update public.kyc_documents
    set party = case
      when doc_type in ('fe_supporting','fir_form') then 'fe'

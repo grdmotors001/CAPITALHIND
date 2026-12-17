@@ -13,8 +13,8 @@ export default async function handler(req, res) {
     const forCharges = applies_to === 'charges';
     if (forCharges) {
       const t = await loanChargeTotals(supabase, loan_application_id);
-      if (t.due <= 0) return sendError(res, 422, 'Is loan par koi charges due nahi hain.');
-      if (Number(amount) > t.due) return sendError(res, 422, `Charges due sirf ₹${t.due} hain. Is se zyada receipt nahi ho sakti.`);
+      if (t.due <= 0) return sendError(res, 422, 'There are no charges due on this loan.');
+      if (Number(amount) > t.due) return sendError(res, 422, `Only ₹${t.due} of charges are due. A receipt for more than this is not allowed.`);
     }
     // Bank / UPI / Cheque receipts must say which bank account they landed in (only enforced once a bank exists).
     let bankId = null;
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
       const { data: banks } = await supabase.from('bank_accounts').select('id').eq('is_active', true);
       if (banks?.length) {
         bankId = Number(bank_account_id);
-        if (!banks.some((b) => b.id === bankId)) return sendError(res, 422, 'Bank account chunein.');
+        if (!banks.some((b) => b.id === bankId)) return sendError(res, 422, 'Please select a bank account.');
       }
     }
     const generatedReceiptNo = String(receipt_no || '').trim() || `RCPT-${new Date().toISOString().slice(0,10).replaceAll('-','')}-${Date.now().toString().slice(-6)}`;

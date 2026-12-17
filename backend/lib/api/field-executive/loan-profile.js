@@ -1,6 +1,6 @@
 // GET /api/field-executive/loan-profile?loan_application_id=ID
 // Name-click popup ka data: applicant + co-borrower + guarantor(s) + loan summary + documents.
-// Field-executive-only: sirf apne assigned loans. Koi bhi document mandatory nahi hai — missing slots sirf "not uploaded" dikhte hain.
+// Field-executive-only: only their own assigned loans. No document is mandatory — missing slots only show as "not uploaded".
 import { getSupabase } from '../_lib/supabase.js';
 import { requireUserAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { readLoanId, loadKycDocuments, feCanAccessLoan, DOC_SLOTS, PARTIES, REQUIRED_DOCS } from '../_lib/kycDocs.js';

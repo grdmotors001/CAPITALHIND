@@ -66,30 +66,35 @@ export default async function handler(req, res) {
 
     const supabase = getSupabase();
 
-    // Only loans with CIBIL = Yes. Supabase returns at most 1000 rows per request, so fetch in pages.
+    // Only loans with CIBIL = Yes. Fetched in small keyset pages (id > last id) so each query stays fast
+    // and never hits the database statement timeout.
     const applications = [];
-    for (let from = 0; ; from += 1000) {
+    const PAGE = 200;
+    for (let lastId = 0; ; ) {
       let query = supabase
         .from('loan_applications')
         .select(
           `
           id, application_no, loan_account_no, loan_amount_requested, submitted_at, created_at, application_status, disbursement_date, case_status,
-          customer:customer_profiles(full_name, dob, gender, pan, aadhaar_enc, phone, email, address, pincode, occupation, monthly_income),
+          customer:customer_profiles(full_name, dob, gender, pan, aadhaar_enc, phone, email, address, state, pincode, occupation, monthly_income),
           dealer:dealer_master(dealer_name, dealer_code),
           guarantors:guarantor_details(full_name, phone, address, pan, aadhaar_enc)
         `
         )
         .in('application_status', REPORTABLE_STATUSES)
         .eq('cibil_report', true)
-        .order('id', { ascending: true });
+        .gt('id', lastId)
+        .order('id', { ascending: true })
+        .limit(PAGE);
       if (dealerId) query = query.eq('dealer_id', dealerId);
-      const { data, error } = await query.range(from, from + 999);
+      const { data, error } = await query;
       if (error) {
         console.error('[admin/export-cibil]', error.message);
         return sendError(res, 500, 'Failed to load loan applications for export.');
       }
       applications.push(...(data || []));
-      if (!data || data.length < 1000) break;
+      if (!data || data.length < PAGE) break;
+      lastId = data[data.length - 1].id;
     }
 
     // Weekly mode: only loans already open on asOnDate, and not written off.

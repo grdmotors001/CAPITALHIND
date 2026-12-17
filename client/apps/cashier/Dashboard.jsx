@@ -9,8 +9,8 @@ const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const token = () => localStorage.getItem('chfpl_staff_token') || '';
 const day = (v) => String(v || '').slice(0, 10);
 
-// Cashier panel (Head Office): FE se cash receipt-wise receive karna.
-// "Receive Cash" par us FE ki pending receipts list hoti hain; jo cash mili unhe tick karo.
+// Cashier panel (Head Office): receive cash from an FE receipt-wise.
+// "Receive Cash" lists that FE pending receipts; tick the ones whose cash was received.
 export default function CashierDashboard() {
   const nav = useNavigate();
   const user = getCurrentUser();
@@ -18,7 +18,7 @@ export default function CashierDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
-  const [open, setOpen] = useState(null);       // FE jiski cash receive ho rahi hai
+  const [open, setOpen] = useState(null);       // FE whose cash is being received
   const [picked, setPicked] = useState({});     // receipt_id -> true
   const [remarks, setRemarks] = useState('');
   const [saving, setSaving] = useState(false);
@@ -35,7 +35,7 @@ export default function CashierDashboard() {
   }
   useEffect(() => {
     load();
-    const t = setInterval(() => { if (!open) load(); }, 15000); // modal khula ho to refresh nahi (tick na ud jaye)
+    const t = setInterval(() => { if (!open) load(); }, 15000); // do not refresh while the modal is open (so ticks do not vanish)
     return () => clearInterval(t);
   }, [open]);
 
@@ -51,7 +51,7 @@ export default function CashierDashboard() {
   }
 
   async function collect() {
-    if (!chosen.length) { setError('Kam se kam ek receipt tick karein.'); return; }
+    if (!chosen.length) { setError('Tick at least one receipt.'); return; }
     setSaving(true); setError(''); setMsg('');
     try {
       const r = await fetch('/api/cashier/collect', {
@@ -76,7 +76,7 @@ export default function CashierDashboard() {
       </header>
       <main className="cashier-main">
         <div className="cashier-welcome">
-          <div><span>CASH CONTROL</span><h1>Welcome, {user?.name || 'Cashier'}</h1><p>FE se cash receipt-wise receive karein; Cash Book me apne aap entry ho jati hai.</p></div>
+          <div><span>CASH CONTROL</span><h1>Welcome, {user?.name || 'Cashier'}</h1><p>Receive cash from an FE receipt-wise; an entry is made in the Cash Book automatically.</p></div>
           <button className="cashier-refresh" onClick={load} disabled={loading}>↻ Refresh</button>
         </div>
         {msg && <div className="cashier-alert success">✓ {msg}</div>}
@@ -112,7 +112,7 @@ export default function CashierDashboard() {
         </section>
 
         <section className="cashier-card">
-          <div className="cashier-card-head"><div><h2>Recent Handovers</h2><p>Head Office me receive hui cash.</p></div></div>
+          <div className="cashier-card-head"><div><h2>Recent Handovers</h2><p>Cash received at Head Office.</p></div></div>
           <div className="cashier-table-wrap">
             <table className="cashier-table">
               <thead><tr><th>Date</th><th>Handover no</th><th>FE</th><th>Receipts</th><th>Received by</th><th>Amount</th></tr></thead>
@@ -144,7 +144,7 @@ export default function CashierDashboard() {
         <div className="cashier-modal-backdrop">
           <div className="cashier-modal" style={{ width: 'min(760px,100%)', maxHeight: '92vh', overflow: 'auto' }}>
             <h2>Receive Cash — {open.full_name}</h2>
-            <p>Jo receipts ki cash mili hai unhe tick karein. Total: <strong>{money(chosenTotal)}</strong> ({chosen.length}/{feReceipts.length})</p>
+            <p>Tick the receipts whose cash has been received. Total: <strong>{money(chosenTotal)}</strong> ({chosen.length}/{feReceipts.length})</p>
             {error && <div className="cashier-alert error">⚠ {error}</div>}
             <div className="cashier-table-wrap">
               <table className="cashier-table" style={{ minWidth: 560 }}>

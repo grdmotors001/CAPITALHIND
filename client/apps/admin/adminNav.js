@@ -37,8 +37,8 @@ export const NAV_SECTIONS = [
   },
   {
     key: 'loans', label: 'Loans', icon: 'briefcase', base: null,
-    // Create Loan ab header tab nahi hai: Loan Cases page par "+ Create Loan" button se khulta hai.
-    // Header me Loan Cases ke status tabs (All / Running / Theft / Legal...) page khud lagata hai.
+    // Create Loan is no longer a header tab: it opens from the "+ Create Loan" button on the Loan Cases page.
+    // The page attaches the Loan Cases status tabs (All / Running / Theft / Legal...) in the header itself.
     tabs: [
       [`${A}/loan-cases`, 'Loan Cases'],
     ],

@@ -9,7 +9,7 @@ export default function PartyMaster() {
         <div>
           <div className="admin-eyebrow">MASTERS</div>
           <h1>Party Master</h1>
-          <p>Loan me jude applicant, co-borrower ya guarantor ko naam / mobile / PAN / Aadhaar se dhundein. Case par click karke loan kholein.</p>
+          <p>Find an applicant, co-borrower or guarantor linked to a loan by name / mobile / PAN / Aadhaar. Click a case to open the loan.</p>
         </div>
       </div>
       <PersonSearch onCase={(no) => navigate(`/app/admin/loan-cases?q=${encodeURIComponent(no || '')}`)} />

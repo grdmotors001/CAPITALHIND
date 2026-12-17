@@ -16,7 +16,7 @@ export default function StepVehicleLoan({ data, onChange, errors }) {
       .then(setModels)
       .catch(() => {
         // API not wired yet / failed — fall back to mock list so the form stays usable
-        setLoadError('Live vehicle list load nahi hui, showing sample models.');
+        setLoadError('Could not load the live vehicle list, showing sample models.');
         setModels(MOCK_VEHICLE_MODELS);
       });
   }, []);

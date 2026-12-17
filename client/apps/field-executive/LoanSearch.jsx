@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { searchLoans } from './api';
 import LoanView from './LoanView';
 
-// Sirf dropdown: page ki list par koi asar nahi.
+// Dropdown only: no effect on the page list.
 export default function LoanSearch() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState(null);
@@ -26,14 +26,14 @@ export default function LoanSearch() {
     <div style={{ position: 'relative', margin: '8px 0' }}>
       <div style={{ display: 'flex', gap: 8 }}>
         <input className="admin-search" style={{ flex: 1, width: '100%' }} value={q} onChange={(e) => setQ(e.target.value)}
-          placeholder="🔎 Naam / mobile / vehicle / DO / chassis no." />
+          placeholder="🔎 Name / mobile / vehicle / DO / chassis no." />
         {q && <button type="button" className="admin-btn small secondary" onClick={() => setQ('')}>✕</button>}
       </div>
       {ready && (
         <div className="admin-card" style={{ position: 'absolute', zIndex: 30, left: 0, right: 0, maxHeight: '60vh', overflowY: 'auto' }}>
           {error && <div>⚠ {error}</div>}
-          {!error && rows === null && <div className="muted">Dhoondh rahe hain…</div>}
-          {rows?.length === 0 && <div className="muted">Koi record nahi mila.</div>}
+          {!error && rows === null && <div className="muted">Searching…</div>}
+          {rows?.length === 0 && <div className="muted">No record found.</div>}
           {rows?.map((r) => (
             <div key={r.id} role="button" tabIndex={0} onClick={() => setOpenId(r.id)} onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(r.id); }} style={{ cursor: 'pointer', padding: '8px 0', borderBottom: '1px solid rgba(128,128,128,.3)' }}>
               <div><strong>{r.full_name || '—'}</strong> {r.phone && <a href={`tel:${r.phone}`} onClick={(e) => e.stopPropagation()}>📞 {r.phone}</a>}</div>

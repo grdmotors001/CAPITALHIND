@@ -12,7 +12,7 @@ export default async function handler(req, res) {
   try {
     const today = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     const from = String(req.query?.from || today), to = String(req.query?.to || today);
-    if (!isDate(from) || !isDate(to) || from > to) return sendError(res, 422, 'Sahi date range select karein');
+    if (!isDate(from) || !isDate(to) || from > to) return sendError(res, 422, 'Please select a valid date range');
     const s = getSupabase();
     const [rows, users] = await Promise.all([
       fetchAllRows(() => s.from('telecaller_call_logs')

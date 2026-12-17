@@ -1,5 +1,5 @@
 // GET /api/admin/cash-book?from=YYYY-MM-DD&to=YYYY-MM-DD&fe_id=UUID
-// Head Office Cash Book: kis FE se kitna cash aaya, aur har handover me kaun si receipts
+// Head Office Cash Book: how much cash came from which FE, and which receipts in each handover
 // (receipt no, amount, vehicle no). Admin-only.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
       });
     }
 
-    // Abhi FE ke paas kitna (all-time).
+    // How much the FE currently holds (all-time).
     const allReceipts = await fetchAll(s, 'loan_receipts', 'entered_by, amount', feCashOnly);
     const allHandovers = await fetchAll(s, 'cash_handovers', 'fe_user_id, amount');
     const collected = {}, handed = {};

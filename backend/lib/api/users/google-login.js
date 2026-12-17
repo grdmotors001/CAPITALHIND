@@ -24,7 +24,7 @@ const APP_USER_ROLES = ['field_executive', 'tele_caller', 'do', 'team_leader'];
 const likeExact = (v) => String(v).replace(/[\\%_]/g, (m) => `\\${m}`);
 
 const PENDING_LINK_MESSAGE =
-  'Aapki Google login request admin ko bhej di gayi hai. Approve hone ke baad hi aap login kar payenge.';
+  'Your Google login request has been sent to the admin. You will be able to log in only after it is approved.';
 
 function publicUser(u) {
   return {
@@ -47,12 +47,12 @@ export default async function handler(req, res) {
     if (!credential) return sendError(res, 422, 'Google credential missing');
 
     const clientId = process.env.GOOGLE_CLIENT_ID;
-    if (!clientId) return sendError(res, 500, 'Google login abhi configure nahi hua hai.');
+    if (!clientId) return sendError(res, 500, 'Google login is not configured yet.');
 
     const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
     const payload = await verifyRes.json().catch(() => ({}));
     if (!verifyRes.ok || payload.aud !== clientId) return sendError(res, 401, 'Invalid Google login. Please try again.');
-    if (payload.email_verified !== 'true' && payload.email_verified !== true) return sendError(res, 401, 'Google email verified nahi hai.');
+    if (payload.email_verified !== 'true' && payload.email_verified !== true) return sendError(res, 401, 'Google email is not verified.');
 
     const email = String(payload.email || '').trim().toLowerCase();
     const googleSub = payload.sub;
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
         .eq('is_active', true)
         .limit(2);
       if (error) throw error;
-      if (staffRows?.length > 1) return sendError(res, 401, 'Is email par multiple accounts hain. Password se login karein.');
+      if (staffRows?.length > 1) return sendError(res, 401, 'Multiple accounts exist for this email. Please log in with your password.');
       if (staffRows?.length === 1) {
         const st = staffRows[0];
         const token = signToken({ type: 'staff_user', staff_user_id: st.id, role: st.role });
@@ -105,7 +105,7 @@ export default async function handler(req, res) {
       const staffDomains = String(process.env.GOOGLE_STAFF_DOMAINS || 'chfpl.com').toLowerCase().split(',').map((d) => d.trim()).filter(Boolean);
       const domain = email.split('@')[1] || '';
       if (staffDomains.includes(domain) || (payload.hd && staffDomains.includes(String(payload.hd).toLowerCase()))) {
-        return sendError(res, 403, 'Ye email kisi staff account se link nahi hai. Admin se kahein ki Manage Accounts mein aapka email add kare, ya password se login karein.', { code: 'STAFF_EMAIL_NOT_LINKED' });
+        return sendError(res, 403, 'This email is not linked to any staff account. Ask the admin to add your email in Manage Accounts, or log in with your password.', { code: 'STAFF_EMAIL_NOT_LINKED' });
       }
     }
 
@@ -120,7 +120,7 @@ export default async function handler(req, res) {
         if (pe) throw pe;
         if (byPhone) {
           if (byPhone.role !== 'customer') {
-            return sendError(res, 409, 'Is mobile number par staff/admin account bana hua hai, customer login nahi ho sakta. Branch se sampark karein.');
+            return sendError(res, 409, 'A staff/admin account already exists for this mobile number, so customer login is not possible. Please contact the branch.');
           }
           return await parkPending(byPhone.id); // customer already logs in by OTP -> link Google only after approval
         }
@@ -150,19 +150,19 @@ export default async function handler(req, res) {
     }
 
     // Common gate + token.
-    if (!user.is_active) return sendError(res, 403, 'Ye account deactivate hai. Branch se sampark karein.');
+    if (!user.is_active) return sendError(res, 403, 'This account is deactivated. Please contact the branch.');
     const block = customerApprovalBlock(user);
     if (block) return sendError(res, block.status, block.message, { code: block.code });
 
     const isAdmin = user.role === 'admin';
     if (!isAdmin && user.role !== 'customer' && !APP_USER_ROLES.includes(user.role)) {
-      return sendError(res, 403, 'Is account type se Google login allowed nahi hai. Password se login karein.');
+      return sendError(res, 403, 'Google login is not allowed for this account type. Please log in with your password.');
     }
     const tokenType = isAdmin ? 'admin_user' : 'app_user';
     const token = signToken({ type: tokenType, user_id: user.id, role: user.role });
     return res.status(200).json({ success: true, token, token_type: tokenType, role: user.role, user: publicUser(user) });
   } catch (err) {
     console.error('[users/google-login]', err?.code, err?.message || err);
-    return sendError(res, 500, 'Google login fail hua. Please try again.');
+    return sendError(res, 500, 'Google login failed. Please try again.');
   }
 }

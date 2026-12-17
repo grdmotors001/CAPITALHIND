@@ -36,17 +36,17 @@ export default async function handler(req, res) {
     const phone = String(b.phone || '').replace(/\D/g, '').slice(-10);
     const loan_amount = num(b.loan_amount);
     const tenure_months = num(b.tenure_months);
-    if (!full_name || full_name.length < 2) return sendError(res, 422, 'Apna poora naam daalein.');
-    if (!/^[6-9]\d{9}$/.test(phone)) return sendError(res, 422, 'Valid 10-digit mobile number daalein.');
-    if (!Number.isFinite(loan_amount) || loan_amount < 5000 || loan_amount > 10000000) return sendError(res, 422, 'Loan amount ₹5,000 se ₹1,00,00,000 ke beech daalein.');
-    if (tenure_months != null && (!Number.isInteger(tenure_months) || tenure_months < 1 || tenure_months > 120)) return sendError(res, 422, 'Tenure 1 se 120 mahine ke beech daalein.');
+    if (!full_name || full_name.length < 2) return sendError(res, 422, 'Please enter your full name.');
+    if (!/^[6-9]\d{9}$/.test(phone)) return sendError(res, 422, 'Please enter a valid 10-digit mobile number.');
+    if (!Number.isFinite(loan_amount) || loan_amount < 5000 || loan_amount > 10000000) return sendError(res, 422, 'Please enter a loan amount between ₹5,000 and ₹1,00,00,000.');
+    if (tenure_months != null && (!Number.isInteger(tenure_months) || tenure_months < 1 || tenure_months > 120)) return sendError(res, 422, 'Please enter a tenure between 1 and 120 months.');
 
     const source = SOURCES.includes(b.source) ? b.source : 'portal';
     const employment_type = text(b.employment_type, 40);
 
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { count } = await s.from('customer_loan_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since);
-    if ((count || 0) >= MAX_PER_DAY) return sendError(res, 429, 'Aaj ki limit poori ho gayi. Kal dobara try karein ya branch se sampark karein.');
+    if ((count || 0) >= MAX_PER_DAY) return sendError(res, 429, 'Today\'s limit has been reached. Please try again tomorrow or contact the branch.');
 
     const { data, error } = await s.from('customer_loan_requests').insert({
       user_id: user.id, full_name, phone, email: user.email || null,
@@ -62,9 +62,9 @@ export default async function handler(req, res) {
       try { await s.from('users').update({ signup_source: 'salaryking' }).eq('id', user.id).eq('account_scope', 'apply_only').is('signup_source', null); } catch { /* ignore */ }
     }
 
-    return res.status(200).json({ success: true, request: data, message: 'Aapki loan request bhej di gayi hai. Hamari team jaldi sampark karegi.' });
+    return res.status(200).json({ success: true, request: data, message: 'Your loan request has been submitted. Our team will contact you soon.' });
   } catch (e) {
     console.error('[customer/apply-loan]', e?.code, e?.message || e);
-    return sendError(res, 500, 'Request save nahi ho paya. Please try again.');
+    return sendError(res, 500, 'Could not save the request. Please try again.');
   }
 }

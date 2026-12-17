@@ -38,12 +38,12 @@ export function HROffHoliday() {
     const cur = daysOf(dept); const k = String(dow);
     const next = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k];
     setBusy(true); setError(''); setMsg('');
-    try { await post('/hr/off-settings/weekly', { department: dept, days: next.join(',') }); await load(); setMsg((dept === '*' ? 'Default' : dept) + ': weekly off save ho gaya.'); }
+    try { await post('/hr/off-settings/weekly', { department: dept, days: next.join(',') }); await load(); setMsg((dept === '*' ? 'Default' : dept) + ': weekly off saved.'); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   const addHoliday = async () => {
     setBusy(true); setError(''); setMsg('');
-    try { await post('/hr/holidays', hf); setHf({ holiday_date: '', name: '', location: '' }); await load(); setMsg('Holiday jod diya.'); }
+    try { await post('/hr/holidays', hf); setHf({ holiday_date: '', name: '', location: '' }); await load(); setMsg('Holiday added.'); }
     catch (err) { setError(err.message); } finally { setBusy(false); }
   };
   const pickHolidayFile = async (ev) => {
@@ -54,16 +54,16 @@ export function HROffHoliday() {
       const r = parseHolidayFile(await f.arrayBuffer());
       const canon = {}; locs.forEach((l) => { canon[l.toLowerCase()] = l; });
       setImp({ name: f.name, errors: r.errors, rows: r.rows.map((x) => ({ ...x, location: x.location ? (canon[x.location.toLowerCase()] || x.location) : '' })) });
-    } catch (err) { setError(err.message || 'File padh nahi paye.'); }
+    } catch (err) { setError(err.message || 'Could not read the file.'); }
   };
   const runHolidayImport = async () => {
     if (!imp?.rows?.length) return;
     setBusy(true); setError(''); setMsg('');
     try {
       const r = await post('/hr/holidays/import', { rows: imp.rows }, { timeoutMs: 60000 });
-      setMsg(`${r.added} holiday jud gaye` + (r.skipped ? `, ${r.skipped} pehle se the (chhod diye)` : '') + '.');
+      setMsg(`${r.added} holiday jud gaye` + (r.skipped ? `, ${r.skipped} already existed (skipped)` : '') + '.');
       setImp(null); await load();
-    } catch (err) { setError(err.message || 'Import nahi hua.'); } finally { setBusy(false); }
+    } catch (err) { setError(err.message || 'Import failed.'); } finally { setBusy(false); }
   };
   const sampleFile = async () => { const { downloadHolidaySample } = await import('./holidayImport'); downloadHolidaySample(); };
   const delHoliday = async (h) => {
@@ -79,7 +79,7 @@ export function HROffHoliday() {
 
     <div className="card tableWrap">
       <h3 style={{ marginTop: 0 }}>Weekly Off</h3>
-      <p className="muted" style={{ marginTop: 0 }}>Jis din ke saamne tick hai wo us department ka off din hai. Off din par punch na ho to Absent nahi ginta. <strong>Default</strong> un employees ke liye hai jinka department set nahi hai ya jis department ki alag setting nahi hai (shuruat me Sunday).</p>
+      <p className="muted" style={{ marginTop: 0 }}>A day with a tick is an off day for that department. If there is no punch on an off day, it is not counted as Absent. <strong>Default</strong> applies to employees whose department is not set or has no separate setting (Sunday at first).</p>
       <table className="table reportTable"><thead><tr><th>Department</th>{DAY_NAMES.map(n => <th key={n} style={{ textAlign: 'center' }}>{n}</th>)}</tr></thead><tbody>
         {rows.map(dept => { const cur = daysOf(dept); const own = dept === '*' || hasRow(dept); return <tr key={dept}>
           <td style={{ fontWeight: 600 }}>{dept === '*' ? 'Default (baaki sab)' : dept}{!own && <span className="muted" style={{ fontWeight: 400 }}> · default ke hisaab se</span>}</td>
@@ -92,16 +92,16 @@ export function HROffHoliday() {
       <h3 style={{ marginTop: 0 }}>Holiday</h3>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 12 }}>
         <div className="field"><label>Date</label><input type="date" value={hf.holiday_date} onChange={e => setHf({ ...hf, holiday_date: e.target.value })} /></div>
-        <div className="field"><label>Holiday ka naam</label><input value={hf.name} placeholder="jaise Diwali" onChange={e => setHf({ ...hf, name: e.target.value })} /></div>
+        <div className="field"><label>Holiday name</label><input value={hf.name} placeholder="e.g. Diwali" onChange={e => setHf({ ...hf, name: e.target.value })} /></div>
         <div className="field"><label>Location</label><select value={hf.location} onChange={e => setHf({ ...hf, location: e.target.value })}><option value="">Sab locations</option>{locs.map(l => <option key={l} value={l}>{l}</option>)}</select></div>
         <button className="btn primary" disabled={busy || !hf.holiday_date || !hf.name.trim()} onClick={addHoliday}>Holiday jodein</button>
       </div>
       <div style={{ border: '1px dashed var(--line)', borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
         <div style={{ fontWeight: 700, marginBottom: 6 }}>Excel se holiday import</div>
-        <div className="muted" style={{ marginBottom: 8, fontSize: 13 }}>Columns: <strong>Date</strong> | <strong>Holiday</strong> (naam) | <strong>Location</strong> (khali ya All = sab locations). Date dd-mm-yyyy ya Excel date dono chalegi. Jo holiday pehle se hai wo dobara nahi judega. <a href="#" onClick={(e) => { e.preventDefault(); sampleFile(); }}>Sample Excel download</a></div>
+        <div className="muted" style={{ marginBottom: 8, fontSize: 13 }}>Columns: <strong>Date</strong> | <strong>Holiday</strong> (name) | <strong>Location</strong> (empty or All = all locations). Date can be dd-mm-yyyy or an Excel date. A holiday that already exists will not be added again. <a href="#" onClick={(e) => { e.preventDefault(); sampleFile(); }}>Sample Excel download</a></div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <input type="file" accept=".xlsx,.xls,.csv" onChange={pickHolidayFile} />
-          <button className="btn primary" disabled={busy || !imp?.rows?.length} onClick={runHolidayImport}>{imp ? `Import karein (${imp.rows.length})` : 'Import karein'}</button>
+          <button className="btn primary" disabled={busy || !imp?.rows?.length} onClick={runHolidayImport}>{imp ? `Import (${imp.rows.length})` : 'Import'}</button>
         </div>
         {imp && <div style={{ marginTop: 8, fontSize: 13 }}>
           <div>{imp.name}: <strong>{imp.rows.length}</strong> holiday mile{imp.errors.length ? <>, <strong style={{ color: '#c0392b' }}>{imp.errors.length}</strong> line chhodi</> : ''}.</div>
@@ -112,7 +112,7 @@ export function HROffHoliday() {
       </div>
       <table className="table reportTable"><thead><tr><th>Date</th><th>Holiday</th><th>Location</th><th></th></tr></thead><tbody>
         {data.holidays.map(h => <tr key={h.id}><td>{String(h.holiday_date).slice(0, 10).split('-').reverse().join('-')}</td><td>{h.name}</td><td>{h.location || 'Sab'}</td><td><button className="btn" disabled={busy} onClick={() => delHoliday(h)}>Hatayein</button></td></tr>)}
-        {!data.holidays.length && <tr><td colSpan="4" className="muted">Abhi koi holiday nahi.</td></tr>}
+        {!data.holidays.length && <tr><td colSpan="4" className="muted">No holidays yet.</td></tr>}
       </tbody></table>
     </div>
   </div>;

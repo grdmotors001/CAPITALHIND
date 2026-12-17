@@ -1,6 +1,6 @@
 // GET /api/admin/loan-profile?loan_application_id=ID
 // Name-click popup ka data: applicant + co-borrower + guarantor(s) + loan summary + documents.
-// Admin-only. Koi bhi document mandatory nahi hai — missing slots sirf "not uploaded" dikhte hain.
+// Admin-only. No document is mandatory — missing slots only show as "not uploaded".
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { readLoanId, loadKycDocuments, DOC_SLOTS, PARTIES, REQUIRED_DOCS } from '../_lib/kycDocs.js';

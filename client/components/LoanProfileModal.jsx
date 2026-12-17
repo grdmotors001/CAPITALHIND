@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { downloadDocsAsPdf } from '../utils/docsPdf';
 
 // Customer name par click -> popup:
-//   Applicant / Co-borrower / Guarantor details + saare documents ke thumbnails.
-// Koi document mandatory nahi — jo upload nahi hua wo "Not uploaded" dikhta hai.
+//   Applicant / Co-borrower / Guarantor details + thumbnails of all documents.
+// No document is mandatory — anything not uploaded shows "Not uploaded".
 //
 // Usage:
 //   <LoanProfileModal loanId={id} loadProfile={getLoanProfile} uploadDoc={uploadLoanProfileDocument} onClose={...} />
-// uploadDoc na do to popup sirf view-only rahega.
+// If uploadDoc is not passed, the popup stays view-only.
 
 const PARTY_ORDER = ['applicant', 'co_borrower', 'guarantor', 'fe', 'vehicle'];
 const ROLE_LABEL = { dealer: 'Dealer', field_executive: 'FE', admin: 'Admin' };
@@ -39,7 +39,7 @@ async function shrink(file) {
     if (blob && (scale < 1 || blob.size < file.size)) {
       return new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
     }
-  } catch { /* original file hi bhej do */ }
+  } catch { /* just send the original file */ }
   return file;
 }
 
@@ -140,13 +140,13 @@ function Lightbox({ list, index, setIndex, onClose, onReplace, busy }) {
         {doc.url && <a className="admin-btn small" href={doc.url} target="_blank" rel="noreferrer">Open</a>}
         {onReplace && KYC_PARTIES.includes(doc.party) && (
           <>
-            <label className="admin-btn small" title="Saaf nahi hai? Naya file daal kar purani ko replace karein">
+            <label className="admin-btn small" title="Not clear? Upload a new file to replace the old one">
               {busy ? 'Uploading…' : '↻ Replace'}
               <input type="file" accept="image/jpeg,image/png,application/pdf" hidden disabled={busy}
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(doc, f); }} />
             </label>
             {!doc.is_pdf && (
-              <label className="admin-btn small" title="Camera se naya photo lein">
+              <label className="admin-btn small" title="Take a new photo with the camera">
                 📷 Retake
                 <input type="file" accept="image/*" capture="environment" hidden disabled={busy}
                   onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onReplace(doc, f, { live: true }); }} />
@@ -165,9 +165,9 @@ function Lightbox({ list, index, setIndex, onClose, onReplace, busy }) {
   );
 }
 
-// Documents + live photos (aur optionally details). Popup aur FI form dono me use hota hai.
-//   parties: kin parties ke documents dikhane hain (default: sab)
-//   showDetails: applicant/co-borrower/guarantor ke detail cards bhi dikhana
+// Documents + live photos (and optionally details). Used in both the popup and the FI form.
+//   parties: which parties documents to show (default: all)
+//   showDetails: also show the applicant/co-borrower/guarantor detail cards
 export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_ORDER, showDetails = false, onLoaded }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -200,9 +200,9 @@ export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_
     setBusy(party + ':' + type);
     setError('');
     try {
-      if (!OK_MIME.includes((original.type || '').toLowerCase())) throw new Error('Sirf JPG, PNG ya PDF allowed hai.');
+      if (!OK_MIME.includes((original.type || '').toLowerCase())) throw new Error('Only JPG, PNG or PDF is allowed.');
       const file = await shrink(original);
-      if (file.size > MAX_BYTES) throw new Error('File 4 MB se badi hai.');
+      if (file.size > MAX_BYTES) throw new Error('File is larger than 4 MB.');
       await uploadDoc({
         loanApplicationId: loanId, party, docType: type, file,
         replaceId: opts.replaceId,
@@ -237,7 +237,7 @@ export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_
               <PersonCard title="Applicant" p={data.applicant} />
               {hasCo && <PersonCard title="Co-borrower" p={data.co_borrower} />}
               {data.guarantors.length === 0
-                ? <div className="muted lp-card">Guarantor ki detail abhi nahi hai.</div>
+                ? <div className="muted lp-card">Guarantor details are not available yet.</div>
                 : data.guarantors.map((g, i) => (
                   <PersonCard key={g.id || i} title={data.guarantors.length > 1 ? `Guarantor ${i + 1}` : 'Guarantor'} p={g} />
                 ))}
@@ -245,7 +245,7 @@ export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_
           )}
 
           <h3 className="kyc-section-title" style={{ marginTop: showDetails ? 18 : 0 }}>Documents <span>({docs.length} uploaded · sab optional)</span></h3>
-          {uploadDoc && <div className="muted" style={{ marginBottom: 8 }}>📷 se camera khulta hai (live photo) · ＋ se file chunein · kisi document par click karke Replace / Retake karein.</div>}
+          {uploadDoc && <div className="muted" style={{ marginBottom: 8 }}>📷 opens the camera (live photo) · ＋ to choose a file · click any document to Replace / Retake.</div>}
           {sections.map((sec) => {
             if (sec.party === 'co_borrower' && !hasCo && !docs.some((d) => d.party === 'co_borrower')) return null;
             const waiting = sec.party === 'vehicle' && !loan.approved;
@@ -253,7 +253,7 @@ export function LoanDocsPanel({ loanId, loadProfile, uploadDoc, parties = PARTY_
               <div key={sec.party} className={`lp-card${waiting ? ' lp-waiting' : ''}`}>
                 <h3 className="kyc-section-title">
                   {sec.title}
-                  {waiting && <span> — approval / invoice ke baad upload honge</span>}
+                  {waiting && <span> — will be uploaded after approval / invoice</span>}
                 </h3>
                 <div className="lp-slots">
                   {sec.slots.map((s) => (
@@ -289,21 +289,21 @@ export default function LoanProfileModal({ loanId, loadProfile, uploadDoc, onClo
 
   async function downloadAll() {
     setPdfNote(null);
-    setPdfBusy('Taiyaar ho raha hai…');
+    setPdfBusy('Preparing…');
     try {
-      const d = await loadProfile(loanId); // taaza links (purane 10 min me expire ho jate hain)
+      const d = await loadProfile(loanId); // fresh links (old ones expire in 10 min)
       const all = PARTY_ORDER.flatMap((p) => (d.documents || []).filter((x) => x.party === p));
-      if (!all.length) throw new Error('Koi document upload nahi hua.');
+      if (!all.length) throw new Error('No document has been uploaded.');
       const title = (x) => `${d.catalog?.parties?.[x.party] || x.party} - ${x.doc_label}`;
       const { added, failed } = await downloadDocsAsPdf({
         docs: all.map((x) => ({ url: x.url, title: title(x) })),
         fileName: [d.loan?.application_no, d.applicant?.full_name, 'documents'].filter(Boolean).join('_'),
-        onProgress: (i, n) => setPdfBusy(`${i}/${n} jud raha hai…`),
+        onProgress: (i, n) => setPdfBusy(`${i}/${n} being added…`),
       });
       setPdfNote(failed.length
-        ? { type: 'error', text: `PDF me ${added} document jude. Ye NAHI jud paye, alag se download karein: ${failed.join(', ')}` }
+        ? { type: 'error', text: `${added} documents were added to the PDF. These could NOT be added, download them separately: ${failed.join(', ')}` }
         : { type: 'success', text: `PDF me sabhi ${added} documents jud gaye.` });
-    } catch (e) { setPdfNote({ type: 'error', text: e.message || 'PDF nahi ban paya.' }); }
+    } catch (e) { setPdfNote({ type: 'error', text: e.message || 'Could not create the PDF.' }); }
     setPdfBusy('');
   }
 

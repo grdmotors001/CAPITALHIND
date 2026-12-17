@@ -1,12 +1,12 @@
 -- Parties (Person master) + KYC versions + Application<->Party links
 -- Aapke schema ke hisab se: public.loan_applications(id bigint, application_no text)
 -- Purani tables (customer_profiles, co_borrower_details, guarantor_details) is migration me
--- chhedi nahi gayi. Unka data backfill se parties me aayega.
+-- were not touched. Their data will come into parties via backfill.
 
 create extension if not exists pg_trgm;
 
 -- ------------------------------------------------------------------
--- 1. parties: ek insaan = ek row, hamesha ke liye
+-- 1. parties: one person = one row, permanently
 -- ------------------------------------------------------------------
 create table public.parties (
   party_id       uuid primary key default gen_random_uuid(),
@@ -15,18 +15,18 @@ create table public.parties (
   dob            date,
   gender         text,
   pan            text unique,
-  aadhaar_hash   text unique,      -- HMAC-SHA256, sirf matching/search ke liye
-  aadhaar_enc    text,             -- NOTE: wahi format jo customer_profiles.aadhaar_enc me hai
-                                   -- (purani values decrypt karke hash banega, backfill dekho)
+  aadhaar_hash   text unique,      -- HMAC-SHA256, only for matching/search
+  aadhaar_enc    text,             -- NOTE: same format as customer_profiles.aadhaar_enc
+                                   -- (old values will be decrypted and hashed, see backfill)
   aadhaar_last4  char(4),
   created_at     timestamptz not null default now(),
 
-  -- NOT VALID: purane data ki galat PAN backfill ko na roke, naye rows par lagu rahe
+  -- NOT VALID: so wrong PANs in old data do not block backfill, but it still applies to new rows
   constraint parties_pan_format
     check (pan is null or pan ~ '^[A-Z]{5}[0-9]{4}[A-Z]$') not valid,
   constraint parties_aadhaar_last4_digits
     check (aadhaar_last4 is null or aadhaar_last4 ~ '^[0-9]{4}$'),
-  -- hash aur encrypted value hamesha saath hon
+  -- hash and encrypted value must always be present together
   constraint parties_aadhaar_pair
     check ((aadhaar_hash is null) = (aadhaar_enc is null))
 );
@@ -34,7 +34,7 @@ create table public.parties (
 create index parties_name_trgm on public.parties using gin (full_name gin_trgm_ops);
 
 -- ------------------------------------------------------------------
--- 2. party_kyc: address/mobile badle to nayi row, purani history me rahe
+-- 2. party_kyc: if address/mobile changes, create a new row; the old one stays in history
 -- ------------------------------------------------------------------
 create table public.party_kyc (
   kyc_id      uuid primary key default gen_random_uuid(),
@@ -50,18 +50,18 @@ create table public.party_kyc (
   electricity_ca_no text,
   is_current  boolean not null default true,
   valid_from  timestamptz not null default now(),
-  unique (kyc_id, party_id)        -- application_parties ke composite FK ke liye
+  unique (kyc_id, party_id)        -- for the composite FK of application_parties
 );
 
 create unique index party_kyc_one_current on public.party_kyc(party_id) where is_current;
-create index party_kyc_mobile on public.party_kyc(mobile);   -- purane versions me bhi search
+create index party_kyc_mobile on public.party_kyc(mobile);   -- search in old versions too
 
--- KYC history kabhi delete/overwrite nahi hogi; sirf is_current badal sakta hai
+-- KYC history is never deleted/overwritten; only is_current can change
 create or replace function public.party_kyc_immutable() returns trigger
 language plpgsql as $$
 begin
   if tg_op = 'DELETE' then
-    raise exception 'party_kyc rows delete nahi ho sakti';
+    raise exception 'party_kyc rows cannot be deleted';
   end if;
   if new.party_id  is distinct from old.party_id
   or new.mobile    is distinct from old.mobile
@@ -74,7 +74,7 @@ begin
   or new.ownership_status  is distinct from old.ownership_status
   or new.electricity_ca_no is distinct from old.electricity_ca_no
   or new.valid_from is distinct from old.valid_from then
-    raise exception 'KYC edit nahi hoti, nayi version banao (add_party_kyc)';
+    raise exception 'KYC cannot be edited; create a new version (add_party_kyc)';
   end if;
   return new;
 end $$;
@@ -83,7 +83,7 @@ create trigger party_kyc_immutable
   before update or delete on public.party_kyc
   for each row execute function public.party_kyc_immutable();
 
--- Atomic: mobile+address same ho to wahi kyc_id lauta do, alag ho to nayi version banao
+-- Atomic: if mobile+address are the same, return the same kyc_id; if different, create a new version
 create or replace function public.add_party_kyc(
   p_party_id uuid, p_mobile text, p_address text,
   p_pincode text default null, p_email text default null,
@@ -97,7 +97,7 @@ declare
   n_mob text := regexp_replace(coalesce(p_mobile, ''), '\D', '', 'g');
   n_adr text := lower(regexp_replace(trim(coalesce(p_address, '')), '\s+', ' ', 'g'));
 begin
-  -- ek party par ek saath do KYC update na chalen
+  -- do not allow two KYC updates on one party at the same time
   perform 1 from public.parties where party_id = p_party_id for update;
 
   select * into cur from public.party_kyc where party_id = p_party_id and is_current;
@@ -120,7 +120,7 @@ begin
 end $$;
 
 -- ------------------------------------------------------------------
--- 3. application_parties: kis case me kaun, kis role me (B / C / G)
+-- 3. application_parties: who is in which case, in which role (B / C / G)
 -- ------------------------------------------------------------------
 create table public.application_parties (
   application_id bigint not null references public.loan_applications(id),
@@ -130,22 +130,22 @@ create table public.application_parties (
   created_at     timestamptz not null default now(),
   primary key (application_id, party_id, role),
   foreign key (party_id) references public.parties(party_id),
-  -- kyc_id usi party ka hona chahiye
+  -- kyc_id must belong to the same party
   foreign key (kyc_id, party_id) references public.party_kyc(kyc_id, party_id)
 );
 
 create index application_parties_party on public.application_parties(party_id);
--- ek application me sirf ek Borrower
+-- only one Borrower per application
 create unique index application_one_borrower
   on public.application_parties(application_id) where role = 'B';
 
 -- ------------------------------------------------------------------
--- 4. Security: frontend se seedha access band, sirf backend (service role)
+-- 4. Security: direct access from the frontend is blocked, backend (service role) only
 -- ------------------------------------------------------------------
 alter table public.parties            enable row level security;
 alter table public.party_kyc          enable row level security;
 alter table public.application_parties enable row level security;
--- koi policy nahi => anon/authenticated ko kuch nahi dikhega
+-- no policy => anon/authenticated will see nothing
 
 revoke all on public.parties, public.party_kyc, public.application_parties from anon, authenticated;
 revoke execute on function public.add_party_kyc(uuid,text,text,text,text,text,text,text,text,text) from public, anon, authenticated;

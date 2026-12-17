@@ -44,7 +44,7 @@ export default async function handler(req, res) {
       remarks,
     } = req.body || {};
 
-    if (!loan_application_id) return sendError(res, 422, 'Approved loan application select karein.');
+    if (!loan_application_id) return sendError(res, 422, 'Please select an approved loan application.');
 
     const { data: application, error: appErr } = await supabase
       .from('loan_applications')
@@ -90,35 +90,35 @@ export default async function handler(req, res) {
     const body = req.body;
     const disbDate = dateOnly(disbursement_date) || new Date().toISOString().slice(0, 10);
     const firstEmiDate = dateOnly(first_emi_date);
-    if (!firstEmiDate) return sendError(res, 422, 'EMI Start Date select karein.');
+    if (!firstEmiDate) return sendError(res, 422, 'Please select the EMI Start Date.');
     const rate = Number(interest_rate);
     if (interest_rate === '' || !Number.isFinite(rate) || rate < 0) return sendError(res, 422, 'Valid annual interest rate is required.');
-    if (!(Number(body.asset_cost) > 0)) return sendError(res, 422, 'Assets Cost likhein.');
-    if (!['yes', 'no'].includes(body.cibil_report)) return sendError(res, 422, 'CIBIL Yes/No select karein.');
+    if (!(Number(body.asset_cost) > 0)) return sendError(res, 422, 'Please enter the Assets Cost.');
+    if (!['yes', 'no'].includes(body.cibil_report)) return sendError(res, 422, 'Please select CIBIL Yes/No.');
 
-    // Schedule server par dobara calculate hota hai; browser ke totals par bharosa nahi.
+    // The schedule is recalculated on the server; browser totals are not trusted.
     const calc = calculateLoan({ ...body, interest_rate: rate, duration: Number(body.duration), first_emi_date: firstEmiDate });
-    if (!calc) return sendError(res, 422, 'Loan amount, duration aur EMI amounts check karein.');
+    if (!calc) return sendError(res, 422, 'Please check the loan amount, duration and EMI amounts.');
     const disbursed = Number(body.loan_amount);
     const emiRows = calc.rows.map((row) => ({ ...row, loan_id: application.id, loan_application_id: application.id, paid_amount: 0, status: 'PENDING' }));
     const loanTerms = Object.fromEntries(['finance_type', 'method', 'frequency', 'duration', 'ex_duration', 'pay_mode', 'tds_percent', 'od_basis', 'od_interest', 'incd_interest', 'commission_percent', 'other_amount', 'other_emi_1', 'other_emi_2', 'other_emi_3', 'process_fee_percent', 'process_fee', 'other_irr', 'multi_emi', 'multi_charge'].map((k) => [k, body[k] ?? null]));
     Object.assign(loanTerms, { insurance_amount: calc.insurance_amount, irr: calc.irr, total_amount: calc.total_amount, first_emi_amount: calc.first_emi_amount, other_emi_amount: calc.other_emi_amount, last_emi_amount: calc.last_emi_amount, final_date: calc.final_date });
 
     const accountNo = String(loan_account_no || '').trim().toUpperCase();
-    if (!accountNo || accountNo.length > 40) return sendError(res, 422, 'Loan No. likhein.');
-    if (!['secure', 'unsecure'].includes(security_type)) return sendError(res, 422, 'Loan Type select karein.');
-    if (!['Rickshaw', 'Loader', '3 Wheeler', 'Personal', 'Property'].includes(loan_product)) return sendError(res, 422, 'Type of Loan select karein.');
-    if (!['new', 'old'].includes(case_type)) return sendError(res, 422, 'Case Type select karein.');
-    if (!['normal', 'high'].includes(priority)) return sendError(res, 422, 'Priority select karein.');
-    if (!String(branch || '').trim()) return sendError(res, 422, 'Branch likhein.');
-    if (!String(hypothecation || '').trim()) return sendError(res, 422, 'HP select karein.');
+    if (!accountNo || accountNo.length > 40) return sendError(res, 422, 'Please enter the Loan No.');
+    if (!['secure', 'unsecure'].includes(security_type)) return sendError(res, 422, 'Please select the Loan Type.');
+    if (!['Rickshaw', 'Loader', '3 Wheeler', 'Personal', 'Property'].includes(loan_product)) return sendError(res, 422, 'Please select the Type of Loan.');
+    if (!['new', 'old'].includes(case_type)) return sendError(res, 422, 'Please select the Case Type.');
+    if (!['normal', 'high'].includes(priority)) return sendError(res, 422, 'Please select the Priority.');
+    if (!String(branch || '').trim()) return sendError(res, 422, 'Please enter the Branch.');
+    if (!String(hypothecation || '').trim()) return sendError(res, 422, 'Please select the HP.');
 
     const { data: register, error: regErr } = await supabase.from('loan_registers')
       .select('id, code, total_pages, used_upto').eq('id', Number(register_id) || 0).maybeSingle();
-    if (regErr) return sendError(res, 500, 'Register load nahi hua.');
+    if (regErr) return sendError(res, 500, 'Could not load register.');
     const page = Number(register_page_no);
     if (!register || !Number.isInteger(page) || page <= register.used_upto || page > register.total_pages) {
-      return sendError(res, 422, 'Register aur khaali page select karein.');
+      return sendError(res, 422, 'Please select a register and an empty page.');
     }
 
     const { data: existing, error: existingErr } = await supabase
@@ -138,7 +138,7 @@ export default async function handler(req, res) {
       chassis_no: String(chassis_no || '').trim() || null,
       engine_no: String(engine_no || '').trim() || null,
       ledger_no: register.code.includes('/') ? `${register.code}-${String(page).padStart(3, '0')}` : `${register.code}/${page}`,
-      // Telecaller ko poora register assign hota hai, isliye yahan sirf register code.
+      // The whole register is assigned to the Telecaller, so only the register code is stored here.
       physical_register_serial_no: register.code,
       register_id: register.id,
       register_page_no: page,
@@ -176,7 +176,7 @@ export default async function handler(req, res) {
 
     if (updateErr) {
       console.error('[admin/create-loan] loan update', updateErr.message);
-      if (updateErr.code === '23505') return sendError(res, 409, 'Ye page ya Loan No. pehle hi use ho chuka hai.');
+      if (updateErr.code === '23505') return sendError(res, 409, 'This page or Loan No. has already been used.');
       return sendError(res, 500, 'Could not activate loan account.');
     }
 

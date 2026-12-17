@@ -12,7 +12,7 @@ export default function CustomerLoanStatement() {
   const [preview, setPreview] = useState(null); // { receipt, loan }
   const user = getCurrentUser() || {};
   const printPreview = () => { const f = document.getElementById('receiptFrame'); if (f?.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); } };
-  useEffect(() => { apiGet('/api/customer', 'my-loans').then((d) => setLoans(d.loans || [])).catch((e) => setError(e.message || 'Loan load nahi hua.')).finally(() => setLoading(false)); }, []);
+  useEffect(() => { apiGet('/api/customer', 'my-loans').then((d) => setLoans(d.loans || [])).catch((e) => setError(e.message || 'Could not load the loan.')).finally(() => setLoading(false)); }, []);
   return (
     <CustomerShell eyebrow="LOAN STATEMENT" title="Loan statement" subtitle="Aapke loan ki details aur ab tak ki saari payments (receipts).">
       {error && <div className="customer-error">⚠ {error}</div>}
@@ -38,7 +38,7 @@ export default function CustomerLoanStatement() {
                 <thead><tr><th>Date</th><th>Receipt no.</th><th>Mode</th><th>Amount</th><th>Receipt</th></tr></thead>
                 <tbody>
                   {receipts.map((r) => <tr key={r.id}><td>{fmtDate(r.receipt_date)}</td><td>{r.receipt_no || '—'}</td><td>{modeLabel(r)}</td><td>{money(r.amount)}</td><td><button type="button" onClick={() => setPreview({ receipt: r, loan: l })} style={{ border: '1px solid #4c1d95', background: '#fff', color: '#4c1d95', borderRadius: 8, padding: '6px 12px', fontWeight: 700, cursor: 'pointer' }}>View / Download</button></td></tr>)}
-                  {!receipts.length && <tr><td colSpan="5" className="customer-empty">Abhi tak koi payment receipt nahi hai.</td></tr>}
+                  {!receipts.length && <tr><td colSpan="5" className="customer-empty">There is no payment receipt yet.</td></tr>}
                 </tbody>
               </table>
             </div>
@@ -57,7 +57,7 @@ export default function CustomerLoanStatement() {
             </div>
             <iframe id="receiptFrame" title="Receipt preview" style={{ flex: 1, border: 0, width: '100%', background: '#eee' }}
               srcDoc={buildReceiptHtml({ receipt: preview.receipt, loan: preview.loan, customerName: user.full_name || user.name || '' })} />
-            <div style={{ padding: '8px 16px', fontSize: 12, color: '#666', borderTop: '1px solid #eee' }}>PDF save karne ke liye print window mein "Save as PDF" chunein.</div>
+            <div style={{ padding: '8px 16px', fontSize: 12, color: '#666', borderTop: '1px solid #eee' }}>To save as PDF, choose "Save as PDF" in the print window.</div>
           </div>
         </div>
       )}

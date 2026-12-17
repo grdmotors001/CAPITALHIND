@@ -1,5 +1,5 @@
 // GET /api/cashier/dashboard — live cash held by every Field Executive.
-// pending_receipts = FE ki wo cash receipts jo abhi Head Office ko handover nahi hui (cashier inhe tick karke leta hai).
+// pending_receipts = the FE's cash receipts not yet handed over to Head Office (the cashier ticks and collects them).
 import { getSupabase } from '../_lib/supabase.js';
 import { requireCashierAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { fetchAll, feCashOnly, num } from '../_lib/cashHelpers.js';

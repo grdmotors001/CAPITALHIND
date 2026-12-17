@@ -27,10 +27,10 @@ export default function ReceiptsModal({ base, loan, onClose }) {
       <div className="tele-modal-head"><div><h2>Receipts</h2><p>{loan.customer_name} • {loan.loan_account_no} • {loan.register} • {pageLabel(loan.page_no)}</p></div><button type="button" onClick={onClose}>×</button></div>
       {error && <div className="tele-error">⚠ {error}</div>}
       {loading ? <p>Loading…</p> : !error && <>
-        <p className="rc-total">{rows.length} receipts · Total <strong>{money(total)}</strong>{rows[0] && ` · Aakhri ${date(rows[0].receipt_date)}`}</p>
+        <p className="rc-total">{rows.length} receipts · Total <strong>{money(total)}</strong>{rows[0] && ` · Last ${date(rows[0].receipt_date)}`}</p>
         <div className="rc-table"><table><thead><tr><th>Date</th><th>Receipt No.</th><th>Amount</th><th>Mode</th><th>Collected by</th><th>Remarks</th></tr></thead>
           <tbody>{rows.map(r => <tr key={r.id}><td>{date(r.receipt_date)}</td><td>{r.receipt_no}</td><td><strong>{money(r.amount)}</strong></td><td>{r.payment_mode?.toUpperCase()}</td><td>{r.collected_by || '—'}</td><td>{r.remarks || '—'}</td></tr>)}
-            {!rows.length && <tr><td colSpan="6">Is loan par koi receipt nahi.</td></tr>}</tbody></table></div>
+            {!rows.length && <tr><td colSpan="6">There is no receipt on this loan.</td></tr>}</tbody></table></div>
       </>}
     </div>
   </div>;

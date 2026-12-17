@@ -14,7 +14,7 @@ export default async function handler(req, res) {
   try {
     const q = req.query || {};
     const bankId = Number(q.bank_account_id);
-    if (!Number.isInteger(bankId) || bankId <= 0) return sendError(res, 422, 'Bank account chunein.');
+    if (!Number.isInteger(bankId) || bankId <= 0) return sendError(res, 422, 'Please select a bank account.');
     const today = istToday();
     const from = isDate(q.from) ? q.from : today.slice(0, 8) + '01';
     const to = isDate(q.to) ? q.to : today;
@@ -22,7 +22,7 @@ export default async function handler(req, res) {
 
     const { data: bank, error: be } = await s.from('bank_accounts').select('*').eq('id', bankId).maybeSingle();
     if (be) throw be;
-    if (!bank) return sendError(res, 404, 'Bank account nahi mila.');
+    if (!bank) return sendError(res, 404, 'Bank account not found.');
 
     const receipts = await fetchAll(s, 'loan_receipts',
       'id, receipt_no, receipt_date, amount, payment_mode, reference_no, remarks, loan_applications(loan_account_no, application_no, customer_profiles(full_name))',
@@ -60,6 +60,6 @@ export default async function handler(req, res) {
     });
   } catch (e) {
     console.error('[admin/bank-book]', e?.message || e);
-    return sendError(res, 500, 'Bank Book load nahi hua.');
+    return sendError(res, 500, 'Could not load Bank Book.');
   }
 }

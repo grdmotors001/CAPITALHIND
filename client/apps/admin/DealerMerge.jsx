@@ -47,7 +47,7 @@ export default function DealerMerge({ onDone }) {
     if (!picked) return;
     const [kind, target] = value.split(':');
     const targetName = picked.dealer_name;
-    if (!window.confirm(`"${row.dealer_name}" ko "${targetName}" me merge karein?\n${row.repo_count} repo / ${row.loan_count} loan target dealer par chale jayenge. Ye undo nahi hota.`)) return;
+    if (!window.confirm(`Merge "${row.dealer_name}" into "${targetName}"?\n${row.repo_count} repo / ${row.loan_count} loan will move to the target dealer. This cannot be undone.`)) return;
     setBusyId(row.id); setError(''); setNotice('');
     try {
       const r = await fetch('/api/admin/dealer-merge', {
@@ -57,7 +57,7 @@ export default function DealerMerge({ onDone }) {
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) throw new Error(d.error || 'Merge failed');
       await load();
-      setNotice(d.linked_only ? `${row.dealer_name} GRD dealer se link ho gaya.` : `${row.dealer_name} → ${d.merged_into?.dealer_name || targetName} merge ho gaya.`);
+      setNotice(d.linked_only ? `${row.dealer_name} has been linked to the GRD dealer.` : `${row.dealer_name} → ${d.merged_into?.dealer_name || targetName} merged.`);
       setOpenRow(null);
       onDone?.();
     } catch (e) { setError(e.message); }
@@ -72,7 +72,7 @@ export default function DealerMerge({ onDone }) {
       <section className="admin-modal" style={{ width: 'min(980px,96vw)' }}>
         <div className="admin-modal-head">
           <div><div className="admin-eyebrow">DEALER MASTER</div><h2>Merge Dealers</h2>
-            <span className="muted">Import se bane dealers ko GRD dealer me ya aapas me merge karein. GRD me koi badlav nahi hoga.</span></div>
+            <span className="muted">Merge dealers created from imports into a GRD dealer or with each other. Nothing will change in GRD.</span></div>
           <button type="button" aria-label="Close" onClick={() => setOpen(false)} disabled={!!busyId}>×</button>
         </div>
         {error && <div className="admin-alert error">⚠ {error}</div>}
@@ -83,7 +83,7 @@ export default function DealerMerge({ onDone }) {
             <thead><tr><th>Import dealer</th><th>Repos</th><th>Loans</th><th>Merge into</th><th /></tr></thead>
             <tbody>
               {loading && <tr><td colSpan={5}>Loading…</td></tr>}
-              {!loading && !rows.length && <tr><td colSpan={5}>Koi unmerged dealer nahi hai.</td></tr>}
+              {!loading && !rows.length && <tr><td colSpan={5}>There are no unmerged dealers.</td></tr>}
               {rows.slice(0, 100).map((d) => <tr key={d.id}>
                 <td><strong>{d.dealer_name}</strong><div className="muted" style={{ fontSize: 11 }}>{d.dealer_code}</div></td>
                 <td>{d.repo_count}</td><td>{d.loan_count}</td>
@@ -105,7 +105,7 @@ export default function DealerMerge({ onDone }) {
               </tr>)}
             </tbody>
           </table>
-          {rows.length > 100 && <div className="muted" style={{ padding: 8 }}>{rows.length} me se pehle 100 dikh rahe hain. Baaki ke liye naam filter karein.</div>}
+          {rows.length > 100 && <div className="muted" style={{ padding: 8 }}>First 100 of {rows.length} are shown. Filter by name to see the rest.</div>}
         </div>
       </section>
     </div>}

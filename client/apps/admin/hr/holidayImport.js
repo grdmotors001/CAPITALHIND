@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 
-// Holiday list Excel/CSV se: columns Date | Holiday (naam) | Location (khali / All / Sab = sab locations).
+// Holiday list from Excel/CSV: columns Date | Holiday (name) | Location (empty / All / Sab = all locations).
 const clean = (v) => String(v ?? '').trim();
 const pad = (n) => String(n).padStart(2, '0');
 const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -30,7 +30,7 @@ const isAll = (t) => /^(|all|all locations?|sab|sab locations?|\*)$/i.test(t);
 export function parseHolidayFile(buf) {
   const wb = XLSX.read(buf, { type: 'array' });
   const ws = wb.Sheets[wb.SheetNames[0]];
-  if (!ws) throw new Error('File me koi sheet nahi mili.');
+  if (!ws) throw new Error('No sheet found in the file.');
   const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
   let dc = 0, nc = 1, lc = 2, start = 0;
   for (let i = 0; i < Math.min(aoa.length, 8); i++) {
@@ -48,8 +48,8 @@ export function parseHolidayFile(buf) {
     const r = aoa[i] || [];
     if (!r.some((c) => clean(c))) continue;
     const date = toISO(r[dc]), name = clean(r[nc]), locRaw = lc >= 0 ? clean(r[lc]) : '';
-    if (!date) { errors.push(`Line ${i + 1}: date samajh nahi aayi (${clean(r[dc]) || 'khali'})`); continue; }
-    if (!name) { errors.push(`Line ${i + 1}: holiday ka naam khali hai`); continue; }
+    if (!date) { errors.push(`Line ${i + 1}: could not understand the date (${clean(r[dc]) || 'empty'})`); continue; }
+    if (!name) { errors.push(`Line ${i + 1}: holiday name is empty`); continue; }
     rows.push({ holiday_date: date, name, location: isAll(locRaw) ? '' : locRaw });
   }
   return { rows, errors };

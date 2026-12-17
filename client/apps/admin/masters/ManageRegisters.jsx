@@ -41,7 +41,7 @@ export default function ManageRegisters() {
             <div><label>State *</label><select value={form.state} onChange={set('state')}><option>Delhi</option><option>UP</option></select></div>
             <div><label>Type *</label><select value={form.register_type} onChange={set('register_type')}><option value="new">New</option><option value="old">Old</option></select></div>
             <div><label>Total Pages *</label><input required type="number" min="1" max="5000" value={form.total_pages} onChange={set('total_pages')} /></div>
-            <div><label>Pehle se bhare pages (page no. tak)</label><input type="number" min="0" value={form.used_upto} onChange={set('used_upto')} placeholder="0" /></div>
+            <div><label>Already filled pages (up to page no.)</label><input type="number" min="0" value={form.used_upto} onChange={set('used_upto')} placeholder="0" /></div>
           </div>
           <button type="submit" className="admin-btn" disabled={saving}>{saving ? 'Saving…' : 'Add register'}</button>
         </form>
@@ -49,7 +49,7 @@ export default function ManageRegisters() {
           <table className="admin-table">
             <thead><tr><th>Register</th><th>State</th><th>Type</th><th>Total pages</th><th>Baaki pages</th></tr></thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan="5" className="empty-cell">Abhi koi register nahi hai.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan="5" className="empty-cell">There are no registers yet.</td></tr>}
               {rows.map((r) => <tr key={r.id}><td><strong>{r.code}</strong></td><td>{r.state || '—'}</td><td>{r.register_type ? (r.register_type === 'new' ? 'New' : 'Old') : '—'}</td><td>{r.total_pages}</td><td>{remainingPages(r).length}</td></tr>)}
             </tbody>
           </table>

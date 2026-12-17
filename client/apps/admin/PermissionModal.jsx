@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getPermissions, savePermissions } from './api';
 
-// Tick = allowed. "—" = ye option is module me lagu nahi hota.
+// Tick = allowed. "—" = this option does not apply in this module.
 export default function PermissionModal({ account, onClose, onSaved }) {
   const [data, setData] = useState(null);
   const [denied, setDenied] = useState(new Set());
@@ -26,12 +26,12 @@ export default function PermissionModal({ account, onClose, onSaved }) {
   return (
     <div className="admin-modal-backdrop">
       <div className="admin-modal" role="dialog" aria-modal="true" aria-label="Permissions" style={{ width: 'min(900px, 96vw)', maxWidth: '96vw', maxHeight: '90vh', overflow: 'auto' }}>
-        <div className="admin-modal-head"><div><h2>Permission — {account.username || account.full_name}</h2><span>Tick = allowed. Tick hatayein to wo kaam band ho jayega.</span></div><button type="button" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="admin-modal-head"><div><h2>Permission — {account.username || account.full_name}</h2><span>Tick = allowed. Remove the tick to block that action.</span></div><button type="button" aria-label="Close" onClick={onClose}>×</button></div>
         {error && <div className="admin-alert error">⚠ {error}</div>}
         {!data ? (!error && <div className="muted">Loading…</div>) : <>
           <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
             <button type="button" className="admin-btn small secondary" onClick={() => setDenied(new Set())}>Sab allow</button>
-            {all.some((p) => p.endsWith('.view')) && <button type="button" className="admin-btn small secondary" onClick={() => setDenied(new Set(all.filter((p) => !p.endsWith('.view'))))}>Sirf View</button>}
+            {all.some((p) => p.endsWith('.view')) && <button type="button" className="admin-btn small secondary" onClick={() => setDenied(new Set(all.filter((p) => !p.endsWith('.view'))))}>View only</button>}
             <button type="button" className="admin-btn small secondary" onClick={() => setDenied(new Set(all))}>Sab band</button>
           </div>
           <div className="admin-table-wrap"><table className="admin-table">

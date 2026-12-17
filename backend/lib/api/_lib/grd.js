@@ -254,7 +254,7 @@ export async function sendRepoSaleWebhook(vehicles) {
     body: JSON.stringify({ vehicles }),
   });
   const data = await response.json().catch(() => ({}));
-  if (!Array.isArray(data.results)) throw new Error(data.error || `GRD sale webhook failed (${response.status}) — GRD app deploy hua hai?`);
+  if (!Array.isArray(data.results)) throw new Error(data.error || `GRD sale webhook failed (${response.status}) — has the GRD app been deployed?`);
   return data.results;
 }
 

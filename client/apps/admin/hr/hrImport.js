@@ -1,6 +1,6 @@
 // Smart Office "Monthly Detailed Attendance Report" (.xls/.xlsx) parser.
-// Har employee ka block: "Employee Code:-" row, phir Days / Shift / In Time / Out Time / Late By / Early By / Total OT / Duration / T Duration / Status rows.
-// Browser me (xlsx library) aur Node me dono jagah chalta hai.
+// Each employee block: "Employee Code:-" row, then Days / Shift / In Time / Out Time / Late By / Early By / Total OT / Duration / T Duration / Status rows.
+// Runs both in the browser (xlsx library) and in Node.
 import * as XLSX from 'xlsx';
 
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
@@ -8,7 +8,7 @@ const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
 const txt = (v) => (v === undefined || v === null ? '' : String(v).trim());
 const pad = (n) => String(n).padStart(2, '0');
 
-// Excel kabhi time ko fraction-of-day number bana deta hai; use HH:MM:SS me badlo.
+// Excel sometimes turns time into a fraction-of-day number; convert it to HH:MM:SS.
 function cellToTimeText(v) {
   if (typeof v === 'number' && v >= 0 && v < 1) {
     const s = Math.round(v * 86400);
@@ -36,8 +36,8 @@ function hhmmToHours(v) {
 
 export function parseSmartOfficeReport(arrayBuffer) {
   const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
-  // Smart Office kabhi har employee ki alag sheet banata hai (Sheet1, Sheet2 ...),
-  // kabhi sab ek hi sheet par. Isliye saari sheets padho.
+  // Smart Office sometimes makes a separate sheet per employee (Sheet1, Sheet2 ...),
+  // sometimes everything on one sheet. So read all sheets.
   const grids = wb.SheetNames.map((n) => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '' }));
 
   // Report ki period: "01-Sep-2026 To 30-Sep-2026"
@@ -51,7 +51,7 @@ export function parseSmartOfficeReport(arrayBuffer) {
     }
     if (year) break;
   }
-  if (!year || !month) throw new Error('Report ki date range ("01-Sep-2026 To 30-Sep-2026") nahi mili. Smart Office ki Monthly Detailed Report upload karein.');
+  if (!year || !month) throw new Error('The report date range ("01-Sep-2026 To 30-Sep-2026") was not found. Please upload the Smart Office Monthly Detailed Report.');
 
   const employees = [];
   let blocks = 0;
@@ -62,7 +62,7 @@ export function parseSmartOfficeReport(arrayBuffer) {
   starts.forEach((s, idx) => {
     const end = idx + 1 < starts.length ? starts[idx + 1] : grid.length;
     const head = grid[s];
-    // Code / Name: label ke baad pehla bhara hua cell
+    // Code / Name: the first filled cell after the label
     const after = (label) => {
       const at = head.findIndex((c) => new RegExp(label, 'i').test(txt(c)));
       if (at < 0) return '';
@@ -78,8 +78,8 @@ export function parseSmartOfficeReport(arrayBuffer) {
       const label = txt(grid[r][1]);
       if (label && !(label in rowOf)) rowOf[label] = r;
     }
-    // Din wali row ("1-Sat", "2-Sun" ...): kabhi col B me "Days" label hota hai, kabhi
-    // (jaise is report me) label khali hota hai — isliye label par nahi, cells dekh kar pehchano.
+    // Day row ("1-Sat", "2-Sun" ...): sometimes col B has a "Days" label, sometimes
+    // (as in this report) the label is empty — so identify by the cells, not the label.
     let dayRow = null;
     for (let r = s + 1; r < end && !dayRow; r++) {
       const hits = grid[r].filter((c) => /^\d{1,2}-[A-Za-z]{3}$/.test(txt(c))).length;
@@ -104,7 +104,7 @@ export function parseSmartOfficeReport(arrayBuffer) {
         work_date: `${year}-${pad(d.mon || month)}-${pad(d.day)}`,
         status: present ? 'Present' : 'Absent',
         first_in: inP.time,
-        // (SE) = us din sirf ek punch hua; purana app Out ko In+1 min bana deta hai, wo asli Out nahi hai.
+        // (SE) = only one punch that day; the old app sets Out to In+1 min, which is not a real Out.
         last_out: single ? '' : outP.time,
         single_punch: single,
         work_hours: single ? 0 : hhmmToHours(get('T Duration', d.col)),
@@ -114,7 +114,7 @@ export function parseSmartOfficeReport(arrayBuffer) {
     employees.push({ code, name, rows });
   });
   }
-  if (!blocks) throw new Error('Is file me "Employee Code" wale blocks nahi mile. Monthly Detailed Report (.xls) upload karein.');
+  if (!blocks) throw new Error('No "Employee Code" blocks were found in this file. Please upload the Monthly Detailed Report (.xls).');
 
   const presentDays = employees.reduce((n, e) => n + e.rows.filter((r) => r.status === 'Present').length, 0);
   return { year, month, period, employees, presentDays };

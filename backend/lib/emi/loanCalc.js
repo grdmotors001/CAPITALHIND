@@ -1,4 +1,4 @@
-// Loan calculation — form (preview) aur server (EMI schedule) dono yahi use karte hain.
+// Loan calculation — used by both the form (preview) and the server (EMI schedule).
 const PER_YEAR = { M: 12, W: 52, D: 365 };
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -22,19 +22,19 @@ export function calculateLoan({ loan_amount, interest_rate, duration, frequency 
   const per = PER_YEAR[frequency];
   if (!(P > 0) || !Number.isInteger(n) || n < 1 || n > 3660 || !(annual >= 0) || !per) return null;
   const r = annual / 100 / per;
-  // Insurance renewal: 12 mahine se lambe loan par 7000 (badal sakte hain). Is par interest nahi, sirf EMI me bant-ta hai.
+  // Insurance renewal: 7000 on loans longer than 12 months (can be changed). No interest on it; it is only split across the EMIs.
   const insurance = insurance_amount === '' || insurance_amount == null ? (frequency === 'M' && n > 12 ? 7000 : 0) : Number(insurance_amount);
   if (!(insurance >= 0)) return null;
   const advance = finance_type === 'ADVANCE';
   let base = method === 'R' && r > 0
     ? (P * r * (1 + r) ** n) / ((1 + r) ** n - 1) / (advance ? 1 + r : 1) + insurance / n
     : (P + (method === 'F' ? P * r * n : 0) + insurance) / n;
-  base = Math.floor(r2(base)); // purane software jaisa: paise hata kar
+  base = Math.floor(r2(base)); // like the old software: drop the paise
   const chosen = (v) => (v === '' || v == null ? base : Number(v));
   const amounts = Array.from({ length: n }, (_, i) => (i === 0 ? chosen(first_emi_amount) : i === n - 1 ? chosen(last_emi_amount) : chosen(other_emi_amount)));
   if (amounts.some((a) => !(a > 0))) return null;
 
-  // Bahut kam/0% interest me rounding se kuch rupaye kam pad sakte hain: wo aakhri EMI me jodo.
+  // With very low/0% interest, rounding can leave a few rupees short: add them to the last EMI.
   const short = r2(P + insurance - amounts.reduce((s, a) => s + a, 0));
   if (method === 'F' && short > 0 && short < n && (last_emi_amount === '' || last_emi_amount == null)) amounts[n - 1] = r2(amounts[n - 1] + short);
 
@@ -52,7 +52,7 @@ export function calculateLoan({ loan_amount, interest_rate, duration, frequency 
     const ins = isLast ? r2(insuranceLeft) : r2(method === 'F' ? (insurance * amount) / totalPayable : insurance / n);
     if (method === 'F') interest = isLast ? r2(interestLeft) : r2((flatInterest * amount) / totalPayable);
     else interest = advance && i === 0 ? 0 : r2(balance * r);
-    // Reducing me aakhri EMI bacha hua balance band karti hai.
+    // In reducing balance, the last EMI clears the remaining balance.
     if (method === 'R' && isLast) amount = r2(balance + interest + ins);
     const principal = isLast ? r2(balance) : r2(amount - interest - ins);
     if (principal < 0 || principal > balance + 0.01) return null;

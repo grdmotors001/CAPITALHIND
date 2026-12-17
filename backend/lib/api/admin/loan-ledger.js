@@ -9,7 +9,7 @@ const CHARGE_COLS = 'id,loan_application_id,charge_type,charge_name,charge_date,
 const CHARGE_COLS_LEGACY = 'id,loan_application_id,charge_type,charge_name,charge_date,amount,remarks,created_at';
 const needsMigration = (e) => /column|check constraint|schema cache|applies_to/i.test(String(e?.message || ''));
 
-// DO approval karne wale ka aur TVR karne wale ka naam (print ke liye).
+// Name of the person who did the DO approval and the person who did the TVR (for print).
 async function loanPeople(s, loanId) {
   const out = { approved_by_name: null, tvr_by_name: null };
   try {
@@ -63,35 +63,35 @@ export default async function handler(req, res) {
     // ── Edit a charge (type, amount, date, EMI no, remarks) ──
     if (b.entry_type === 'edit_charge') {
       const chargeId = String(b.charge_id || '');
-      if (!chargeId) return sendError(res, 422, 'Charge select karein.');
+      if (!chargeId) return sendError(res, 422, 'Please select a charge.');
       const { data: ch, error: chErr } = await s.from('loan_charges').select('id,loan_application_id,amount,status').eq('id', chargeId).maybeSingle();
       if (chErr) return sendError(res, 500, 'Could not load charge.');
       if (!ch) return sendError(res, 404, 'Charge not found.');
-      if (ch.status === 'waived') return sendError(res, 409, 'Waived charge edit nahi hota. Pehle Restore karein.');
+      if (ch.status === 'waived') return sendError(res, 409, 'A waived charge cannot be edited. Restore it first.');
       const type = String(b.charge_type || '');
       const amt = Number(b.amount);
       const dt = String(b.date || '');
-      if (!CHARGE_TYPES[type]) return sendError(res, 422, 'Charge type chunein.');
-      if (!Number.isFinite(amt) || amt <= 0) return sendError(res, 422, 'Valid amount daalein.');
+      if (!CHARGE_TYPES[type]) return sendError(res, 422, 'Please select a charge type.');
+      if (!Number.isFinite(amt) || amt <= 0) return sendError(res, 422, 'Please enter a valid amount.');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dt)) return sendError(res, 422, 'Invalid charge date.');
       const emiNo = b.emi_no === '' || b.emi_no == null ? null : Number(b.emi_no);
-      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number valid nahi hai.');
+      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number is not valid.');
       // Amount cannot drop below what has already been received against charges.
       const [{ data: all }, { data: crec }] = await Promise.all([
         s.from('loan_charges').select('amount,status').eq('loan_application_id', ch.loan_application_id),
         s.from('loan_receipts').select('amount,applies_to').eq('loan_application_id', ch.loan_application_id).eq('applies_to', 'charges'),
       ]);
       const t = chargeTotals(all, crec);
-      if (t.total - Number(ch.amount) + amt < t.paid) return sendError(res, 422, `Is loan par charges ke ₹${t.paid} receive ho chuke hain; amount itna kam nahi kar sakte.`);
+      if (t.total - Number(ch.amount) + amt < t.paid) return sendError(res, 422, `₹${t.paid} has already been received against charges on this loan; the amount cannot be reduced this much.`);
       const { data, error } = await s.from('loan_charges').update({ charge_type: type, charge_name: String(b.charge_name || '').trim() || CHARGE_TYPES[type], charge_date: dt, amount: amt, emi_no: emiNo, remarks: String(b.remarks || '').trim() || null }).eq('id', chargeId).select(CHARGE_COLS).single();
       if (error) { console.error('[admin/loan-ledger] charge edit', error.message); return sendError(res, 500, 'Could not update charge.'); }
-      return res.status(200).json({ success: true, item: data, message: 'Charge update ho gaya.' });
+      return res.status(200).json({ success: true, item: data, message: 'Charge updated.' });
     }
 
     // ── Waive / restore a charge ──
     if (b.entry_type === 'waive_charge' || b.entry_type === 'restore_charge') {
       const chargeId = String(b.charge_id || '');
-      if (!chargeId) return sendError(res, 422, 'Charge select karein.');
+      if (!chargeId) return sendError(res, 422, 'Please select a charge.');
       const { data: ch, error: chErr } = await s.from('loan_charges').select('id,loan_application_id,amount,status').eq('id', chargeId).maybeSingle();
       if (chErr) return sendError(res, 500, 'Could not load charge.');
       if (!ch) return sendError(res, 404, 'Charge not found.');
@@ -101,18 +101,18 @@ export default async function handler(req, res) {
       ]);
       if (b.entry_type === 'waive_charge') {
         const reason = String(b.reason || '').trim();
-        if (reason.length < 3) return sendError(res, 422, 'Waive ka reason likhna zaroori hai.');
-        if (ch.status === 'waived') return sendError(res, 409, 'Ye charge pehle se waive hai.');
+        if (reason.length < 3) return sendError(res, 422, 'A reason for the waiver is required.');
+        if (ch.status === 'waived') return sendError(res, 409, 'This charge is already waived.');
         const t = chargeTotals(all, crec);
-        if (t.total - Number(ch.amount) < t.paid) return sendError(res, 422, `Is loan par charges ke ₹${t.paid} receive ho chuke hain; ye charge waive karne se zyada paisa jama ho jayega.`);
+        if (t.total - Number(ch.amount) < t.paid) return sendError(res, 422, `₹${t.paid} has already been received against charges on this loan; waiving this charge would leave excess money collected.`);
         const { error } = await s.from('loan_charges').update({ status: 'waived', waived_at: new Date().toISOString(), waived_by: session.user_id, waive_reason: reason }).eq('id', chargeId);
         if (error) return sendError(res, 500, 'Could not waive charge.');
-        return res.status(200).json({ success: true, message: 'Charge waive ho gaya.' });
+        return res.status(200).json({ success: true, message: 'Charge waived.' });
       }
-      if (ch.status !== 'waived') return sendError(res, 409, 'Ye charge waive nahi hai.');
+      if (ch.status !== 'waived') return sendError(res, 409, 'This charge is not waived.');
       const { error } = await s.from('loan_charges').update({ status: 'active', waived_at: null, waived_by: null, waive_reason: null }).eq('id', chargeId);
       if (error) return sendError(res, 500, 'Could not restore charge.');
-      return res.status(200).json({ success: true, message: 'Charge wapas active ho gaya.' });
+      return res.status(200).json({ success: true, message: 'Charge is active again.' });
     }
 
     const loan_application_id = Number(b.loan_application_id);
@@ -145,13 +145,13 @@ export default async function handler(req, res) {
     }
 
     if (isChargeEntry) {
-      if (!CHARGE_TYPES[chargeType]) return sendError(res, 422, 'Charge type chunein.');
+      if (!CHARGE_TYPES[chargeType]) return sendError(res, 422, 'Please select a charge type.');
       const emiNo = b.emi_no === '' || b.emi_no == null ? null : Number(b.emi_no);
-      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number valid nahi hai.');
+      if (emiNo != null && (!Number.isInteger(emiNo) || emiNo <= 0)) return sendError(res, 422, 'EMI number is not valid.');
       const charge_name = String(b.charge_name || '').trim() || CHARGE_TYPES[chargeType];
       const { data, error } = await s.from('loan_charges').insert({ loan_application_id, charge_type: chargeType, charge_name, charge_date: date, amount, emi_no: emiNo, remarks: String(b.remarks || '').trim() || null, created_by: session.user_id }).select(CHARGE_COLS).single();
-      if (error) { console.error('[admin/loan-ledger] charge insert', error.message); return sendError(res, 500, needsMigration(error) ? 'Database update pending: migration 0060_incidental_charges.sql pehle Supabase me chalayein.' : 'Could not save charge.'); }
-      return res.status(200).json({ success: true, item: data, message: `${charge_name} ₹${amount} ledger me add ho gaya.` });
+      if (error) { console.error('[admin/loan-ledger] charge insert', error.message); return sendError(res, 500, needsMigration(error) ? 'Database update pending: migration 0060_incidental_charges.sql first in Supabase.' : 'Could not save charge.'); }
+      return res.status(200).json({ success: true, item: data, message: `${charge_name} ₹${amount} added to the ledger.` });
     }
     return sendError(res, 422, 'Unknown ledger entry type.');
   } catch (e) {

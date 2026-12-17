@@ -12,26 +12,26 @@ function clean(b, { partial } = {}) {
   const out = {};
   if (!partial || 'bank_name' in b) {
     out.bank_name = text(b.bank_name, 80);
-    if (!out.bank_name || out.bank_name.length < 2) return { error: 'Bank ka naam daalein.' };
+    if (!out.bank_name || out.bank_name.length < 2) return { error: 'Please enter the bank name.' };
   }
   if ('account_holder' in b) out.account_holder = text(b.account_holder, 120);
   if ('account_last4' in b) {
     const v = String(b.account_last4 ?? '').trim();
-    if (v && !/^\d{4}$/.test(v)) return { error: 'Account number ke sirf last 4 digit daalein.' };
+    if (v && !/^\d{4}$/.test(v)) return { error: 'Please enter only the last 4 digits of the account number.' };
     out.account_last4 = v || null;
   }
   if ('ifsc' in b) {
     const v = String(b.ifsc ?? '').trim().toUpperCase();
-    if (v && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v)) return { error: 'IFSC sahi format mein daalein (jaise SBIN0001234).' };
+    if (v && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v)) return { error: 'Please enter IFSC in the correct format (e.g. SBIN0001234).' };
     out.ifsc = v || null;
   }
   if ('opening_balance' in b) {
     const v = b.opening_balance === '' || b.opening_balance == null ? 0 : Number(b.opening_balance);
-    if (!Number.isFinite(v)) return { error: 'Opening balance sahi number hona chahiye.' };
+    if (!Number.isFinite(v)) return { error: 'Opening balance must be a valid number.' };
     out.opening_balance = r2(v);
   }
   if ('opening_date' in b && b.opening_date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.opening_date))) return { error: 'Opening date sahi nahi hai.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.opening_date))) return { error: 'Opening date is not valid.' };
     out.opening_date = b.opening_date;
   }
   if ('notes' in b) out.notes = text(b.notes, 300);
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const { data: banks, error } = await s.from('bank_accounts').select('*').order('is_active', { ascending: false }).order('bank_name');
-      if (error) return sendError(res, 500, 'Bank accounts load nahi hue. Migration 0059 chali hai?');
+      if (error) return sendError(res, 500, 'Could not load bank accounts. Has migration 0059 been run?');
       const rec = await fetchAll(s, 'loan_receipts', 'bank_account_id, amount', (q) => q.not('bank_account_id', 'is', null));
       const ent = await fetchAll(s, 'bank_entries', 'bank_account_id, credit, debit');
       const bal = {};
@@ -67,19 +67,19 @@ export default async function handler(req, res) {
       if (req.method === 'POST') {
         const { data, error } = await s.from('bank_accounts').insert({ ...value, created_by: session.user_id || null }).select('*').single();
         if (error) throw error;
-        return res.status(200).json({ success: true, bank: data, message: 'Bank account add ho gaya.' });
+        return res.status(200).json({ success: true, bank: data, message: 'Bank account added.' });
       }
       const id = Number(body.id);
-      if (!Number.isInteger(id) || id <= 0) return sendError(res, 422, 'Bank select karein.');
+      if (!Number.isInteger(id) || id <= 0) return sendError(res, 422, 'Please select a bank.');
       if (value.is_active === false) value.is_cashfree_settlement = false; // a closed bank cannot be the settlement bank
       const { data, error } = await s.from('bank_accounts').update(value).eq('id', id).select('*').maybeSingle();
       if (error) throw error;
-      if (!data) return sendError(res, 404, 'Bank account nahi mila.');
-      return res.status(200).json({ success: true, bank: data, message: 'Bank account update ho gaya.' });
+      if (!data) return sendError(res, 404, 'Bank account not found.');
+      return res.status(200).json({ success: true, bank: data, message: 'Bank account updated.' });
     }
     return sendError(res, 405, 'Method not allowed');
   } catch (e) {
     console.error('[admin/bank-accounts]', e?.message || e);
-    return sendError(res, 500, 'Bank account save nahi ho paya.');
+    return sendError(res, 500, 'Could not save bank account.');
   }
 }

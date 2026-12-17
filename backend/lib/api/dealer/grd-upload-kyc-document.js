@@ -1,14 +1,14 @@
 // POST /api/dealer/grd-upload-kyc-document   (JSON)
 // Private bridge used by GRD Motors. Authenticates with X-GRD-BRIDGE-SECRET.
-// GRD final Submit par application banane ke baad apne draft ke documents yahan ek-ek karke bhejta hai.
+// After creating the application on GRD final Submit, GRD sends its draft's documents here one by one.
 //
-//   application_id  (required)  CHFPL loan_applications.id (grd-submit-loan ne diya)
-//   doc_type        (required)  see DOC_SLOTS in _lib/kycDocs.js (house_photo bhi)
+//   application_id  (required)  CHFPL loan_applications.id (returned by grd-submit-loan)
+//   doc_type        (required)  see DOC_SLOTS in _lib/kycDocs.js (house_photo too)
 //   party           optional    applicant | co_borrower | guarantor
 //   file_name       optional
 //   data_url        (required)  data:image/jpeg|image/png|application/pdf;base64,....
 //
-// Files private Supabase bucket "kyc-documents" me jaati hain, aur CHFPL ke "Documents" popup me dikhti hain.
+// Files go to the private Supabase bucket "kyc-documents" and show in the CHFPL "Documents" popup.
 
 import crypto from 'node:crypto';
 import { getSupabase } from '../_lib/supabase.js';

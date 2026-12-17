@@ -87,26 +87,26 @@ export default function ManageAccounts() {
   async function resetPw(item) {
     clearAlerts();
     const label = item.username || item.full_name;
-    const next = window.prompt(`"${label}" ka naya password (kam se kam 8 characters):`);
+    const next = window.prompt(`New password for "${label}" (at least 8 characters):`);
     if (next === null) return;
-    if (next.length < 8) { setError('Password kam se kam 8 characters ka hona chahiye.'); return; }
-    if (window.prompt('Naya password dobara likhein:') !== next) { setError('Dono password match nahi hue.'); return; }
+    if (next.length < 8) { setError('Password must be at least 8 characters.'); return; }
+    if (window.prompt('Re-enter the new password:') !== next) { setError('The two passwords do not match.'); return; }
     try {
       const data = await resetPassword({ id: item.id, table: item.kind === 'staff' ? 'staff_accounts' : 'users', new_password: next });
-      setMessage(data.message || `${label} ka password reset ho gaya.`);
-    } catch (e) { setError(e.message || 'Password reset nahi hua.'); }
+      setMessage(data.message || `Password for ${label} has been reset.`);
+    } catch (e) { setError(e.message || 'Could not reset password.'); }
   }
 
-  // Import wale FE inactive + 0000xxxxxx placeholder phone ke saath bante hain.
+  // FEs created via import are inactive with a 0000xxxxxx placeholder phone.
   async function toggleActive(item) {
     clearAlerts();
     const next = !item.is_active;
-    if (next && !/^[1-9]\d{9}$/.test(item.phone || '')) { setError(`${item.full_name}: pehle Edit se asli 10-digit mobile number daalein, phir Activate karein.`); return; }
+    if (next && !/^[1-9]\d{9}$/.test(item.phone || '')) { setError(`${item.full_name}: first enter the real 10-digit mobile number via Edit, then Activate.`); return; }
     if (!next && !window.confirm(`Deactivate "${item.full_name}"?`)) return;
     try {
       await updateUser({ id: item.id, is_active: next });
-      setMessage(`${item.full_name} ${next ? 'active ho gaya.' : 'inactive ho gaya.'}`); await load();
-    } catch (e) { setError(e.message || 'Status update nahi hua.'); }
+      setMessage(`${item.full_name} ${next ? 'is now active.' : 'is now inactive.'}`); await load();
+    } catch (e) { setError(e.message || 'Could not update status.'); }
   }
 
   async function remove(item) {
@@ -152,7 +152,7 @@ export default function ManageAccounts() {
     <input type="search" className="account-search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search accounts"
       placeholder={tab === 'dealers' ? 'Search dealer name, code or mobile' : 'Search name, mobile or email'} />
 
-    {tab === 'dealers' && dealerWarning && <div className="admin-alert error">⚠ GRD se dealer list load nahi hui. Neeche CHFPL me saved copy dikh rahi hai.</div>}
+    {tab === 'dealers' && dealerWarning && <div className="admin-alert error">⚠ Could not load the dealer list from GRD. The copy saved in CHFPL is shown below.</div>}
 
     {tab === 'dealers'
       ? <DealerTable loading={loading} rows={shownDealers} onEdit={setEditing} onRemove={remove} onMerged={load} />
@@ -174,7 +174,7 @@ export default function ManageAccounts() {
     </form></div>}
 
     {editing && <div className="admin-modal-backdrop"><form className="admin-modal account-modal" onSubmit={saveEdit}>
-      <div className="admin-modal-head"><div><h2>Edit Account</h2><p>Contact / dealer details update karein.</p></div><button type="button" onClick={() => setEditing(null)}>×</button></div>
+      <div className="admin-modal-head"><div><h2>Edit Account</h2><p>Update contact / dealer details.</p></div><button type="button" onClick={() => setEditing(null)}>×</button></div>
       {editing.kind === 'dealer' ? <div className="form-grid"><div><label>Dealer Name</label><input value={editing.dealer_name || ''} onChange={e => setEditing({...editing, dealer_name:e.target.value})} required /></div><div><label>Dealer Code</label><input value={editing.dealer_code || ''} onChange={e => setEditing({...editing, dealer_code:e.target.value.toUpperCase()})} required /></div></div> : <div className="form-grid"><div><label>Name</label><input value={editing.username || editing.full_name || ''} disabled /></div><div><label>Phone</label><input value={editing.contact_mobile ?? editing.phone ?? ''} onChange={e => setEditing({...editing, ...({phone:e.target.value.replace(/\D/g,'').slice(0,10)})})} maxLength="10" /></div><div className="full"><label>Email</label><input type="email" value={editing.email || ''} onChange={e => setEditing({...editing,email:e.target.value})} /></div></div>}
       <div className="edit-actions"><button className="admin-btn" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button><button type="button" className="admin-btn secondary" onClick={() => setEditing(null)}>Cancel</button></div>
     </form></div>}

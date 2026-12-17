@@ -12,11 +12,11 @@ export default async function handler(req, res) {
     const s = getSupabase();
     const { data: user } = await s.from('users').select('phone').eq('id', session.user_id).maybeSingle();
     const { data: own } = await s.from('online_payment_orders').select('customer_phone').eq('order_id', orderId).maybeSingle();
-    if (!own || !user?.phone || own.customer_phone !== user.phone) return sendError(res, 404, 'Order nahi mila.');
+    if (!own || !user?.phone || own.customer_phone !== user.phone) return sendError(res, 404, 'Order not found.');
     const r = await reconcileOrder(orderId);
     return res.status(200).json({ success: true, status: r.status, amount: r.order?.amount, receipt_no: r.order?.receipt_no || null });
   } catch (e) {
     console.error('[payment/status]', e);
-    return sendError(res, 500, 'Status check nahi ho paya.');
+    return sendError(res, 500, 'Could not check status.');
   }
 }

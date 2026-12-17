@@ -10,7 +10,7 @@ export default async function handler(req, res) {
   if (!session) return;
   try {
     const supabase = getSupabase();
-    // Saari rows chahiye, warna purani entries chhootne se Cash in Hand galat ho jata hai.
+    // All rows are needed, otherwise missing old entries make Cash in Hand wrong.
     const [receipts, handovers] = await Promise.all([
       fetchAllRows(() => supabase.from('loan_receipts')
         .select('id, receipt_no, receipt_date, amount, payment_mode, remarks, collected_at, created_at, loan_applications(application_no, loan_account_no, vehicle_no, customer_profiles(full_name, phone))')

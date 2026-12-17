@@ -9,10 +9,10 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'DELETE') {
       const id = Number(req.query?.id);
-      if (!Number.isInteger(id) || id <= 0) return sendError(res, 422, 'Entry select karein.');
+      if (!Number.isInteger(id) || id <= 0) return sendError(res, 422, 'Please select an entry.');
       const { error } = await s.from('bank_entries').delete().eq('id', id);
       if (error) throw error;
-      return res.status(200).json({ success: true, message: 'Entry delete ho gayi.' });
+      return res.status(200).json({ success: true, message: 'Entry deleted.' });
     }
     if (req.method !== 'POST') return sendError(res, 405, 'Method not allowed');
 
@@ -21,14 +21,14 @@ export default async function handler(req, res) {
     const amount = Math.round(Number(b.amount) * 100) / 100;
     const particulars = String(b.particulars || '').trim().slice(0, 200);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.entry_date || '')) ? b.entry_date : new Date().toISOString().slice(0, 10);
-    if (!Number.isInteger(bankId) || bankId <= 0) return sendError(res, 422, 'Bank account chunein.');
-    if (!particulars) return sendError(res, 422, 'Particulars (detail) daalein.');
-    if (!Number.isFinite(amount) || amount <= 0) return sendError(res, 422, 'Amount 0 se zyada hona chahiye.');
-    if (!['credit', 'debit'].includes(b.type)) return sendError(res, 422, 'Credit ya Debit chunein.');
+    if (!Number.isInteger(bankId) || bankId <= 0) return sendError(res, 422, 'Please select a bank account.');
+    if (!particulars) return sendError(res, 422, 'Please enter particulars (details).');
+    if (!Number.isFinite(amount) || amount <= 0) return sendError(res, 422, 'Amount must be greater than 0.');
+    if (!['credit', 'debit'].includes(b.type)) return sendError(res, 422, 'Please select Credit or Debit.');
 
     const { data: bank } = await s.from('bank_accounts').select('id, is_active').eq('id', bankId).maybeSingle();
-    if (!bank) return sendError(res, 404, 'Bank account nahi mila.');
-    if (!bank.is_active) return sendError(res, 422, 'Ye bank account band hai.');
+    if (!bank) return sendError(res, 404, 'Bank account not found.');
+    if (!bank.is_active) return sendError(res, 422, 'This bank account is inactive.');
 
     const { data, error } = await s.from('bank_entries').insert({
       bank_account_id: bankId, entry_date: date, particulars,
@@ -36,9 +36,9 @@ export default async function handler(req, res) {
       reference_no: String(b.reference_no || '').trim().slice(0, 80) || null, created_by: session.user_id || null,
     }).select('*').single();
     if (error) throw error;
-    return res.status(200).json({ success: true, entry: data, message: 'Bank entry save ho gayi.' });
+    return res.status(200).json({ success: true, entry: data, message: 'Bank entry saved.' });
   } catch (e) {
     console.error('[admin/bank-entries]', e?.message || e);
-    return sendError(res, 500, 'Bank entry save nahi ho payi.');
+    return sendError(res, 500, 'Could not save bank entry.');
   }
 }

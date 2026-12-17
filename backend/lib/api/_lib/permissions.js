@@ -4,7 +4,7 @@ import { getBearerToken, verifyToken, sendError } from './auth.js';
 
 export const ACTION_LABELS = { view: 'View', create: 'Add', edit: 'Edit', delete: 'Delete', approve: 'Approve', hold: 'Hold', reject: 'Reject', tvr: 'TVR', export: 'Export', permission: 'Give Permission' };
 
-// Sirf wahi actions likhe hain jinhe server sach me rok sakta hai.
+// Only actions that the server can actually block are listed.
 const ADMIN_MODULES = [
   ['accounts', 'Manage Accounts', ['create', 'edit', 'delete', 'permission']],
   ['loan_applications', 'Loan Application', ['view', 'create', 'edit', 'tvr', 'approve', 'hold', 'reject']],
@@ -96,39 +96,39 @@ export async function getDenied(accountType, accountId) {
   const { data, error } = await getSupabase().from('account_permissions').select('denied')
     .eq('account_type', accountType).eq('account_id', String(accountId)).maybeSingle();
   if (error) {
-    // Migration 0045 abhi run nahi hui: pehle jaisa full access.
+    // Migration 0045 has not been run yet: full access as before.
     if (['42P01', 'PGRST205'].includes(error.code)) return [];
     throw error;
   }
   return data?.denied || [];
 }
 
-// true = aage badhne do. false = response bhej diya gaya hai.
+// true = proceed. false = a response has already been sent.
 export async function checkPermission(req, res, portal, route) {
   const needed = requiredPermissions(portal, route, req);
   const adminAccountChange = portal === 'admin' && ['/update-user', '/staff/update', '/reset-password', '/delete-user', '/staff/delete'].includes(route);
   if (!needed.length) return true;
 
   let session;
-  try { session = verifyToken(getBearerToken(req)); } catch { return true; } // handler khud 401 dega
+  try { session = verifyToken(getBearerToken(req)); } catch { return true; } // the handler will return 401 itself
   const accountId = session.staff_user_id || session.user_id;
   if (!accountId) return true;
 
   try {
     const denied = await getDenied(session.staff_user_id ? 'staff' : 'user', accountId);
-    // Doosre admin ka account badalne ke liye "Give Permission" right bhi chahiye.
+    // Changing another admin's account also needs the "Give Permission" right.
     if (adminAccountChange && denied.includes('accounts.permission') && req.body?.id !== session.user_id && req.body?.table !== 'staff_accounts') {
       const { data, error } = await getSupabase().from('users').select('role').eq('id', req.body?.id).maybeSingle();
       if (!error && data?.role === 'admin') needed.push('accounts.permission');
     }
     if (needed.some((p) => denied.includes(p))) {
-      sendError(res, 403, 'Aapko is kaam ki permission nahi hai.');
+      sendError(res, 403, 'You do not have permission for this action.');
       return false;
     }
     return true;
   } catch (e) {
     console.error('[permissions]', e.message || e);
-    sendError(res, 503, 'Permission check nahi ho paya. Dobara try karein.');
+    sendError(res, 503, 'Could not check permission. Please try again.');
     return false;
   }
 }

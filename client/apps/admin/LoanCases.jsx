@@ -12,7 +12,7 @@ import { getLoanProfile, uploadLoanProfileDocument } from './api';
 import { printLoanDetail } from './printUtils';
 
 function money(v){return `₹${Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`}
-// column key -> sort key (backend/lib/api/admin/loan-cases.js me allowed list se match hona chahiye)
+// column key -> sort key (must match the allowed list in backend/lib/api/admin/loan-cases.js)
 const SORT_KEYS={loan:'loan_account_no',customer:'customer',vehicle:'vehicle_no',chassis_no:'chassis_no',ledger:'ledger_no',file:'file_no',cheques_qty:'cheques_qty',hypothecation:'hypothecation',do_no:'do_no',loan_amount_requested:'loan_amount_requested',principal_amount:'principal_amount',interest_rate:'interest_rate',interest_amount:'interest_amount',emi_amount:'emi_amount',emi_no:'emi_no',tenure_months:'tenure_months',application_status:'application_status',case_received_date:'case_received_date',fi_send_date:'fi_send_date',fi_received_date:'fi_received_date',fi_status:'fi_status',fi_executive_name:'fi_executive_name',sanction_date:'sanction_date',approved_by:'approved_by',approved_at:'approved_at',approval_valid_until:'approval_valid_until',file_received_date:'file_received_date',file_check_date:'file_check_date',vehicle_registration_date:'vehicle_registration_date',disbursement_date:'disbursement_date',disbursed_amount:'disbursed_amount',case_status:'case_status'};
 
 const REPO_STATUS={SEIZED:'Hold',ALLOCATED_TO_GRD:'Hold',AVAILABLE_FOR_SALE:'Available for Sale',SOLD:'Sold'};
@@ -28,16 +28,16 @@ export default function LoanCases(){
  const [chargeOpen,setChargeOpen]=useState(false),[chargeForm,setChargeForm]=useState(blankCharge()),[chargeSaving,setChargeSaving]=useState(false),[chargeEditId,setChargeEditId]=useState(null);
  const toExtras=led=>({expenses:led.expenses||[],charges:led.charges||[],people:led.people||{},summary:led.summary||null,bounce_charge_flat:led.bounce_charge_flat??null});
  const [importing,setImporting]=useState(false),[importResult,setImportResult]=useState(null);
- // Header tabs: All + sirf wahi Loan Status jinme kam se kam ek case ho (Running, Theft, Legal...).
+ // Header tabs: All + only the Loan Statuses that have at least one case (Running, Theft, Legal...).
  const [statusFilter,setStatusFilter]=useState(''),[counts,setCounts]=useState({}),[tabSlot,setTabSlot]=useState(null);
  useEffect(()=>{setTabSlot(document.getElementById('loan-cases-header-tabs'))},[]);
  const loadCounts=()=>listLoanCaseCounts().then(d=>{const c={...(d.counts||{}),...(d.repo_count?{'src:repo':d.repo_count}:{}),...(d.source_counts?.salaryking?{'src:salaryking':d.source_counts.salaryking}:{})};setCounts(c);setStatusFilter(cur=>cur&&!c[cur]?'':cur)}).catch(()=>{});
  useEffect(()=>{loadCounts()},[]);
- // Header sorting (server side, poore data par): click = A→Z, dobara = Z→A, teesri baar = default.
+ // Header sorting (server side, on the full data): click = A→Z, again = Z→A, third time = default.
  const [sort,setSort]=useState({key:'',dir:''});
  const onSort=key=>setSort(s=>s.key!==key?{key,dir:'asc'}:s.dir==='asc'?{key,dir:'desc'}:{key:'',dir:''});
  const list=usePagedList(async({page,limit,q})=>{const d=await listLoanCasesPaged({page,limit,q,caseStatus:statusFilter,sort:sort.key,dir:sort.dir});return{rows:d.loans||[],total:d.total||0}},{initialLimit:25,deps:[statusFilter,sort.key,sort.dir]});
- // Party Master se aaye to ?q= wala loan search ho.
+ // If coming from Party Master, search the loan given in ?q=.
  const [params]=useSearchParams();
  useEffect(()=>{const q=params.get('q');if(q){list.setQ(q);openByNo(q)}},[params]); // eslint-disable-line react-hooks/exhaustive-deps
  const loans=list.rows, loading=list.loading;
@@ -88,12 +88,12 @@ export default function LoanCases(){
      setLedgerExtras(toExtras(led));
    }catch(e){setPreview({loan:row,receipts:[]});setError(e.message)}finally{setPreviewLoading(false)}
  }
- // Search dropdown se: loan dhoondh kar seedha detail + ledger panel kholo.
+ // From the search dropdown: find the loan and open the detail + ledger panel directly.
  async function openByNo(no){
    try{
      const d=await listLoanCasesPaged({page:1,limit:25,q:no});
      const row=(d.loans||[]).find(l=>l.loan_account_no===no||l.application_no===no);
-     if(row) await openPreview(row); else setError(`${no} ka loan account abhi nahi bana (sirf application hai).`);
+     if(row) await openPreview(row); else setError(`The loan account for ${no} has not been created yet (it is only an application).`);
    }catch(e){setError(e.message)}
  }
  async function reloadLedger(){
@@ -116,12 +116,12 @@ export default function LoanCases(){
    setChargeOpen(true);
  }
  async function waiveCharge(c){
-   const reason=window.prompt(`${c.charge_name||'Charge'} ₹${c.amount} waive karne ka reason likhein:`); if(reason==null) return;
+   const reason=window.prompt(`${c.charge_name||'Charge'} ₹${c.amount} - enter the reason for waiving:`); if(reason==null) return;
    setError(''); setMessage('');
    try{ const d=await request('loan-ledger',{method:'POST',body:{entry_type:'waive_charge',charge_id:c.id,reason}}); await reloadLedger(); setMessage(d.message||'Charge waived.'); }catch(e){setError(e.message)}
  }
  async function restoreCharge(c){
-   if(!window.confirm(`${c.charge_name||'Charge'} ₹${c.amount} wapas active kar dein?`)) return;
+   if(!window.confirm(`Make ${c.charge_name||'Charge'} ₹${c.amount} active again?`)) return;
    setError(''); setMessage('');
    try{ const d=await request('loan-ledger',{method:'POST',body:{entry_type:'restore_charge',charge_id:c.id}}); await reloadLedger(); setMessage(d.message||'Charge restored.'); }catch(e){setError(e.message)}
  }
@@ -174,7 +174,7 @@ export default function LoanCases(){
   {key:'actions',label:'Action',locked:true,render:l=><div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button className="admin-btn small" onClick={()=>openPreview(l)}>View / Print</button><button className="admin-btn small secondary" onClick={()=>editRow(l)}>Edit</button><button className="admin-btn small secondary" onClick={()=>setDocsLoan(l)}>Documents</button></div>},
  ];
  return <div className="admin-page">
-   <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Loan No. par click karke side panel me complete detail dekhein aur print karein.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{width:340,maxWidth:'100%'}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button><Link className="admin-btn" to="/app/admin/create-loan">＋ Create Loan</Link><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
+   <div className="admin-page-head"><div><div className="admin-eyebrow">LOAN CASE MANAGEMENT</div><h1>Loan Cases</h1><p>Click a Loan No. to see the complete details in the side panel and print them.</p></div><div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}><input className="admin-search" value={list.q} onChange={e=>list.setQ(e.target.value)} placeholder="🔎 Search loan / customer / mobile / vehicle / ledger" style={{width:340,maxWidth:'100%'}}/><button className="admin-btn secondary" onClick={load}>↻ Refresh</button><Link className="admin-btn" to="/app/admin/create-loan">＋ Create Loan</Link><button className="admin-btn secondary" onClick={downloadTemplate}>⬇ Excel Template</button><label className="admin-btn" style={{cursor:importing?'wait':'pointer',opacity:importing?.65:1}}>{importing?'Importing…':'⬆ Import Loan Cases'}<input type="file" accept=".xlsx,.xls,.csv" onChange={importFile} disabled={importing} style={{display:'none'}}/></label></div></div>
    {tabSlot&&createPortal(<nav className="admin-subnav" aria-label="Loan status">{statusTabs.map(([v,t,n])=><a key={v||'all'} href="#loan-status" className={statusFilter===v?'active':''} aria-current={statusFilter===v?'page':undefined} onClick={e=>{e.preventDefault();setStatusFilter(v)}}>{t}<span style={{marginLeft:6,opacity:.8,fontWeight:700}}>{n}</span></a>)}</nav>,tabSlot)}
    {(error||list.error)&&<div className="admin-alert error">⚠ {error||list.error}</div>}{message&&<div className="admin-alert success">✓ {message}</div>}
    {importResult&&<div className="admin-alert success">✓ Import complete: {importResult.created} created, {importResult.updated} updated, {importResult.failed} failed. {importResult.failed>0&&<details style={{marginTop:8}}><summary>View failed rows</summary><div style={{marginTop:8,maxHeight:180,overflow:'auto'}}>{importResult.results.filter(r=>r.status==='error').map(r=><div key={r.row}>Row {r.row} — {r.loan_account_no||'—'}: {r.error}</div>)}</div></details>}</div>}
@@ -200,7 +200,7 @@ export default function LoanCases(){
           {sec('👤','Customer Login Details',<>
             <div><label>Mobile No.</label><input type="tel" inputMode="numeric" maxLength={10} value={E.customer_phone??''} onChange={e=>setEditing({...E,customer_phone:e.target.value.replace(/\D/g,'').slice(0,10)})} placeholder="10-digit mobile"/></div>
             {txt('PAN No.','customer_pan',{upper:true,ph:'ABCDE1234F'})}
-          </>,'Customer login ke liye Mobile No. zaroori hai, saath me PAN ya Vehicle No. (koi ek) sahi bhara hona chahiye.')}
+          </>,'Mobile No. is required for customer login, along with a correctly filled PAN or Vehicle No. (either one).')}
           {sec('🚗','Vehicle & File Details',<>
             {txt('Vehicle No.','vehicle_no',{upper:true,ph:'e.g. DL10ER1697'})}
             {txt('Chassis No.','chassis_no',{upper:true})}
@@ -230,7 +230,7 @@ export default function LoanCases(){
             {num('Total Interest','interest_amount')}
             {num('EMI Amount','emi_amount')}
             {num('EMI No. (count)','emi_no')}
-          </>,'Jin loans ka EMI schedule ban chuka hai, unke amount / tenure / interest / EMI yahan se nahi badal sakte (save par message aayega). Baaki sab edit ho sakta hai.')}
+          </>,'For loans whose EMI schedule has already been created, amount / tenure / interest / EMI cannot be changed here (a message will appear on save). Everything else can be edited.')}
           {sec('📅','Case, FI & Approval Dates',<>
             {dat('Case Received','case_received_date')}
             {dat('FI Send Date','fi_send_date')}
@@ -285,7 +285,7 @@ export default function LoanCases(){
    {chargeOpen&&<div className="admin-modal-backdrop" onMouseDown={e=>e.target===e.currentTarget&&!chargeSaving&&setChargeOpen(false)}><form className="admin-modal" onSubmit={addCharge}><div className="admin-modal-head"><div><div className="admin-eyebrow">LOAN LEDGER</div><h2>{chargeEditId?'Edit Charge':'Add Charge'}</h2><span>{preview?.loan?.loan_account_no||preview?.loan?.application_no||'Loan'}</span></div><button type="button" className="admin-btn secondary" onClick={()=>setChargeOpen(false)}>✕</button></div><div className="form-grid charge-form">
      <div><label>Charge Type</label><select value={chargeForm.charge_type} onChange={e=>setChargeForm({...chargeForm,charge_type:e.target.value})}>{CHARGE_TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
      <div><label>Charge Date</label><input type="date" value={chargeForm.date} onChange={e=>setChargeForm({...chargeForm,date:e.target.value})} required/></div>
-     <div><label>Amount (₹)</label><input type="number" min="0.01" step="0.01" value={chargeForm.amount} onChange={e=>setChargeForm({...chargeForm,amount:e.target.value})} required={chargeForm.charge_type!=='bounce'||!!chargeEditId} placeholder={chargeForm.charge_type==='bounce'&&ledgerExtras.bounce_charge_flat?`Default ₹${ledgerExtras.bounce_charge_flat}`:''}/>{chargeForm.charge_type==='bounce'&&<small className="muted">Khali chhodne par Collection & Risk wala flat bounce charge lagega{ledgerExtras.bounce_charge_flat?` (₹${ledgerExtras.bounce_charge_flat})`:''}.</small>}</div>
+     <div><label>Amount (₹)</label><input type="number" min="0.01" step="0.01" value={chargeForm.amount} onChange={e=>setChargeForm({...chargeForm,amount:e.target.value})} required={chargeForm.charge_type!=='bounce'||!!chargeEditId} placeholder={chargeForm.charge_type==='bounce'&&ledgerExtras.bounce_charge_flat?`Default ₹${ledgerExtras.bounce_charge_flat}`:''}/>{chargeForm.charge_type==='bounce'&&<small className="muted">If left empty, the flat bounce charge from Collection & Risk will apply{ledgerExtras.bounce_charge_flat?` (₹${ledgerExtras.bounce_charge_flat})`:''}.</small>}</div>
      <div><label>EMI No. (optional)</label><input type="number" min="1" step="1" value={chargeForm.emi_no} onChange={e=>setChargeForm({...chargeForm,emi_no:e.target.value})} placeholder="Konsi EMI ka charge"/></div>
      <div className="full"><label>Remarks / Narration</label><textarea rows="3" value={chargeForm.remarks} onChange={e=>setChargeForm({...chargeForm,remarks:e.target.value})} placeholder="e.g. NORMAL NOTICE"/></div></div><div className="admin-modal-actions"><button type="button" className="admin-btn secondary" onClick={()=>setChargeOpen(false)}>Cancel</button><button className="admin-btn" disabled={chargeSaving}>{chargeSaving?'Saving…':chargeEditId?'✓ Save Changes':'✓ Add Charge'}</button></div></form></div>}
  </div>

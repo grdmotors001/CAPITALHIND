@@ -1,4 +1,4 @@
-// GET /api/admin/my-permissions — logged-in admin ki band permissions (menu chhupane ke liye).
+// GET /api/admin/my-permissions — denied permissions of the logged-in admin (to hide menu items).
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { getDenied } from '../_lib/permissions.js';
 

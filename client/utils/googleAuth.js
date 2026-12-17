@@ -13,7 +13,7 @@ export async function loginWithGoogle(credential) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.success) {
-    const err = new Error(data.error || 'Google login fail hua.');
+    const err = new Error(data.error || 'Google login failed.');
     err.code = data.code; // e.g. PENDING_APPROVAL, ACCOUNT_REJECTED
     throw err;
   }

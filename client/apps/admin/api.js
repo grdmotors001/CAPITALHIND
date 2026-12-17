@@ -294,8 +294,8 @@ function mastersRequest(path, opts) {
 }
 
 // HP (Hypothecation)
-// HP dropdown: local HP master + GRD Financer Master (same name sirf ek baar).
-// GRD bridge band ho to sirf local HP dikhega.
+// HP dropdown: local HP master + GRD Financer Master (same name only once).
+// If the GRD bridge is down, only the local HP is shown.
 export async function listHPOptions() {
   const [local, grd] = await Promise.all([
     mastersRequest('list-hp'),

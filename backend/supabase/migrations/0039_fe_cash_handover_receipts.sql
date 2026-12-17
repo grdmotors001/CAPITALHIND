@@ -1,6 +1,6 @@
--- FE -> Head Office cash handover ab receipt-wise hota hai.
--- Cashier jab FE se cash leta hai to un receipts ko tick karta hai; wo receipts us handover se jud jaate hain,
--- taaki Cash Book me "kis FE se kitna aaya" + receipt no / amount / vehicle no dikhe.
+-- FE -> Head Office cash handover is now done receipt-wise.
+-- When the Cashier takes cash from an FE, they tick those receipts; those receipts get linked to that handover,
+-- so that the Cash Book shows "how much came from which FE" + receipt no / amount / vehicle no.
 -- Run once in Supabase SQL Editor.
 
 alter table public.loan_receipts
@@ -11,8 +11,8 @@ create index if not exists loan_receipts_fe_cash_pending_idx
   on public.loan_receipts(entered_by)
   where cash_handover_id is null and collection_source = 'field_executive';
 
--- Purane (sirf amount wale) handovers: best-effort backfill.
--- Har FE ke purane handovers ko oldest receipts se FIFO jodta hai (poori receipt tabhi jab amount me fit ho).
+-- Old (amount-only) handovers: best-effort backfill.
+-- Links each FE's old handovers to the oldest receipts in FIFO order (a whole receipt only if it fits in the amount).
 do $$
 declare
   h record;

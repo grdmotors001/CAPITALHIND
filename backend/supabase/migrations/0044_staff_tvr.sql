@@ -1,4 +1,4 @@
--- TVR ab koi bhi Staff karta hai (assign nahi hota). Kisne kiya, kab, aur remark save hota hai.
+-- TVR is now done by any Staff member (no assignment). Who did it, when, and the remark are saved.
 alter table public.loan_applications
   add column if not exists tvr_done_by_staff_id uuid references public.staff_accounts(id) on delete set null,
   add column if not exists tvr_done_by_name text,

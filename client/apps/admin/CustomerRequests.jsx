@@ -39,7 +39,7 @@ function LoginApprovals() {
     if (action === 'reject') {
       reason = window.prompt('Reject karne ka reason (optional):', '');
       if (reason === null) return;
-    } else if (!window.confirm(`${row.full_name || 'Is customer'} ko login approve karein?`)) return;
+    } else if (!window.confirm(`${row.full_name || 'This customer'} - approve login?`)) return;
     try {
       const d = await adminRequest('customer-approvals', { method: 'POST', body: { id: row.id, action, reason } });
       setMsg({ type: 'success', text: d.message });
@@ -49,7 +49,7 @@ function LoginApprovals() {
 
   return (
     <section className="admin-card staff-list-card">
-      <div className="admin-card-title"><div><h2>Customer Login Approvals</h2><span>Approve hone ke baad hi customer login kar payega</span></div><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div>
+      <div className="admin-card-title"><div><h2>Customer Login Approvals</h2><span>The customer can log in only after approval</span></div><button className="admin-btn secondary" onClick={load}>↻ Refresh</button></div>
       {msg && <div className={`admin-alert ${msg.type}`} style={{ margin: '0 20px 16px' }}>{msg.text}</div>}
       <div className="admin-table-wrap">
         <table className="admin-table">
@@ -69,7 +69,7 @@ function LoginApprovals() {
                 </td>
               </tr>
             ))}
-            {!loading && !rows.length && <tr><td colSpan="7" className="empty-cell">Koi pending request nahi hai.</td></tr>}
+            {!loading && !rows.length && <tr><td colSpan="7" className="empty-cell">There are no pending requests.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -105,7 +105,7 @@ function ConvertModal({ row, onClose, onDone }) {
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <form onSubmit={submit} className="admin-card" style={{ width: 'min(680px, 100%)', maxHeight: '92vh', overflowY: 'auto', padding: 20 }}>
         <div className="admin-card-title" style={{ padding: 0, marginBottom: 12 }}>
-          <div><h2>Convert to Loan</h2><span>Salary King request #{row.id} — customer se baat karke ye details bharein</span></div>
+          <div><h2>Convert to Loan</h2><span>Salary King request #{row.id} — talk to the customer and fill in these details</span></div>
           <button type="button" className="admin-btn secondary" onClick={onClose} disabled={busy}>✕</button>
         </div>
         {err && <div className="admin-alert error" style={{ marginBottom: 12 }}>{err}</div>}
@@ -123,7 +123,7 @@ function ConvertModal({ row, onClose, onDone }) {
           <label>State<input value={f.state} onChange={set('state')} /></label>
           <label>Pincode<input value={f.pincode} onChange={set('pincode')} inputMode="numeric" maxLength={6} required /></label>
         </div>
-        <p className="muted" style={{ marginTop: 12 }}>Interest rate aur EMI yahan nahi, approval ke baad "Create Loan" screen par set hote hain.</p>
+        <p className="muted" style={{ marginTop: 12 }}>Interest rate and EMI are not set here; they are set on the "Create Loan" screen after approval.</p>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 12 }}>
           <button type="button" className="admin-btn secondary" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" className="admin-btn" disabled={busy}>{busy ? 'Creating…' : 'Create Loan Application'}</button>
@@ -165,7 +165,7 @@ function LoanRequests() {
   return (
     <section className="admin-card staff-list-card">
       <div className="admin-card-title">
-        <div><h2>New Loan Requests</h2><span>Customers ne portal se loan apply kiya hai</span></div>
+        <div><h2>New Loan Requests</h2><span>Customers who applied for a loan through the portal</span></div>
         <div style={{ display: 'flex', gap: 8 }}>
           <select value={source} onChange={(e) => setSource(e.target.value)} style={{ width: 'auto' }}>
             <option value="all">All sources</option><option value="portal">CHFPL Portal</option><option value="salaryking">Salary King</option>
@@ -198,7 +198,7 @@ function LoanRequests() {
                 </td>
               </tr>
             ))}
-            {!loading && !rows.length && <tr><td colSpan="8" className="empty-cell">Koi request nahi hai.</td></tr>}
+            {!loading && !rows.length && <tr><td colSpan="8" className="empty-cell">There are no requests.</td></tr>}
           </tbody>
         </table>
       </div>

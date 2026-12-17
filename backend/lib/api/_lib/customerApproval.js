@@ -7,14 +7,14 @@ export function customerApprovalBlock(user) {
     return {
       status: 403,
       code: 'PENDING_APPROVAL',
-      message: 'Aapka account admin approval ke liye bhej diya gaya hai. Approve hone ke baad hi aap login kar payenge.',
+      message: 'Your account has been sent to the admin for approval. You will be able to log in only after it is approved.',
     };
   }
   if (st === 'rejected') {
     return {
       status: 403,
       code: 'ACCOUNT_REJECTED',
-      message: 'Aapka login request approve nahi hua. Branch se sampark karein.',
+      message: 'Your login request was not approved. Please contact the branch.',
     };
   }
   return null;

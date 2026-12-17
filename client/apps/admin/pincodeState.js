@@ -1,5 +1,5 @@
-// India PIN code -> state. Pehle 3 digit ke exceptions, phir pehle 2 digit se state.
-// (Offline hai, koi API call nahi. Border ke kuch PIN me galti ho sakti hai, isliye field editable rehti hai.)
+// India PIN code -> state. First the 3-digit exceptions, then the state from the first 2 digits.
+// (Works offline, no API call. Some border PINs may be wrong, so the field stays editable.)
 const BY3 = {
   160: 'Chandigarh', 194: 'Ladakh', 403: 'Goa', 737: 'Sikkim', 744: 'Andaman and Nicobar Islands', 682: 'Kerala',
   396: 'Gujarat', 790: 'Arunachal Pradesh', 791: 'Arunachal Pradesh', 792: 'Arunachal Pradesh', 793: 'Meghalaya', 794: 'Meghalaya',
@@ -23,7 +23,7 @@ const BY2 = {
   80: 'Bihar', 81: 'Bihar', 82: 'Bihar', 83: 'Jharkhand', 84: 'Bihar', 85: 'Bihar',
 };
 
-// "110051" ya "Delhi - 110051" jaise text se 6-digit PIN nikal kar state deta hai; na mile to ''.
+// Extracts the 6-digit PIN from text like "110051" or "Delhi - 110051" and returns the state; '' if not found.
 export function stateFromPincode(value) {
   const m = String(value ?? '').match(/(?<!\d)([1-9]\d{5})(?!\d)/);
   if (!m) return '';

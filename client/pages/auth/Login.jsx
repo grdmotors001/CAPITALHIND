@@ -85,12 +85,12 @@ export default function Login() {
     setError('');
 
     if (!phone || !password) {
-      setError('Phone aur password dono bharein.');
+      setError('Enter both phone and password.');
       return;
     }
 
     if (!loginCaptchaRef.current?.validate()) {
-      setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
+      setError('Captcha is wrong. Enter the correct answer to the new captcha.');
       return;
     }
 
@@ -144,24 +144,24 @@ export default function Login() {
     setInfo('');
 
     if (!/^[6-9]\d{9}$/.test(otpPhone)) {
-      setError('Valid 10-digit mobile number daalein.');
+      setError('Please enter a valid 10-digit mobile number.');
       return;
     }
 
     // Captcha is shown only on the phone step; "Resend OTP" skips it.
     if (otpStep === 'phone' && !otpCaptchaRef.current?.validate()) {
-      setError('Captcha galat hai. Naye captcha ka sahi answer daalein.');
+      setError('Captcha is wrong. Enter the correct answer to the new captcha.');
       return;
     }
 
     setLoading(true);
     try {
       const res = await requestCustomerOtp(otpPhone);
-      setInfo(res.message || 'OTP bhej diya gaya hai.');
+      setInfo(res.message || 'OTP has been sent.');
       setOtpStep('code');
       setResendIn(RESEND_SECONDS);
     } catch (err) {
-      setError(err.message || 'OTP bhejne mein dikkat hui.');
+      setError(err.message || 'There was a problem sending the OTP.');
     } finally {
       setLoading(false);
     }
@@ -172,7 +172,7 @@ export default function Login() {
     setError('');
 
     if (!otpCode || otpCode.length !== 6) {
-      setError('6-digit OTP daalein.');
+      setError('Enter the 6-digit OTP.');
       return;
     }
 
@@ -181,7 +181,7 @@ export default function Login() {
       const res = await verifyCustomerOtp(otpPhone, otpCode);
       afterLogin(res.role, res.user);
     } catch (err) {
-      setError(err.message || 'OTP verify nahi hua.');
+      setError(err.message || 'OTP could not be verified.');
     } finally {
       setLoading(false);
     }
@@ -229,7 +229,7 @@ export default function Login() {
       afterLogin(res.role, res.user);
     } catch (err) {
       if (err.code === 'PENDING_APPROVAL') setInfo(err.message); // not an error: request is with the admin
-      else setError(err.message || 'Google login fail hua.');
+      else setError(err.message || 'Google login failed.');
     } finally {
       setLoading(false);
     }
@@ -342,8 +342,8 @@ export default function Login() {
                 </button>
               )}
               <p className="hint">
-                Staff: Google se wahi email chalega jo account mein saved hai (company mail @chfpl.com bhi).
-                Customer: naye customer loan apply kar sakte hain; purane customer ko admin approval ke baad access milega.
+                Staff: with Google, only the email saved in the account will work (company mail @chfpl.com too).
+                Customer: new customers can apply for a loan; existing customers will get access after admin approval.
               </p>
             </form>
           ) : (
@@ -413,7 +413,7 @@ export default function Login() {
               )}
 
               <p className="hint">
-                Sirf woh mobile number ya Gmail kaam karega jo aapki loan application mein register hai.
+                Only the mobile number or Gmail registered in your loan application will work.
               </p>
             </div>
           )}

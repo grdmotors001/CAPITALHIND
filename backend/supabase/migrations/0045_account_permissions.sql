@@ -1,5 +1,5 @@
--- Account wise permissions. Sirf "band" (denied) permissions save hoti hain;
--- row na ho to account ke paas pehle jaisa full access rehta hai.
+-- Account-wise permissions. Only "denied" permissions are saved;
+-- if there is no row, the account keeps full access as before.
 create table if not exists public.account_permissions (
   account_type text not null check (account_type in ('user','staff')),
   account_id text not null,

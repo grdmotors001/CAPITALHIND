@@ -76,7 +76,7 @@ export default function KycDocuments({ loanId, title, loadDocs, uploadDoc, class
 
   async function upload(e) {
     e.preventDefault();
-    if (!file) { setError('Pehle file chunein.'); return; }
+    if (!file) { setError('Please choose a file first.'); return; }
     setUploading(true);
     setError('');
     setInfo('');
@@ -84,7 +84,7 @@ export default function KycDocuments({ loanId, title, loadDocs, uploadDoc, class
       await uploadDoc(loanId, file, { docType: 'fe_supporting', remarks: note });
       setFile(null);
       setNote('');
-      setInfo('Document upload ho gaya.');
+      setInfo('Document uploaded.');
       await refresh();
     } catch (err) {
       setError(err.message || 'Upload failed');
@@ -106,7 +106,7 @@ export default function KycDocuments({ loanId, title, loadDocs, uploadDoc, class
             {loading && <div className="empty-cell">Loading documents…</div>}
             {error && <div className="admin-alert error">⚠ {error}</div>}
             {info && !error && <div className="admin-alert success">✓ {info}</div>}
-            {!loading && !error && docs.length === 0 && <div className="empty-cell">Abhi tak koi document upload nahi hua.</div>}
+            {!loading && !error && docs.length === 0 && <div className="empty-cell">No document has been uploaded yet.</div>}
 
             {SECTIONS.map((sec) => {
               const list = docs.filter(sec.match);

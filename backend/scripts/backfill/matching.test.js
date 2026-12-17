@@ -6,24 +6,24 @@ const app = (id, no) => ({ id, application_no: no });
 const rec = (o) => ({ src_table: 't', src_id: o.key, applications: [], ...o });
 
 const data = [
-  // Aslam: pehle Guarantor (Aligarh), baad me Borrower (Delhi, naya mobile) -> ek insaan, 2 KYC
+  // Aslam: first Guarantor (Aligarh), later Borrower (Delhi, new mobile) -> one person, 2 KYC
   rec({ key: 'G:1', role: 'G', name: 'ASLAM KHAN', pan: 'CCCCC3333C', aadhaar: '333333333333', mobile: '9811111111', address: 'Aligarh', applications: [app(1, 'CHFD10004')] }),
   rec({ key: 'B:9', role: 'B', name: 'Mohd Aslam Khan', pan: 'ccccc3333c', aadhaar: '333333333333', mobile: '9822222222', address: 'Delhi', applications: [app(2, 'CHFD16200')] }),
-  // Ramesh, Sunita: alag log
+  // Ramesh, Sunita: different people
   rec({ key: 'B:1', role: 'B', name: 'RAMESH', pan: 'AAAAA1111A', aadhaar: '111111111111', mobile: '9700000001', address: 'Noida', applications: [app(1, 'CHFD10004')] }),
   rec({ key: 'C:1', role: 'C', name: 'SUNITA', pan: 'BBBBB2222B', aadhaar: '222222222222', mobile: '9700000002', address: 'Noida', applications: [app(1, 'CHFD10004')] }),
-  // Conflict: same PAN, alag Aadhaar
+  // Conflict: same PAN, different Aadhaar
   rec({ key: 'B:20', role: 'B', name: 'VIKAS', pan: 'DDDDD4444D', aadhaar: '444444444441', applications: [app(3, 'X3')] }),
   rec({ key: 'G:20', role: 'G', name: 'VIKAS', pan: 'DDDDD4444D', aadhaar: '444444444442', applications: [app(4, 'X4')] }),
-  // Same PAN, bilkul alag naam
+  // Same PAN, completely different name
   rec({ key: 'B:30', role: 'B', name: 'SURESH GUPTA', pan: 'EEEEE5555E', applications: [app(5, 'X5')] }),
   rec({ key: 'G:30', role: 'G', name: 'FARHAN ALI', pan: 'EEEEE5555E', applications: [app(6, 'X6')] }),
-  // Bina ID, mobile + naam Aslam se milta hai
+  // Without ID, mobile + name matches Aslam
   rec({ key: 'G:40', role: 'G', name: 'ASLAM', mobile: '98 2222 2222', address: 'delhi', applications: [app(7, 'X7')] }),
-  // Sirf last4 (decrypt nahi hua): PAN same, last4 alag -> conflict
+  // Last4 only (not decrypted): same PAN, different last4 -> conflict
   rec({ key: 'B:50', role: 'B', name: 'NEHA', pan: 'FFFFF6666F', aadhaar_masked: 'XXXX XXXX 1111', applications: [app(8, 'X8')] }),
   rec({ key: 'C:50', role: 'C', name: 'NEHA', pan: 'FFFFF6666F', aadhaar_masked: 'XXXX XXXX 2222', applications: [app(9, 'X9')] }),
-  // Galat PAN
+  // Wrong PAN
   rec({ key: 'B:60', role: 'B', name: 'TEST', pan: 'abc', aadhaar: '666666666666', applications: [app(10, 'X10')] }),
 ];
 

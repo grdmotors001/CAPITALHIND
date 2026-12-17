@@ -58,7 +58,7 @@ export default function AdminDashboard() {
     if (next !== collapsed) toggleCollapsed();
   }
   const path = location.pathname;
-  // Jis module ka View band hai wo menu me nahi dikhega (server bhi block karta hai).
+  // A module whose View is disabled will not appear in the menu (the server blocks it too).
   const [denied, setDenied] = useState([]);
   useEffect(() => { getMyPermissions().then((d) => setDenied(d.denied || [])).catch(() => {}); }, []);
   const moduleOf = { 'loan-applications': 'loan_applications', risk: 'collection_risk' };
@@ -111,7 +111,7 @@ export default function AdminDashboard() {
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} size={18} />
           </button>
           <button type="button" className="sb-hover-btn" onClick={toggleHover} aria-pressed={hoverMode}
-            title={hoverMode ? 'Hover mode band karein' : 'Hover mode: mouse le jaane par sidebar khulega'}>{hoverMode ? '◉' : '○'}{!mini && ' Hover'}</button>
+            title={hoverMode ? 'Turn off hover mode' : 'Hover mode: mouse le jaane par sidebar khulega'}>{hoverMode ? '◉' : '○'}{!mini && ' Hover'}</button>
         </div>
         <div className="sb-scroll">
           <div className="sb-label">Menu</div>

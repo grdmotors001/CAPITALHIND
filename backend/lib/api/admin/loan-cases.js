@@ -2,7 +2,7 @@
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
 import { parsePaging, cleanSearch, customerIdsMatching } from './_paging.js';
-// Header sorting ke liye allowed columns.
+// Allowed columns for header sorting.
 const SORTABLE=new Set(['loan_account_no','vehicle_no','chassis_no','ledger_no','file_no','cheques_qty','hypothecation','do_no','loan_amount_requested','principal_amount','interest_rate','interest_amount','emi_amount','emi_no','tenure_months','application_status','case_received_date','fi_send_date','fi_received_date','fi_status','fi_executive_name','sanction_date','approved_by','approved_at','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date','disbursement_date','disbursed_amount','case_status']);
 export default async function handler(req,res){
  const session=requireAdminAuth(req,res); if(!session)return; const s=getSupabase();
@@ -10,7 +10,7 @@ export default async function handler(req,res){
   if(req.method==='GET'){
    // ?page=1&limit=25&q=text&case_status=active
    // No `page` param => old behaviour (first 500 rows) so nothing else breaks.
-   // ?counts=1 => { counts: { active: 120, theft: 3, ... }, total } (header tabs ke liye; sirf jin status me case hain unka count aata hai)
+   // ?counts=1 => { counts: { active: 120, theft: 3, ... }, total } (for the header tabs; only statuses that have cases are counted)
    if(req.query?.counts){
     const STATUSES=['active','hold','theft','recovery','suit_filed','closed','written_off','settled','termination','vehicle_seized','rejected'];
     const results=await Promise.all(STATUSES.map(async st=>{const {count,error}=await s.from('loan_applications').select('id',{count:'exact',head:true}).not('loan_account_no','is',null).eq('case_status',st);if(error)throw error;return [st,count||0];}));
@@ -52,13 +52,13 @@ export default async function handler(req,res){
    let {data,count,error}=await build(BASE_COLS+',source');
    if(error&&/column|does not exist|schema cache/i.test(error.message||''))({data,count,error}=await build(BASE_COLS));
    if(error){console.error('[admin/loan-cases]',error.message);return sendError(res,500,'Could not load loan cases.');}
-   // loan_application_id unique hai, isliye Supabase repo ko object deta hai (array nahi). UI ke liye array banao.
+   // loan_application_id is unique, so Supabase returns repo as an object (not an array). Make it an array for the UI.
    const list=(data||[]).map(l=>({...l,vehicle_repossessions:[l.vehicle_repossessions].flat().filter(Boolean)}));
    const feIds=[...new Set(list.map(l=>l.vehicle_repossessions[0]?.seized_by_fe_id).filter(Boolean))];
    if(feIds.length){
     const {data:users}=await s.from('users').select('id,full_name,role').in('id',feIds);
     const fe=new Map((users||[]).filter(u=>u.role==='field_executive').map(u=>[u.id,u.full_name]));
-    // FE link na ho (import me admin reh gaya ho) to sheet wala naam.
+    // If no FE is linked (admin remained in the import), use the name from the sheet.
     list.forEach(l=>{const r=l.vehicle_repossessions[0];if(r)r.repo_by=fe.get(r.seized_by_fe_id)||r.repo_fe_name||null;});
    }
    return res.status(200).json({success:true,loans:list,total:count??list.length,page:pg.hasPage?pg.page:1,limit:pg.hasPage?pg.limit:(data||[]).length});
@@ -73,7 +73,7 @@ export default async function handler(req,res){
   if(case_status==='vehicle_seized')update.vehicle_seized_at=new Date().toISOString(); else update.vehicle_seized_at=null;
   if(typeof req.body.cibil_report==='boolean')update.cibil_report=req.body.cibil_report;
   if(ledger_no)update.physical_register_serial_no=String(ledger_no).trim().toUpperCase().replace(/^((DL|UP)-(NEW|OLD)-.+)\/\d+$/,'$1').replace(/^([A-Z]+\/\d+)-\d+$/,'$1');
-  // ---- Extra loan details (sirf wahi fields update hote hain jo body me aayi hon) ----
+  // ---- Extra loan details (only fields present in the body are updated) ----
   const b=req.body||{}, has=(k)=>Object.prototype.hasOwnProperty.call(b,k);
   const TEXT=['hypothecation','do_no','fi_status','fi_executive_name','approved_by','branch','engine_no','loan_remarks','loan_product'];
   const DATES=['case_received_date','fi_send_date','fi_received_date','sanction_date','approval_valid_until','file_received_date','file_check_date','vehicle_registration_date'];
@@ -83,7 +83,7 @@ export default async function handler(req,res){
   for(const k of DATES) if(has(k)){const v=String(b[k]??'').trim();if(v&&!/^\d{4}-\d{2}-\d{2}$/.test(v))return sendError(res,422,`Invalid date: ${k}`);update[k]=v||null;}
   for(const k of NUMS) if(has(k)){const raw=b[k];if(raw===''||raw==null){update[k]=null;continue;}const n=Number(raw);if(!Number.isFinite(n)||n<0)return sendError(res,422,`Invalid number: ${k}`);update[k]=n;}
   for(const [k,allowed] of Object.entries(ENUMS)) if(has(k)){const v=String(b[k]??'').trim();if(v&&!allowed.includes(v))return sendError(res,422,`Invalid ${k}`);update[k]=v||null;}
-  // Jis loan ka EMI schedule ban chuka hai uske loan terms yahan se nahi badal sakte (schedule match nahi rahega).
+  // Loan terms cannot be changed here once the EMI schedule has been created (the schedule would no longer match).
   const TERM_KEYS=['loan_amount_requested','tenure_months','interest_rate','interest_amount','principal_amount','emi_amount','emi_no'];
   const touched=TERM_KEYS.filter(k=>k in update);
   if(touched.length){
@@ -92,14 +92,14 @@ export default async function handler(req,res){
    const changed=touched.filter(k=>Number(cur[k]??NaN)!==Number(update[k]??NaN)&&!(cur[k]==null&&update[k]==null));
    if(changed.length){
     const {count}=await s.from('emi_schedule').select('id',{count:'exact',head:true}).eq('loan_application_id',loan_application_id);
-    if(count>0)return sendError(res,422,'Is loan ka EMI schedule ban chuka hai, isliye loan amount / tenure / interest / EMI yahan se nahi badal sakte.');
+    if(count>0)return sendError(res,422,'The EMI schedule for this loan has already been created, so loan amount / tenure / interest / EMI cannot be changed here.');
    }
   }
-  // ---- Customer mobile / PAN (customer_profiles) — login ke liye ye details chahiye ----
+  // ---- Customer mobile / PAN (customer_profiles) — these details are needed for login ----
   if(has('customer_phone')||has('customer_pan')){
    const cp={};
-   if(has('customer_phone')&&String(b.customer_phone||'').trim()){const ph=String(b.customer_phone??'').replace(/\D/g,'').slice(-10);if(!/^[6-9]\d{9}$/.test(ph))return sendError(res,422,'Valid 10-digit mobile number daalein.');cp.phone=ph;}
-   if(has('customer_pan')){const pn=String(b.customer_pan??'').trim().toUpperCase();if(pn&&!/^[A-Z]{5}\d{4}[A-Z]$/.test(pn))return sendError(res,422,'PAN format galat hai (e.g. ABCDE1234F).');cp.pan=pn||null;}
+   if(has('customer_phone')&&String(b.customer_phone||'').trim()){const ph=String(b.customer_phone??'').replace(/\D/g,'').slice(-10);if(!/^[6-9]\d{9}$/.test(ph))return sendError(res,422,'Please enter a valid 10-digit mobile number.');cp.phone=ph;}
+   if(has('customer_pan')){const pn=String(b.customer_pan??'').trim().toUpperCase();if(pn&&!/^[A-Z]{5}\d{4}[A-Z]$/.test(pn))return sendError(res,422,'Invalid PAN format (e.g. ABCDE1234F).');cp.pan=pn||null;}
    const {data:ln,error:le}=await s.from('loan_applications').select('customer_id').eq('id',loan_application_id).maybeSingle();
    if(le||!ln?.customer_id)return sendError(res,500,'Could not load customer.');
    const {error:ce2}=await s.from('customer_profiles').update(cp).eq('id',ln.customer_id);

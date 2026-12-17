@@ -35,8 +35,8 @@ export default async function handler(req, res) {
         return res.status(200).json({ success: true, rows, summary, labels: BUCKET_LABELS });
       }
 
-      // Har Field Executive ke paas EMI se collect kiya hua kitna cash hai (cashier dashboard wala hi hisaab).
-      // cash_in_hand = FE ki total cash receipts - Head Office ko diya hua (cash_handovers).
+      // How much EMI cash each Field Executive holds (same calculation as the cashier dashboard).
+      // cash_in_hand = FE's total cash receipts - amount given to Head Office (cash_handovers).
       if (view === 'fe-cash') {
         const { data: fes, error: feErr } = await s.from('users')
           .select('id, full_name, phone, is_active').eq('role', 'field_executive').order('full_name');
@@ -72,7 +72,7 @@ export default async function handler(req, res) {
 
         const rows = [...byFe.values()]
           .map((x) => ({ ...x, cash_in_hand: Math.max(0, x.total_collected - x.total_handed_over) }))
-          // jinke paas cash hai wo upar; jinka kabhi collection nahi hua unhe hata do (inactive + zero)
+          // those holding cash go on top; remove those who never collected (inactive + zero)
           .filter((x) => x.total_collected > 0 || x.is_active)
           .sort((a, b) => b.cash_in_hand - a.cash_in_hand || String(a.full_name).localeCompare(String(b.full_name)));
         return res.status(200).json({

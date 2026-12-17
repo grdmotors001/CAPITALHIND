@@ -1,5 +1,5 @@
--- GRD dealer portal se "House photo" aata hai. Naya doc_type: house_photo (party = applicant).
--- Run once in Supabase SQL Editor. Kuch bhi mandatory nahi hai.
+-- "House photo" comes from the GRD dealer portal. New doc_type: house_photo (party = applicant).
+-- Run once in Supabase SQL Editor. Nothing is mandatory.
 
 alter table public.kyc_documents drop constraint if exists kyc_documents_doc_type_check;
 alter table public.kyc_documents

@@ -160,7 +160,7 @@ export default function ManageHP() {
         <div className="admin-card-title"><div><h2>Add HP Record</h2><span>New hypothecation entity</span></div></div>
         <form className="staff-form" onSubmit={handleCreate}>
           <div className="form-grid">
-            <div><label>HP Name</label><input value={form.hp_name} onChange={(e) => updateForm('hp_name', e.target.value)} required autoComplete="off" list="grd-financers" placeholder="GRD financer chunein ya naya likhein" /><datalist id="grd-financers">{grdNames.map((n) => <option key={n} value={n} />)}</datalist></div>
+            <div><label>HP Name</label><input value={form.hp_name} onChange={(e) => updateForm('hp_name', e.target.value)} required autoComplete="off" list="grd-financers" placeholder="Choose a GRD financer or type a new one" /><datalist id="grd-financers">{grdNames.map((n) => <option key={n} value={n} />)}</datalist></div>
             <div><label>HP Code <span>(optional)</span></label><input value={form.hp_code} onChange={(e) => updateForm('hp_code', e.target.value)} placeholder="CHFPL-HP-02" /></div>
             <div><label>City <span>(optional)</span></label><input value={form.city} onChange={(e) => updateForm('city', e.target.value)} /></div>
             <div><label>State <span>(optional)</span></label><input value={form.state} onChange={(e) => updateForm('state', e.target.value)} /></div>

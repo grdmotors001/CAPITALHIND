@@ -1,4 +1,4 @@
-// Database value -> screen par naam. Purani values (active, suit_filed...) waise hi rehti hain.
+// Database value -> name on screen. Old values (active, suit_filed...) stay as they are.
 export const CASE_STATUS = [
   ['active', 'Running'], ['hold', 'Hold'], ['theft', 'Theft'], ['recovery', 'Recovery'], ['suit_filed', 'Legal'],
   ['closed', 'Closed'], ['written_off', 'Write Off'], ['settled', 'Settled'], ['termination', 'Termination'],

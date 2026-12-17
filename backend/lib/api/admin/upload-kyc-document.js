@@ -2,7 +2,7 @@
 //   loan_application_id (required)
 //   doc_type            (required)  see DOC_SLOTS in _lib/kycDocs.js
 //   party               optional: applicant | co_borrower | guarantor | fe | vehicle
-//   customer_id         optional (loan se nikal liya jata hai)
+//   customer_id         optional (derived from the loan)
 //   remarks             optional
 //   file                JPG / PNG / PDF
 import formidable from 'formidable';

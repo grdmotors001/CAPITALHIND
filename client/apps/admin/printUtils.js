@@ -32,7 +32,7 @@ export function printLoanDetail(loan, loanReceipts = [], ledgerExtras = {}){
   const cb=loan.co_borrower||{};
   const dealer=loan.dealer||{};
   const vehicle=loan.vehicle||{};
-  // Co-borrower / guarantor ka data na ho to uska card print me aata hi nahi.
+  // If there is no co-borrower / guarantor data, their card does not appear in the print at all.
   const has=(o,keys)=>!!o&&keys.some(k=>String(o[k]??'').trim()!=='');
   const showCb=has(cb,['full_name','phone','address']);
   const showG1=has(g1,['full_name','phone','address']);

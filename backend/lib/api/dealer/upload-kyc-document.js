@@ -1,7 +1,7 @@
 // POST /api/dealer/upload-kyc-document  (multipart/form-data)
 //   loan_application_id  (required)
 //   customer_id           (required)
-//   doc_type               (required — see DOC_SLOTS in _lib/kycDocs.js; invoice/insurance/hsrp/disclaimer/rc_photo bhi)
+//   doc_type               (required — see DOC_SLOTS in _lib/kycDocs.js; invoice/insurance/hsrp/disclaimer/rc_photo too)
 //   party                  optional: applicant | co_borrower | guarantor | vehicle
 //   file                    (the uploaded file, required)
 //

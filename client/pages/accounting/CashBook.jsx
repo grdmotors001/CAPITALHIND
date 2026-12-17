@@ -3,7 +3,7 @@ import { getCashBook } from '../../apps/admin/api';
 
 // Cash Book — Head Office me FE se aaya cash.
 // FE row par click: us FE ke handovers, aur har handover ki receipts (receipt no, amount, vehicle no).
-// Date filter handover date par chalta hai.
+// The date filter works on the handover date.
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmt = (v) => {
@@ -47,7 +47,7 @@ export default function CashBook() {
         <div>
           <div className="admin-eyebrow">ACCOUNTING</div>
           <h1>Cash Book</h1>
-          <p>Head Office me Field Executives se aaya cash — FE-wise, receipt detail ke saath.</p>
+          <p>Cash received at Head Office from Field Executives — FE-wise, with receipt details.</p>
         </div>
         <button className="admin-btn" onClick={load} disabled={loading}>↻ Refresh</button>
       </div>
@@ -70,12 +70,12 @@ export default function CashBook() {
       <section className="cashier-kpis">
         <div><span>Cash received at Head Office</span><strong>{money(data?.total_received)}</strong></div>
         <div><span>Handovers / Receipts</span><strong>{data?.handover_count ?? 0} / {data?.receipt_count ?? 0}</strong></div>
-        <div><span>Abhi FEs ke paas (all-time)</span><strong>{money(data?.total_in_hand_with_fe)}</strong></div>
+        <div><span>Currently with FEs (all-time)</span><strong>{money(data?.total_in_hand_with_fe)}</strong></div>
       </section>
 
       <section className="admin-card staff-list-card">
         <div className="admin-card-title">
-          <div><h2>FE-wise Cash Received</h2><span>{fmt(data?.range?.from || from)} – {fmt(data?.range?.to || to)} · FE par click karke detail dekhein</span></div>
+          <div><h2>FE-wise Cash Received</h2><span>{fmt(data?.range?.from || from)} – {fmt(data?.range?.to || to)} · Click an FE to see the details</span></div>
         </div>
         <div className="admin-table-wrap">
           <table className="admin-table">
@@ -86,7 +86,7 @@ export default function CashBook() {
               {loading ? (
                 <tr><td colSpan="6" className="empty-cell">Loading…</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan="6" className="empty-cell">Is period me koi cash handover nahi hua.</td></tr>
+                <tr><td colSpan="6" className="empty-cell">No cash handover in this period.</td></tr>
               ) : rows.map((fe) => (
                 <Fragment key={fe.fe_id}>
                   <tr style={{ cursor: 'pointer' }} onClick={() => toggle(fe.fe_id)}>
@@ -110,7 +110,7 @@ export default function CashBook() {
                               {h.remarks && <span className="muted" style={{ fontWeight: 400 }}>“{h.remarks}”</span>}
                             </div>
                             {h.receipts.length === 0 ? (
-                              <div className="muted">Purana handover — receipt-wise detail available nahi hai.</div>
+                              <div className="muted">Old handover — receipt-wise detail is not available.</div>
                             ) : (
                               <table className="admin-table">
                                 <thead><tr><th>Receipt no</th><th>Date</th><th>Vehicle no</th><th>Customer</th><th>Amount</th></tr></thead>

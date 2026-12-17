@@ -17,7 +17,7 @@ function rowState(e, today) {
 export default function CustomerLoanSchedule() {
   const [loans, setLoans] = useState([]), [sel, setSel] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState('');
   useEffect(() => {
-    apiGet('/api/customer', 'loan-schedule').then((d) => { setLoans(d.loans || []); setSel((d.loans || [])[0]?.id ?? null); }).catch((e) => setError(e.message || 'Schedule load nahi hua.')).finally(() => setLoading(false));
+    apiGet('/api/customer', 'loan-schedule').then((d) => { setLoans(d.loans || []); setSel((d.loans || [])[0]?.id ?? null); }).catch((e) => setError(e.message || 'Could not load the schedule.')).finally(() => setLoading(false));
   }, []);
   const loan = loans.find((l) => l.id === sel);
   const today = todayIst();
@@ -53,7 +53,7 @@ export default function CustomerLoanSchedule() {
                   <td><span className="customer-status" style={{ background: r.st.bg, color: r.st.color }}>{r.st.text}</span></td>
                 </tr>
               ))}
-              {!loading && !rows.length && <tr><td colSpan="6" className="customer-empty">{loan ? 'Is loan ka EMI schedule abhi bana nahi hai.' : 'Koi loan nahi mila.'}</td></tr>}
+              {!loading && !rows.length && <tr><td colSpan="6" className="customer-empty">{loan ? 'The EMI schedule for this loan has not been created yet.' : 'No loan found.'}</td></tr>}
             </tbody>
           </table>
         </div>

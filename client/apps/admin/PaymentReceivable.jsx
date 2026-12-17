@@ -12,7 +12,7 @@ export default function PaymentReceivable(){
     return (data?.loans||[]).filter(x=>[x.loan_account_no,x.application_no,x.customer_name,x.customer_phone,x.dealer_name].some(v=>String(v||'').toLowerCase().includes(term)));
   },[data,q]);
   return <div className="admin-page">
-    <div className="admin-page-head"><div><div className="admin-eyebrow">COLLECTION</div><h1>Payment Receivable</h1><p>EMI schedule ke basis par total outstanding, overdue aur aaj ka due.</p></div><button className="admin-btn" onClick={load} disabled={loading}>↻ Refresh</button></div>
+    <div className="admin-page-head"><div><div className="admin-eyebrow">COLLECTION</div><h1>Payment Receivable</h1><p>Total outstanding, overdue and today's due based on the EMI schedule.</p></div><button className="admin-btn" onClick={load} disabled={loading}>↻ Refresh</button></div>
     {error&&<div className="admin-alert error">⚠ {error}</div>}
     <div className="dealer-kpis" style={{marginBottom:16}}>
       <div className="dealer-kpi"><span>Total Outstanding</span><strong>{loading?'—':money(data?.totals?.outstanding)}</strong><small>All active EMI balances</small></div>

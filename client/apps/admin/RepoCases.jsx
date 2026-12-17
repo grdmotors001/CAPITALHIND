@@ -73,7 +73,7 @@ export default function RepoCases(){
      });
      const d=await r.json().catch(()=>({}));
      if(!r.ok||!d.success)throw new Error(d.error||'Could not update Repo');
-     if(d.webhook&&d.webhook.ok===false)setError('Repo CHFPL me update ho gaya, lekin GRD sync fail hua: '+(d.webhook.error||'unknown error'));
+     if(d.webhook&&d.webhook.ok===false)setError('Repo was updated in CHFPL, but GRD sync failed: '+(d.webhook.error||'unknown error'));
 
      setRows(x=>x.map(row=>{
        if(row.id!==id)return row;
@@ -158,7 +158,7 @@ export default function RepoCases(){
         {(!isAvailable||isFactory)&&<option value="factory" disabled={isAvailable}>GRD Factory</option>}
         {dealers.map(d=><option key={d.id} value={d.id}>{d.dealer_name||'Unnamed Dealer'}</option>)}
       </select>
-      {isFactory&&statusOf(r)==='SEIZED'&&<div className="muted" style={{marginTop:4,fontSize:10}}>Factory par vehicle HOLD rahega. Available karne se pehle showroom/dealer select karein.</div>}
+      {isFactory&&statusOf(r)==='SEIZED'&&<div className="muted" style={{marginTop:4,fontSize:10}}>The vehicle will stay on HOLD at the Factory. Select a showroom/dealer before making it Available.</div>}
     </>;
   }},
   {key:'remarks',label:'Remarks',defaultHidden:true,render:r=><span style={{whiteSpace:'normal',display:'block',minWidth:260}}>{r.remarks||'—'}</span>},

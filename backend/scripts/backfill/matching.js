@@ -1,5 +1,5 @@
-// Backfill matching: purane teeno tables ke records ko "unique insaan" clusters me todta hai.
-// Ye file pure logic hai (database ya Excel se koi lena-dena nahi), isliye test ho sakti hai.
+// Backfill matching: splits records of the three old tables into "unique person" clusters.
+// This file is pure logic (no database or Excel involved), so it can be tested.
 
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const TITLES = new Set(['MR', 'MRS', 'MS', 'MISS', 'SHRI', 'SMT', 'SRI', 'SHREE', 'DR', 'MD', 'MOHD', 'MOHAMMAD', 'MOHAMMED']);
@@ -16,7 +16,7 @@ export function nameTokens(v) {
   );
 }
 
-// 0..1. Naam khali ho to 1 (flag nahi karte). Initials wali naam ("R KUMAR") ko bhi bardasht karta hai.
+// 0..1. If the name is empty, 1 (not flagged). Also tolerates initials-style names ("R KUMAR").
 export function nameOverlap(a, b) {
   const A = nameTokens(a);
   const B = nameTokens(b);
@@ -27,7 +27,7 @@ export function nameOverlap(a, b) {
 }
 
 /**
- * raw: { key, role: 'B'|'C'|'G', src_table, src_id, name, pan, aadhaar (poora, decrypt hua, ya null),
+ * raw: { key, role: 'B'|'C'|'G', src_table, src_id, name, pan, aadhaar (full, decrypted, or null),
  *        aadhaar_masked, mobile, address, pincode, dob, applications: [{id, application_no}] }
  */
 export function prepare(raw) {
@@ -66,7 +66,7 @@ export function buildReport(rawRecords) {
   const recs = rawRecords.map(prepare);
   const uf = new UF(recs.length);
 
-  // PAN ya (poora) Aadhaar same => same cluster
+  // same PAN or same (full) Aadhaar => same cluster
   const byPan = new Map();
   const byAad = new Map();
   recs.forEach((r, i) => {
@@ -91,8 +91,8 @@ export function buildReport(rawRecords) {
     const reasons = [];
     let status = members.length === 1 ? 'SINGLE' : 'AUTO_MERGE';
 
-    if (pans.size > 1) reasons.push(`Ek se zyada PAN: ${[...pans].join(', ')}`);
-    if (aads.size > 1 || last4s.size > 1) reasons.push(`Ek se zyada Aadhaar (last 4): ${[...last4s].join(', ')}`);
+    if (pans.size > 1) reasons.push(`More than one PAN: ${[...pans].join(', ')}`);
+    if (aads.size > 1 || last4s.size > 1) reasons.push(`More than one Aadhaar (last 4): ${[...last4s].join(', ')}`);
     if (reasons.length) status = 'CONFLICT';
 
     const topName = mode(members.map((m) => m.name));
@@ -100,12 +100,12 @@ export function buildReport(rawRecords) {
       const odd = members.filter((m) => nameOverlap(topName, m.name) < 0.5);
       if (odd.length) {
         status = 'REVIEW_NAME';
-        reasons.push(`Naam match nahi: ${topName} vs ${odd.map((o) => o.name).join(', ')}`);
+        reasons.push(`Name mismatch: ${topName} vs ${odd.map((o) => o.name).join(', ')}`);
       }
     }
 
     const roles = {};
-    const links = new Map(); // application_id|role => 1  (ye hi future application_parties rows hain)
+    const links = new Map(); // application_id|role => 1  (these will be the future application_parties rows)
     members.forEach((m) => {
       m.applications.forEach((a) => links.set(`${a.id}|${m.role}`, a.application_no));
       roles[m.role] = (roles[m.role] || 0) + 1;
@@ -129,7 +129,7 @@ export function buildReport(rawRecords) {
   clusters.sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
   clusters.forEach((c, i) => { c.id = `C${String(i + 1).padStart(5, '0')}`; });
 
-  // Bina PAN/Aadhaar wale: sirf suggestion (mobile + naam), auto-merge kabhi nahi
+  // Without PAN/Aadhaar: suggestion only (mobile + name), never auto-merge
   const mobIdx = new Map();
   clusters.filter((c) => c.status !== 'CONFLICT').forEach((c) => c.records.forEach((r) => {
     if (r.mobile10.length === 10) {
@@ -154,7 +154,7 @@ export function buildReport(rawRecords) {
   noId.forEach((r) => r.applications.forEach((a) => allLinks.add(`${r.key}|${a.id}|${r.role}`)));
 
   const count = (s) => clusters.filter((c) => c.status === s).length;
-  const clean = clusters.filter((c) => ['AUTO_MERGE', 'SINGLE'].includes(c.status)); // confirm hue log
+  const clean = clusters.filter((c) => ['AUTO_MERGE', 'SINGLE'].includes(c.status)); // confirmed people
   const summary = {
     total_records: recs.length,
     records_by_source: recs.reduce((o, r) => ({ ...o, [r.src_table]: (o[r.src_table] || 0) + 1 }), {}),

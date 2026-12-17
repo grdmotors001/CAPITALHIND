@@ -53,8 +53,8 @@ export default function StepReview({ formData }) {
       </div>
 
       <p className="step-note">
-        Submit karne par application_no generate hoga aur status "submitted" ho jayega
-        (loan_applications.application_status). FI aur approval flow uske baad start hoga.
+        On submit, an application_no will be generated and the status will become "submitted"
+        (loan_applications.application_status). The FI and approval flow will start after that.
       </p>
     </div>
   );

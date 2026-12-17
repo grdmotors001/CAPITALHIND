@@ -1,4 +1,4 @@
-// Supabase ek request me max 1000 rows deta hai; ye saare pages padh leta hai.
+// Supabase returns at most 1000 rows per request; this reads all the pages.
 export async function fetchAllRows(build, size = 1000) {
   const rows = [];
   for (let from = 0; ; from += size) {
@@ -9,7 +9,7 @@ export async function fetchAllRows(build, size = 1000) {
   }
 }
 
-// Lambi .in() list URL limit todti hai, isliye tukdon me.
+// A long .in() list exceeds the URL limit, so it is done in chunks.
 export async function fetchByIds(ids, build, size = 200) {
   const rows = [];
   for (let i = 0; i < ids.length; i += size) {

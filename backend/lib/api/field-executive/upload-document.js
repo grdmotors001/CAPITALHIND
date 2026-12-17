@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   if (!loanId) return sendError(res, 422, 'loan_application_id is required');
   const check = resolveUpload('field_executive', docType, first(fields.party));
   if (check.error) return sendError(res, 422, check.error);
-  // FE post-approval papers (invoice/insurance/HSRP/RC...) nahi daalta, sirf repo photo.
+  // FE does not upload post-approval papers (invoice/insurance/HSRP/RC...), only the repo photo.
   if (check.party === 'vehicle' && docType !== 'repo_photo') return sendError(res, 422, 'You cannot upload this kind of document');
   if (!file) return sendError(res, 422, 'File upload failed or missing');
   if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) return sendError(res, 422, 'Only JPG, PNG, or PDF files are allowed');

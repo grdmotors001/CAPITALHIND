@@ -78,7 +78,7 @@ function createDemoData() {
 
 function validateCustomer(c) {
   const errors = {};
-  if (!c.full_name) errors.full_name = 'Naam bharein';
+  if (!c.full_name) errors.full_name = 'Enter the name';
   if (!c.phone || !/^\d{10}$/.test(c.phone)) errors.phone = '10-digit phone number bharein';
   if (!c.dob) errors.dob = 'Date of birth bharein';
   if (!c.pan || !/^[A-Z]{5}\d{4}[A-Z]$/.test(c.pan)) errors.pan = 'Valid PAN bharein (ABCDE1234F)';
@@ -90,14 +90,14 @@ function validateCustomer(c) {
 
 function validateVehicleLoan(v) {
   const errors = {};
-  if (!v.vehicle_model_id) errors.vehicle_model_id = 'Vehicle model select karein';
+  if (!v.vehicle_model_id) errors.vehicle_model_id = 'Select a vehicle model';
   if (!v.vehicle_price || Number(v.vehicle_price) <= 0) errors.vehicle_price = 'Vehicle price bharein';
   if (v.down_payment === undefined || v.down_payment === '' || Number(v.down_payment) < 0)
     errors.down_payment = 'Down payment bharein';
   if (Number(v.down_payment) >= Number(v.vehicle_price)) {
-    errors.down_payment = 'Down payment, vehicle price se kam hona chahiye';
+    errors.down_payment = 'Down payment must be less than the vehicle price';
   }
-  if (!v.tenure_months) errors.tenure_months = 'Tenure select karein';
+  if (!v.tenure_months) errors.tenure_months = 'Select a tenure';
     return errors;
 }
 
@@ -115,7 +115,7 @@ function validateGuarantors(list) {
   const errors = {};
   const guarantors = list && list.length ? list : [{}];
   guarantors.forEach((g, idx) => {
-    if (!g.full_name) errors[`guarantor_${idx}_full_name`] = 'Naam bharein';
+    if (!g.full_name) errors[`guarantor_${idx}_full_name`] = 'Enter the name';
     if (!g.phone || !/^\d{10}$/.test(g.phone)) errors[`guarantor_${idx}_phone`] = '10-digit phone number bharein';
   });
   return errors;
@@ -204,7 +204,7 @@ export default function LoanApplicationForm() {
           <div className="success-card">
             <h3>Application submitted</h3>
             <p>Application number: <strong>{submitted.applicationNo}</strong></p>
-            <p className="step-note">Status: submitted. FI process ab shuru hoga.</p>
+            <p className="step-note">Status: submitted. The FI process will start now.</p>
             <button className="primary-button" onClick={() => navigate('/app/dealer')}>
               Back to dashboard
             </button>

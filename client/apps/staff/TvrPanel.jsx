@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listStaffTvr, submitStaffTvr } from './api';
 
-// TVR queue — koi bhi Staff Positive / Negative kar sakta hai (assign nahi hota).
-// Kisne kiya, kab, aur remark save hota hai.
+// TVR queue — any Staff member can mark Positive / Negative (no assignment).
+// Who did it, when, and the remark are saved.
 const inr = (v) => (v == null || v === '' ? '—' : '₹' + Number(v).toLocaleString('en-IN'));
 const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const tvrLabel = (s) => (s === 'verified' ? 'Positive' : s === 'failed' ? 'Negative' : 'Pending');
@@ -42,8 +42,8 @@ export default function TvrPanel() {
 
   async function decide(a, decision) {
     const note = String(remarks[a.id] || '').trim();
-    if (!note) { setError('Remark likhna zaroori hai.'); setMessage(''); return; }
-    if (!window.confirm(`${a.application_no}: TVR ${decision === 'positive' ? 'POSITIVE' : 'NEGATIVE'} save karein?`)) return;
+    if (!note) { setError('A remark is required.'); setMessage(''); return; }
+    if (!window.confirm(`${a.application_no}: Save TVR ${decision === 'positive' ? 'POSITIVE' : 'NEGATIVE'}?`)) return;
     setBusy(a.id); setError(''); setMessage('');
     try {
       const d = await submitStaffTvr({ loan_application_id: a.id, decision, remarks: note });
@@ -61,7 +61,7 @@ export default function TvrPanel() {
     <section className="cashier-card">
       <div className="cashier-card-head">
         <h2>TVR <span className="muted">({rows.length} pending)</span></h2>
-        <p>FI ho chuki applications. Customer se verify karke Positive / Negative dabayein aur remark likhein — aapka naam save hoga.</p>
+        <p>Applications whose FI is done. Verify with the customer, press Positive / Negative and write a remark — your name will be saved.</p>
       </div>
       <div style={{ padding: 22 }}>
         {message && <div className="admin-alert success">✓ {message}</div>}
@@ -75,7 +75,7 @@ export default function TvrPanel() {
             <thead><tr><th>Application</th><th>Customer</th><th>Dealer / Vehicle</th><th>FI</th><th>TVR</th><th>Action</th></tr></thead>
             <tbody>
               {loading ? <tr><td colSpan="6" className="empty-cell">Loading…</td></tr>
-                : shown.length === 0 ? <tr><td colSpan="6" className="empty-cell">Koi TVR pending nahi hai.</td></tr>
+                : shown.length === 0 ? <tr><td colSpan="6" className="empty-cell">No TVR is pending.</td></tr>
                 : shown.map((a) => (
                   <tr key={a.id}>
                     <td><strong>{a.application_no}</strong><div className="muted">{inr(a.loan_amount_requested)}{a.tenure_months ? ` · ${a.tenure_months} mo` : ''}</div></td>

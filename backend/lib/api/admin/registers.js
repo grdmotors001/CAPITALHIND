@@ -1,4 +1,4 @@
-// GET  /api/admin/registers  — registers + bhare hue pages
+// GET  /api/admin/registers  — registers + filled pages
 // POST /api/admin/registers  — { register_no, state, register_type, total_pages, used_upto? }
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError } from '../_lib/auth.js';
@@ -13,15 +13,15 @@ export default async function handler(req, res) {
       const { state, register_type } = req.body || {};
       const total = Number(req.body?.total_pages);
       const used = Number(req.body?.used_upto || 0);
-      if (!no || no.length > 30) return sendError(res, 422, 'Register No. likhein.');
-      if (!['Delhi', 'UP'].includes(state) || !['new', 'old'].includes(register_type)) return sendError(res, 422, 'State aur New/Old select karein.');
-      if (!Number.isInteger(total) || total < 1 || total > 5000) return sendError(res, 422, 'Total pages 1 se 5000 ke beech likhein.');
-      if (!Number.isInteger(used) || used < 0 || used > total) return sendError(res, 422, 'Pehle se bhare pages total se zyada nahi ho sakte.');
-      // 'ER/154' jaisa likha ho to wahi register ka naam rahega.
+      if (!no || no.length > 30) return sendError(res, 422, 'Please enter the Register No.');
+      if (!['Delhi', 'UP'].includes(state) || !['new', 'old'].includes(register_type)) return sendError(res, 422, 'Please select State and New/Old.');
+      if (!Number.isInteger(total) || total < 1 || total > 5000) return sendError(res, 422, 'Please enter total pages between 1 and 5000.');
+      if (!Number.isInteger(used) || used < 0 || used > total) return sendError(res, 422, 'Already-filled pages cannot exceed the total.');
+      // If written like 'ER/154', that stays as the register name.
       const code = no.includes('/') ? no : `${state === 'Delhi' ? 'DL' : 'UP'}-${register_type.toUpperCase()}-${no}`;
       const { error } = await s.from('loan_registers').insert({ register_no: no, state, register_type, total_pages: total, used_upto: used, code });
-      if (error) return sendError(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? `Register ${code} pehle se hai.` : 'Register save nahi hua.');
-      return res.status(200).json({ success: true, message: `Register ${code} ban gaya.` });
+      if (error) return sendError(res, error.code === '23505' ? 409 : 500, error.code === '23505' ? `Register ${code} already exists.` : 'Could not save register.');
+      return res.status(200).json({ success: true, message: `Register ${code} created.` });
     }
     const { data: registers, error } = await s.from('loan_registers').select('*').order('code');
     if (error) throw error;
@@ -36,6 +36,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ success: true, registers: registers.map((r) => ({ ...r, taken: usedPages[r.id] || [] })) });
   } catch (e) {
     console.error('[admin/registers]', e.message || e);
-    return sendError(res, 500, 'Registers load nahi hue. (Migration 0047 run hui hai?)');
+    return sendError(res, 500, 'Could not load registers. (Has migration 0047 been run?)');
   }
 }

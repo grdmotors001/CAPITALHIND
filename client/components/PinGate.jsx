@@ -23,7 +23,7 @@ export default function PinGate({ identity, onDone, onCancel }) {
     e.preventDefault();
     setError('');
     if (pin.length !== 4) {
-      setError('4-digit PIN daalein.');
+      setError('Enter a 4-digit PIN.');
       return;
     }
     setBusy(true);
@@ -37,21 +37,21 @@ export default function PinGate({ identity, onDone, onCancel }) {
     setAttempts(next);
     setPinValue('');
     if (next >= MAX_ATTEMPTS) {
-      onCancel('Bahut zyada galat PIN. Dobara login karein.');
+      onCancel('Too many wrong PINs. Please log in again.');
       return;
     }
-    setError(`Galat PIN. ${MAX_ATTEMPTS - next} attempt baaki.`);
+    setError(`Wrong PIN. ${MAX_ATTEMPTS - next} attempts left.`);
   }
 
   async function handleCreate(e) {
     e.preventDefault();
     setError('');
     if (pin.length !== 4) {
-      setError('PIN 4 digits ka hona chahiye.');
+      setError('PIN must be 4 digits.');
       return;
     }
     if (pin !== confirm) {
-      setError('Dono PIN match nahi kar rahe.');
+      setError('The two PINs do not match.');
       return;
     }
     setBusy(true);
@@ -59,7 +59,7 @@ export default function PinGate({ identity, onDone, onCancel }) {
       await setPin(identity, pin);
       onDone();
     } catch {
-      setError('PIN save nahi ho paya. Skip karke aage badhein.');
+      setError('Could not save PIN. Skip and continue.');
     } finally {
       setBusy(false);
     }
@@ -78,7 +78,7 @@ export default function PinGate({ identity, onDone, onCancel }) {
     return (
       <form onSubmit={handleVerify}>
         <h2 className="pin-title">Enter your PIN</h2>
-        <p className="pin-sub">Aage badhne ke liye apna 4-digit PIN daalein.</p>
+        <p className="pin-sub">Enter your 4-digit PIN to continue.</p>
         {error && <p className="error-text">{error}</p>}
         <label htmlFor="pin-input">PIN</label>
         <div className="login-field">
@@ -108,7 +108,7 @@ export default function PinGate({ identity, onDone, onCancel }) {
   return (
     <form onSubmit={handleCreate}>
       <h2 className="pin-title">Create PIN</h2>
-      <p className="pin-sub">Is device par login ke baad 4-digit PIN lagega. Chahein to skip kar sakte hain.</p>
+      <p className="pin-sub">After login on this device a 4-digit PIN will be required. You can skip it if you want.</p>
       {error && <p className="error-text">{error}</p>}
       <label htmlFor="pin-new">New PIN</label>
       <div className="login-field">

@@ -6,11 +6,11 @@ export default function AdminHeader() {
   const { pathname } = useLocation();
   const { section } = resolvePage(pathname);
   const repoCounts = useRepoCounts();
-  // Loan Application: page apne status tabs (NEW CASE, AT DO…) yahan upar lagata hai.
+  // Loan Application: the page places its status tabs (NEW CASE, AT DO…) here at the top.
   if (section?.key === 'loan-applications') {
     return pathname.endsWith('/loan-applications') ? <header className="admin-header"><div id="loan-app-header-tabs" /></header> : null;
   }
-  // Loans: header me Loan Cases ke status tabs (page khud portal se lagata hai).
+  // Loans: Loan Cases status tabs in the header (the page attaches them itself via a portal).
   if (section?.key === 'loans') {
     return pathname.endsWith('/loan-cases') ? <header className="admin-header"><div id="loan-cases-header-tabs" /></header> : null;
   }

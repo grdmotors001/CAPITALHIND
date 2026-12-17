@@ -66,8 +66,8 @@ export default async function handler(req,res){
         const dealerCheck=await s.from('dealer_master').select('dealer_code').eq('id',effectiveDealerId).maybeSingle();
         if(String(dealerCheck.data?.dealer_code||'').trim().toUpperCase()==='GRD-FACTORY'){
           return sendError(res,409,Object.prototype.hasOwnProperty.call(patch,'parked_dealer_id')
-            ? 'Available for Sale gaadi GRD Factory par park nahi ho sakti. Factory sirf HOLD gaadi ke liye hai; pehle status HOLD karein.'
-            : 'Factory par parked vehicle Available for Sale nahi ho sakti. Pehle showroom/dealer select karein.');
+            ? 'A vehicle that is Available for Sale cannot be parked at the GRD Factory. The Factory is only for HOLD vehicles; set the status to HOLD first.'
+            : 'A vehicle parked at the Factory cannot be Available for Sale. Please select a showroom/dealer first.');
         }
       }
 

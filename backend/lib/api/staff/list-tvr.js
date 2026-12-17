@@ -1,6 +1,6 @@
 // GET /api/staff/list-tvr
-// TVR queue: FI ho chuki applications jinka TVR abhi positive nahi hua (+ purane hold/failed cases).
-// Koi bhi Staff dekh sakta hai — assignment nahi hoti. Staff-only (JWT).
+// TVR queue: applications whose FI is done but TVR is not yet positive (+ old hold/failed cases).
+// Any Staff member can view — there is no assignment. Staff-only (JWT).
 import { getSupabase } from '../_lib/supabase.js';
 import { requireStaffAuth, sendError, methodGuard } from '../_lib/auth.js';
 

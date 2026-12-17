@@ -147,7 +147,7 @@ export function requireCashierAuth(req, res) {
   } catch { sendError(res, 401, 'Session expired. Please login again.'); return null; }
 }
 
-// Staff panel (staff_accounts, role 'staff') — TVR karne ke liye.
+// Staff panel (staff_accounts, role 'staff') — for doing TVR.
 export function requireStaffAuth(req, res) {
   const header = req.headers['authorization'] || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;

@@ -72,7 +72,7 @@ export default function DODashboard() {
 
         <section className="admin-card staff-list-card">
           <div className="admin-card-title">
-            <div><h2>Awaiting Decision</h2><span>TVR karein, phir Approve / Hold / Reject</span></div>
+            <div><h2>Awaiting Decision</h2><span>Do the TVR, then Approve / Hold / Reject</span></div>
             <button className="admin-btn secondary" onClick={load} disabled={loading}>↻ Refresh</button>
           </div>
           <div className="admin-table-wrap">

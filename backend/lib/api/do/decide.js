@@ -18,9 +18,9 @@ export default async function handler(req, res) {
   return decideApplication(req, res, session, 'do');
 }
 
-// DO aur Admin dono isi logic se Approve / Hold / Reject karte hain.
+// Both DO and Admin Approve / Hold / Reject with this same logic.
 export async function decideApplication(req, res, session, actorType) {
-  // Fail hone par asli database wajah bhi dikhayein (ye sirf Admin / DO dekhte hain).
+  // On failure, also show the real database reason (only Admin / DO see this).
   const failed = (e) => sendError(res, 500, `Could not record decision.${e?.message ? ` (${e.message})` : ''}`);
   try {
     const { loan_application_id, decision, remarks } = req.body || {};
@@ -31,7 +31,7 @@ export async function decideApplication(req, res, session, actorType) {
     }
     const isTvr = decision.startsWith('tvr_');
     if ((isTvr || decision === 'hold') && !String(remarks || '').trim()) {
-      return sendError(res, 422, 'Remark likhna zaroori hai.');
+      return sendError(res, 422, 'A remark is required.');
     }
 
     const supabase = getSupabase();
@@ -46,14 +46,14 @@ export async function decideApplication(req, res, session, actorType) {
       return failed(appErr);
     }
     if (!application) return sendError(res, 404, 'Application not found');
-    // Purane approved cases (TVR baaki) par bhi DO TVR kar sakta hai.
+    // DO can also do TVR on old approved cases (TVR pending).
     const allowed = isTvr ? ['fi_done', 'approved'] : ['fi_done'];
     if (!allowed.includes(application.application_status)) {
       return sendError(res, 422, `Application is in '${application.application_status}' status, not ready for DO decision.`);
     }
 
     if (decision === 'approved' && application.tvr_status !== 'verified') {
-      return sendError(res, 422, 'Approve karne se pehle TVR positive karein.');
+      return sendError(res, 422, 'Mark TVR positive before approving.');
     }
 
     if (isTvr || decision === 'hold') {
@@ -66,10 +66,10 @@ export async function decideApplication(req, res, session, actorType) {
         loan_application_id, from_status: application.application_status, to_status: application.application_status,
         changed_by: session.user_id, changed_by_type: actorType, remarks: `${decision.replace('_', ' ').toUpperCase()}: ${remarks}`,
       });
-      return res.status(200).json({ success: true, message: isTvr ? 'TVR saved.' : 'Case hold par hai.' });
+      return res.status(200).json({ success: true, message: isTvr ? 'TVR saved.' : 'Case is on hold.' });
     }
 
-    // DO No. = Application No. (jab tak case par pehle se alag DO No. na ho).
+    // DO No. = Application No. (unless the case already has a separate DO No.).
     const doNo = application.do_no || application.application_no;
 
     const { error: updateErr } = await supabase

@@ -13,7 +13,7 @@ export default function LoanCalcFields({ entry, setEntry }) {
   const num = (label, key, props = {}) => (
     <div><label>{label}</label><input type="number" min="0" step="any" value={entry[key]} onChange={(e) => set(key, e.target.value)} {...props} /></div>
   );
-  // Khaali chhodne par EMI apne aap calculate hoti hai.
+  // If left empty, the EMI is calculated automatically.
   const emi = (label, key, props = {}) => num(label, key, { value: entry[key] === '' ? (c?.[key] ?? '') : entry[key], ...props });
   const pick = (label, key, options) => (
     <div><label>{label}</label><select value={entry[key]} onChange={(e) => set(key, e.target.value)}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></div>
@@ -70,7 +70,7 @@ export default function LoanCalcFields({ entry, setEntry }) {
         <label><input type="checkbox" checked={entry.multi_emi} onChange={(e) => set('multi_emi', e.target.checked)} /> MultiEMI</label>
         <label><input type="checkbox" checked={entry.multi_charge} onChange={(e) => set('multi_charge', e.target.checked)} /> Multi Charge</label>
       </div>
-      {!c && entry.loan_amount && entry.duration && entry.interest_rate !== '' && <div className="admin-alert error">EMI amounts aur loan amount match nahi kar rahe. Values check karein.</div>}
+      {!c && entry.loan_amount && entry.duration && entry.interest_rate !== '' && <div className="admin-alert error">EMI amounts and loan amount do not match. Please check the values.</div>}
     </>
   );
 }

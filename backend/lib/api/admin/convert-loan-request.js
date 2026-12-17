@@ -73,8 +73,8 @@ export default async function handler(req, res) {
     if (re) throw re;
     if (!reqRow) return sendError(res, 404, 'Request not found.');
     if (reqRow.source !== 'salaryking') return sendError(res, 422, 'Only Salary King requests can be converted here.');
-    if (reqRow.loan_application_id || reqRow.status === 'converted') return sendError(res, 409, 'Ye request pehle hi loan mein convert ho chuki hai.');
-    if (reqRow.status === 'rejected') return sendError(res, 409, 'Rejected request convert nahi ho sakti. Pehle status badlein.');
+    if (reqRow.loan_application_id || reqRow.status === 'converted') return sendError(res, 409, 'This request has already been converted to a loan.');
+    if (reqRow.status === 'rejected') return sendError(res, 409, 'A rejected request cannot be converted. Change the status first.');
 
     const fullName = text(b.full_name, 120) || reqRow.full_name;
     const phone = String(b.phone || reqRow.phone || '').replace(/\D/g, '').slice(-10);
@@ -89,7 +89,7 @@ export default async function handler(req, res) {
     if (!fullName || fullName.length < 2) return sendError(res, 422, 'Customer name is required.');
     if (!/^[6-9]\d{9}$/.test(phone)) return sendError(res, 422, 'Valid 10-digit mobile number is required.');
     if (!Number.isFinite(loanAmount) || loanAmount <= 0) return sendError(res, 422, 'Valid loan amount is required.');
-    if (!Number.isInteger(tenure) || tenure < 1 || tenure > 120) return sendError(res, 422, 'Tenure 1 se 120 mahine ke beech daalein.');
+    if (!Number.isInteger(tenure) || tenure < 1 || tenure > 120) return sendError(res, 422, 'Please enter a tenure between 1 and 120 months.');
     if (!validDob(dob)) return sendError(res, 422, 'Valid date of birth (age 18+) is required.');
     if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(pan)) return sendError(res, 422, 'Valid PAN is required (e.g. ABCDE1234F).');
     if (!/^\d{12}$/.test(aadhaar)) return sendError(res, 422, '12-digit Aadhaar is required.');
@@ -145,12 +145,12 @@ export default async function handler(req, res) {
     if (ce) throw ce;
     if (!claimed?.length) {
       await cleanup(s, applicationId, profileId);
-      return sendError(res, 409, 'Ye request abhi kisi aur ne convert kar di.');
+      return sendError(res, 409, 'This request was just converted by someone else.');
     }
 
     return res.status(200).json({
       success: true, application_id: app.id, application_no: app.application_no,
-      message: `Loan application ${app.application_no} ban gayi. Ab KYC documents, approval aur Create Loan wale flow se aage badhein.`,
+      message: `Loan application ${app.application_no} has been created. Now continue with KYC documents, approval and the Create Loan flow.`,
     });
   } catch (e) {
     console.error('[admin/convert-loan-request]', e?.code, e?.message || e);

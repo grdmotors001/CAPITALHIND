@@ -1,4 +1,4 @@
-// Weekly off (department ke hisaab se, default Sunday) aur holiday (sab ya kisi location ke liye) ka hisaab.
+// Calculation of weekly off (per department, default Sunday) and holidays (for all or for a given location).
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function offDaysFor(emp, settings) {
@@ -8,7 +8,7 @@ export function offDaysFor(emp, settings) {
   return String(hit ? hit.days : '0').split(',').filter(x => x !== '');
 }
 
-// '' (kaam ka din) | 'Weekly Off' | 'Holiday: <naam>'
+// '' (working day) | 'Weekly Off' | 'Holiday: <name>'
 export function offInfo(emp, dateStr, settings) {
   const d = String(dateStr || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return '';
@@ -19,9 +19,9 @@ export function offInfo(emp, dateStr, settings) {
   return offDaysFor(emp, settings).includes(String(dow)) ? 'Weekly Off' : '';
 }
 
-// Weekly off ke 2 din pehle aur 2 din baad bhi (kaam ke din) koi punch nahi (absent) ho, to wo weekly off paid nahi —
-// use Absent hi ginte hain. presentDates = jin dino punch hai ('YYYY-MM-DD'). Off din par aaya ho to ye rule nahi lagta (wo Extra hai).
-// Sirf wahi weekly off jinke aage-peeche ke 2-2 din usi mahine me hain aur aaj tak ke hain (aage ka data nahi hota).
+// If there is no punch (absent) on the 2 working days before and the 2 days after a weekly off, that weekly off is not paid —
+// it is counted as Absent. presentDates = days with a punch ('YYYY-MM-DD'). If the employee came on the off day, this rule does not apply (that is Extra).
+// Only weekly offs whose 2 days before and 2 days after fall in the same month and up to today (there is no future data).
 export function lostWeeklyOffs(emp, month, presentDates, settings, opts) {
   const [y, m] = String(month || '').split('-').map(Number);
   const out = new Set();
@@ -38,8 +38,8 @@ export function lostWeeklyOffs(emp, month, presentDates, settings, opts) {
   for (let i = 3; i <= n - 2; i++) {
     const k = key(i);
     const info = offInfo(emp, k, settings);
-    if (String(info).startsWith('Holiday')) continue; // holiday paid hi rehti hai
-    if (!(isSun(k) || info)) continue; // weekly off nahi
+    if (String(info).startsWith('Holiday')) continue; // a holiday stays paid
+    if (!(isSun(k) || info)) continue; // not a weekly off
     if (present.has(k) || k > today) continue;
     if ([i - 2, i - 1, i + 1, i + 2].every((j) => isAbsent(key(j)))) out.add(k);
   }

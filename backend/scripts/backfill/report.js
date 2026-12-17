@@ -1,11 +1,11 @@
 // Chalane ka tarika (backend folder se):
 //   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... \
-//   AADHAAR_DECRYPT_MODULE=./lib/<aapka-existing-aadhaar-helper>.js \
+//   AADHAAR_DECRYPT_MODULE=./lib/<your-existing-aadhaar-helper>.js \
 //   AADHAAR_DECRYPT_FN=decryptAadhaar \
 //   node scripts/backfill/report.js
 //
-// Ye script sirf PADHTI hai. Database me kuch likhti/badalti nahi.
-// Report me PAN aur naam hote hain, isliye file ko safe rakho aur kaam ke baad delete karo.
+// This script only READS. It does not write/change anything in the database.
+// The report contains PAN and names, so keep the file safe and delete it after use.
 
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -31,14 +31,14 @@ async function loadDecrypt() {
   if (!p) return null;
   const mod = await import(pathToFileURL(path.resolve(p)).href);
   const fn = mod[process.env.AADHAAR_DECRYPT_FN || 'decryptAadhaar'] || mod.default;
-  if (typeof fn !== 'function') throw new Error('Decrypt function nahi mila, AADHAAR_DECRYPT_FN check karo');
+  if (typeof fn !== 'function') throw new Error('Decrypt function not found, check AADHAAR_DECRYPT_FN');
   return fn;
 }
 
 async function main() {
   const decrypt = await loadDecrypt();
   if (!decrypt) {
-    console.warn('WARNING: AADHAAR_DECRYPT_MODULE set nahi hai. Matching sirf PAN + Aadhaar last-4 se hogi.');
+    console.warn('WARNING: AADHAAR_DECRYPT_MODULE is not set. Matching will use only PAN + Aadhaar last-4.');
   }
 
   const [profiles, cobs, guars, loans] = await Promise.all([
@@ -89,7 +89,7 @@ async function main() {
   await writeWorkbook(report, file);
 
   console.log(JSON.stringify(report.summary, null, 2));
-  if (decryptFail) console.warn(`Aadhaar decrypt fail: ${decryptFail} records (inme sirf PAN/last-4 se match hua)`);
+  if (decryptFail) console.warn(`Aadhaar decrypt failed: ${decryptFail} records (these were matched using only PAN/last-4)`);
   console.log(`Report: ${file}`);
 }
 

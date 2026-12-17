@@ -26,7 +26,7 @@ export default function BankBook() {
   return (
     <div className="admin-page">
       <div className="admin-page-head">
-        <div><div className="admin-eyebrow">ACCOUNTING</div><h1>Bank Book</h1><p>Bank-wise credits, debits aur running balance. Bank accounts yahin se add / edit karein.</p></div>
+        <div><div className="admin-eyebrow">ACCOUNTING</div><h1>Bank Book</h1><p>Bank-wise credits, debits and running balance. Add / edit bank accounts from here.</p></div>
       </div>
       <div style={{ display: 'flex', gap: 8, margin: '4px 0 14px' }}>
         <button className={`admin-btn${tab === 'book' ? '' : ' secondary'}`} onClick={() => setTab('book')}>🏦 Bank Book</button>
@@ -50,7 +50,7 @@ export function BankMaster() {
   useEffect(() => { reload(); }, [reload]);
   return (
     <div className="admin-page">
-      <div className="admin-page-head"><div><div className="admin-eyebrow">MASTERS</div><h1>Bank Master</h1><p>Company bank accounts. Receipts aur Bank Book inhi se jude hain.</p></div></div>
+      <div className="admin-page-head"><div><div className="admin-eyebrow">MASTERS</div><h1>Bank Master</h1><p>Company bank accounts. Receipts and Bank Book are linked to these.</p></div></div>
       {error && <div className="admin-alert error">⚠ {error}</div>}
       {message && <div className="admin-alert success">✓ {message}</div>}
       <Accounts banks={banks} reload={reload} setError={setError} setMessage={setMessage} />
@@ -78,7 +78,7 @@ function Accounts({ banks, reload, setError, setMessage }) {
   return (
     <>
       <section className="admin-card create-card">
-        <div className="admin-card-title"><div><h2>{form.id ? 'Edit Bank Account' : 'Add Bank Account'}</h2><span>Account number ke sirf last 4 digit rakhe jaate hain</span></div></div>
+        <div className="admin-card-title"><div><h2>{form.id ? 'Edit Bank Account' : 'Add Bank Account'}</h2><span>Only the last 4 digits of the account number are kept</span></div></div>
         <form className="staff-form" onSubmit={submit}>
           <div className="form-grid">
             <div><label>Bank Name</label><input required value={form.bank_name} onChange={(e) => set('bank_name', e.target.value)} placeholder="e.g. HDFC Bank" /></div>
@@ -115,7 +115,7 @@ function Accounts({ banks, reload, setError, setMessage }) {
                 </td>
               </tr>
             ))}
-            {!banks.length && <tr><td colSpan="6" className="empty-cell">Abhi koi bank account nahi hai. Upar se add karein.</td></tr>}
+            {!banks.length && <tr><td colSpan="6" className="empty-cell">There is no bank account yet. Add one above.</td></tr>}
           </tbody>
         </table></div>
       </section>
@@ -149,14 +149,14 @@ function Book({ banks, reload, setError, setMessage, goAccounts }) {
     } catch (err) { setError(err.message); } finally { setSaving(false); }
   }
   async function remove(id) {
-    if (!window.confirm('Ye bank entry delete karein?')) return;
+    if (!window.confirm('Delete this bank entry?')) return;
     setError(''); setMessage('');
     try { await deleteBankEntry(id); await Promise.all([load(), reload()]); } catch (err) { setError(err.message); }
   }
 
   if (!banks.length) return (
     <section className="admin-card"><div className="empty-cell" style={{ padding: 28, textAlign: 'center' }}>
-      Pehle ek bank account add karein. <button className="admin-btn small" onClick={goAccounts}>+ Add Bank Account</button>
+      Please add a bank account first. <button className="admin-btn small" onClick={goAccounts}>+ Add Bank Account</button>
     </div></section>
   );
 
@@ -195,17 +195,17 @@ function Book({ banks, reload, setError, setMessage, goAccounts }) {
                 <td>{r.kind === 'entry' && <button className="admin-btn small secondary" onClick={() => remove(r.entry_id)}>✕</button>}</td>
               </tr>
             ))}
-            {!loading && data && !data.rows.length && <tr><td colSpan="8" className="empty-cell">Is period mein koi transaction nahi.</td></tr>}
+            {!loading && data && !data.rows.length && <tr><td colSpan="8" className="empty-cell">No transactions in this period.</td></tr>}
           </tbody>
         </table></div>
       </section>
 
       <section className="admin-card create-card">
-        <div className="admin-card-title"><div><h2>New Bank Entry</h2><span>Bank charges, transfer, vendor payment jaisi manual entry. Loan receipts yahan nahi, Receipts page se aati hain.</span></div></div>
+        <div className="admin-card-title"><div><h2>New Bank Entry</h2><span>Manual entries like bank charges, transfers, vendor payments. Loan receipts do not go here; they come from the Receipts page.</span></div></div>
         <form className="staff-form" onSubmit={saveEntry}>
           <div className="form-grid">
             <div><label>Date</label><input type="date" required value={entry.entry_date} onChange={(e) => setEntry({ ...entry, entry_date: e.target.value })} /></div>
-            <div><label>Type</label><select value={entry.type} onChange={(e) => setEntry({ ...entry, type: e.target.value })}><option value="debit">Debit (paise gaye)</option><option value="credit">Credit (paise aaye)</option></select></div>
+            <div><label>Type</label><select value={entry.type} onChange={(e) => setEntry({ ...entry, type: e.target.value })}><option value="debit">Debit (money out)</option><option value="credit">Credit (money in)</option></select></div>
             <div><label>Amount</label><input type="number" min="0.01" step="0.01" required value={entry.amount} onChange={(e) => setEntry({ ...entry, amount: e.target.value })} /></div>
             <div><label>Reference No. <span>(optional)</span></label><input value={entry.reference_no} onChange={(e) => setEntry({ ...entry, reference_no: e.target.value })} /></div>
             <div className="form-field-full"><label>Particulars</label><input required value={entry.particulars} onChange={(e) => setEntry({ ...entry, particulars: e.target.value })} placeholder="e.g. Bank charges" /></div>
