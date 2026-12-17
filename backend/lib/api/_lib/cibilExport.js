@@ -56,7 +56,7 @@ export const TUDF_COLUMNS = [
   'Value of Collateral', 'Type of Collateral', 'Credit Limit', 'Cash Limit', 'Rate of Interest',
   'RepaymentTenure', 'EMI Amount', 'Written- off Amount (Total) ', 'Written- off Principal Amount',
   'Settlement Amt', 'Payment Frequency', 'Actual Payment Amt', 'Occupation Code', 'Income',
-  'Net/Gross Income Indicator', 'Monthly/Annual Income Indicator', 'CKYC', 'NREGA Card Number',
+  'Net/Gross Income Indicator', 'Monthly/Annual Income Indicator', 'CKYC', 'G RAM G',
 ];
 
 function ddmmyyyy(dateLike) {

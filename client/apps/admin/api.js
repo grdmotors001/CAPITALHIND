@@ -44,7 +44,7 @@ export function loginAdmin({ identifier, password }) {
 //
 // `asOnDate` is entered by the admin (native <input type="date"> value,
 // 'YYYY-MM-DD') and becomes the CIBIL "Date Reported" on every row.
-export async function exportCibilData({ asOnDate, dealerId } = {}) {
+export async function exportCibilData({ asOnDate, dealerId, month, cycle } = {}) {
   const token = getAdminToken();
   const response = await fetch(`${AUTH_API_BASE}/export-cibil`, {
     method: 'POST',
@@ -52,7 +52,8 @@ export async function exportCibilData({ asOnDate, dealerId } = {}) {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ asOnDate, dealerId }),
+    // month + cycle (W1/W2/W3/ME) = TransUnion reporting cycle; asOnDate = old free-date export
+    body: JSON.stringify(cycle ? { month, cycle, dealerId } : { asOnDate, dealerId }),
   });
 
   if (!response.ok) {
@@ -75,6 +76,20 @@ export async function exportCibilData({ asOnDate, dealerId } = {}) {
   URL.revokeObjectURL(url);
 
   return { filename };
+}
+
+// Reporting calendar of one month: 4 cycles (W1 9th, W2 16th, W3 23rd, ME month-end) with
+// reference date, file kind (incremental/full), due date and status (upcoming/due/past).
+export async function getCibilSchedule(month) {
+  const token = getAdminToken();
+  const response = await fetch(`${AUTH_API_BASE}/export-cibil`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ action: 'schedule', month }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Schedule load failed');
+  return data;
 }
 
 // --- Users (field_executive / tele_caller / customer / admin) -------------

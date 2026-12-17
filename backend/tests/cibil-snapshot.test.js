@@ -45,3 +45,36 @@ test('loan opened after the date is not reportable', () => {
   assert.equal(openedOn({ disbursement_date: '2026-11-12' }), '2026-11-12');
   assert.ok(openedOn({ submitted_at: '2026-03-10T00:00:00Z' }) <= '2026-11-09');
 });
+
+import { monthCycles, prevReferenceDate, isIncrementalAccount, isInFullFile } from '../lib/api/_lib/cibilSnapshot.js';
+
+test('monthCycles: Nov 2026 reference dates, due dates, file kinds and status', () => {
+  const c = monthCycles('2026-11', '2026-11-20');
+  assert.deepEqual(c.map((x) => [x.cycle, x.referenceDate, x.kind, x.dueBy, x.status]), [
+    ['W1', '2026-11-09', 'incremental', '2026-11-13', 'past'],
+    ['W2', '2026-11-16', 'incremental', '2026-11-20', 'due'],
+    ['W3', '2026-11-23', 'incremental', '2026-11-27', 'upcoming'],
+    ['ME', '2026-11-30', 'full', '2026-12-05', 'upcoming'],
+  ]);
+  assert.equal(c[0].windowFrom, '2026-11-01');
+  assert.equal(monthCycles('2026-12', '2026-12-31')[3].dueBy, '2027-01-05');
+  assert.equal(monthCycles('bad', '2026-11-20'), null);
+});
+
+test('prevReferenceDate: W1 -> previous month end', () => {
+  assert.equal(prevReferenceDate('2026-03', 1), '2026-02-28');
+  assert.equal(prevReferenceDate('2026-11', 3), '2026-11-16');
+});
+
+test('incremental rules: new / closed / overdue / repayment in window; else skipped; full file drops old closed', () => {
+  const base = { prevRef: '2026-11-09', asOn: '2026-11-16' };
+  const app = (d) => ({ disbursement_date: d });
+  const clean = { hasSchedule: true, amtOverdue: 0, closedDate: '' };
+  assert.equal(isIncrementalAccount({ ...base, application: app('2026-11-12'), snapshot: clean, receipts: [] }), true);
+  assert.equal(isIncrementalAccount({ ...base, application: app('2026-01-01'), snapshot: { ...clean, amtOverdue: 500 }, receipts: [] }), true);
+  assert.equal(isIncrementalAccount({ ...base, application: app('2026-01-01'), snapshot: { ...clean, closedDate: '2026-11-14' }, receipts: [] }), true);
+  assert.equal(isIncrementalAccount({ ...base, application: app('2026-01-01'), snapshot: clean, receipts: [{ receipt_date: '2026-11-10' }] }), true);
+  assert.equal(isIncrementalAccount({ ...base, application: app('2026-01-01'), snapshot: clean, receipts: [{ receipt_date: '2026-10-01' }] }), false);
+  assert.equal(isInFullFile({ snapshot: { ...clean, closedDate: '2026-10-01' }, prevRef: '2026-10-31' }), false);
+  assert.equal(isInFullFile({ snapshot: { ...clean, closedDate: '2026-11-20' }, prevRef: '2026-10-31' }), true);
+});

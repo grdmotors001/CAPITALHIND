@@ -3,7 +3,10 @@ import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { buildTudfRows, buildExportFilename } from '../_lib/cibilExport.js';
 import { buildCibilWorkbook } from '../_lib/cibilWorkbook.js';
 import { fetchByIds } from '../_lib/fetchAllRows.js';
-import { weekAsOnDate, openedOn, computeSnapshot } from '../_lib/cibilSnapshot.js';
+import {
+  weekAsOnDate, openedOn, computeSnapshot, monthCycles, weekForCycle, cycleCodeForWeek,
+  prevReferenceDate, isIncrementalAccount, isInFullFile,
+} from '../_lib/cibilSnapshot.js';
 
 // Applications in these statuses are considered "live" loan accounts worth
 // reporting to the bureau. Adjust to match your actual reporting policy.
@@ -26,16 +29,30 @@ export default async function handler(req, res) {
   if (!admin) return;
 
   try {
-    const { asOnDate: rawAsOn, dealerId, month, week } = req.body || {};
+    const body = req.body || {};
+    const todayISO = new Date(Date.now() + 19800000).toISOString().slice(0, 10); // IST date
+
+    // Which files can be downloaded when: POST { action: 'schedule', month: 'YYYY-MM' }
+    if (body.action === 'schedule') {
+      const cycles = monthCycles(body.month || todayISO.slice(0, 7), todayISO);
+      if (!cycles) return sendError(res, 422, 'month must be YYYY-MM');
+      return res.status(200).json({ month: body.month || todayISO.slice(0, 7), today: todayISO, cycles });
+    }
+
+    const { asOnDate: rawAsOn, dealerId, month } = body;
+    // `cycle` (W1/W2/W3/ME) is the friendly form of `week` (1..4).
+    const week = body.week !== undefined ? body.week : (body.cycle ? weekForCycle(body.cycle) : undefined);
 
     // Weekly mode: { month: 'YYYY-MM', week: 1..4 } -> Date Reported = last day of that week's range
     // (1-9, 10-16, 17-23, 24-month end). Figures are rebuilt "as on" that date.
     const weekly = month !== undefined || week !== undefined;
-    const cycleCode = weekly ? (Number(week) === 4 ? 'ME' : `W${Number(week)}`) : null;
+    const cycleCode = weekly ? cycleCodeForWeek(week) : null;
     let asOnDate = rawAsOn;
     if (weekly) {
       asOnDate = weekAsOnDate(month, week);
-      if (!asOnDate) return sendError(res, 422, 'month (YYYY-MM) and week (1-4) are required');
+      if (!asOnDate) return sendError(res, 422, 'month (YYYY-MM) and cycle (W1/W2/W3/ME) are required');
+      // A cycle cannot be generated before its reference date - the figures would not exist yet.
+      if (asOnDate > todayISO) return sendError(res, 422, `${cycleCode} ka reference date ${asOnDate} abhi aaya nahi hai.`);
     }
 
     if (!asOnDate) {
@@ -98,10 +115,18 @@ export default async function handler(req, res) {
       emis.forEach((e) => { (emisBy.get(e.loan_application_id) || emisBy.set(e.loan_application_id, []).get(e.loan_application_id)).push(e); });
       receipts.forEach((r) => { (recBy.get(r.loan_application_id) || recBy.set(r.loan_application_id, []).get(r.loan_application_id)).push(r); });
       snapshots = new Map(reportable.map((a) => [a.id, computeSnapshot({ asOn: asOnDate, emis: emisBy.get(a.id), receipts: recBy.get(a.id) })]));
+      // W1-W3 = incremental file only; ME = full file (RBI reporting directions).
+      const prevRef = prevReferenceDate(month, week);
+      const recBy2 = recBy;
+      reportable = reportable.filter((a) => (cycleCode === 'ME'
+        ? isInFullFile({ snapshot: snapshots.get(a.id), prevRef })
+        : isIncrementalAccount({ application: a, snapshot: snapshots.get(a.id), receipts: recBy2.get(a.id), prevRef, asOn: asOnDate })));
+      res.setHeader('X-Cibil-File-Kind', cycleCode === 'ME' ? 'full' : 'incremental');
       const noSchedule = [...snapshots.values()].filter((x) => !x.hasSchedule).length;
       if (noSchedule) res.setHeader('X-Cibil-No-Schedule', String(noSchedule));
     }
 
+    if (!reportable.length) return sendError(res, 404, 'Is cycle me report karne layak koi account nahi mila.');
     console.info('[admin/export-cibil] export by user', admin?.user_id, 'loans', reportable.length);
     const rows = buildTudfRows(reportable, asOnDateDDMMYYYY, snapshots);
     const workbook = buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId: cycleCode });

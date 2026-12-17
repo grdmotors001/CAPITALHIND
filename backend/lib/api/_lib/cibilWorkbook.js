@@ -26,9 +26,10 @@ export function buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId }) {
   ws.getCell('A4').value = 'Header Segment (TUDF)';
   ws.getCell('A4').font = labelFont;
 
+  // Header Segment exactly as in the current TransUnion template (row 5 labels, row 6 values).
   const headerLabels = [
-    'Reporting Member ID', 'Short Name', 'Cycle Identification', 'Date Reported',
-    'Reporting Password', 'Authentication Method', 'Future Use', 'Member Data',
+    'Reporting Member ID', 'Short Name', 'Reporting Cycle', 'Date Reported',
+    'Future Use', 'Future Use', 'Future Use', 'Member Data',
   ];
   headerLabels.forEach((label, i) => {
     const cell = ws.getCell(5, 1 + i);
@@ -38,11 +39,12 @@ export function buildCibilWorkbook({ rows, asOnDateDDMMYYYY, cycleId }) {
 
   ws.getCell('A6').value = REPORTING_MEMBER.memberId;
   ws.getCell('B6').value = REPORTING_MEMBER.shortName;
-  ws.getCell('C6').value = cycleId || REPORTING_MEMBER.cycleId; // weekly files: W1 / W2 / W3 / ME
+  ws.getCell('C6').value = cycleId || REPORTING_MEMBER.cycleId; // W1 / W2 / W3 / ME
   ws.getCell('D6').value = asOnDateDDMMYYYY;
-  ws.getCell('F6').value = REPORTING_MEMBER.authenticationMethod;
-  ws.getCell('G6').value = '00000';
-  [1, 2, 3, 4, 6, 7].forEach((c) => { ws.getCell(6, c).font = dataFont; });
+  [1, 2, 3, 4].forEach((c) => { ws.getCell(6, c).font = dataFont; });
+
+  // Row 7: flag cells TransUnion's template carries at the end (BP..BS) - copied as is.
+  [[69, 0], [70, 1], [71, 1], [72, 1]].forEach(([c, v]) => { ws.getCell(7, c).value = v; });
 
   ws.getCell('A8').value = 'Note: Check Mandatory Fields has data before submission';
   ws.getCell('A8').font = { name: 'Arial', size: 9, italic: true };

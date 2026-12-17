@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { clearCurrentUser } from '../../utils/session';
 import { getPreferredTheme, getStoredSidebarCollapsed, setSidebarCollapsed, setTheme } from '../../utils/theme';
-import { clearAdminToken, exportCibilData, getDashboardStats, getPaymentReceivable, getMyPermissions } from './api';
+import { clearAdminToken, exportCibilData, getCibilSchedule, getDashboardStats, getPaymentReceivable, getMyPermissions } from './api';
 import ManageAccounts from './ManageAccounts';
 import CustomerRequests from './CustomerRequests';
 import AssignApplications from './AssignApplications';
@@ -358,52 +358,111 @@ function todayISO() {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
+const CYCLE_STATUS = {
+  upcoming: { text: 'Abhi nahi (reference date baaki)', color: '#8a8f98' },
+  due: { text: 'Ab upload karein', color: '#1a7f37' },
+  past: { text: 'Due date nikal chuki (re-submit ke liye download ho sakti hai)', color: '#b35900' },
+};
+const fmtDay = (iso) => (iso ? iso.split('-').reverse().join('-') : '');
+
 function ExportCibilCard() {
-  const [asOnDate, setAsOnDate] = useState(todayISO());
-  const [loading, setLoading] = useState(false);
+  const [month, setMonth] = useState(todayISO().slice(0, 7));
+  const [cycles, setCycles] = useState([]);
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [custom, setCustom] = useState(false);
+  const [asOnDate, setAsOnDate] = useState(todayISO());
 
-  async function handleExport(e) {
-    e.preventDefault();
-    setLoading(true);
+  useEffect(() => {
+    let alive = true;
+    setError('');
+    getCibilSchedule(month)
+      .then((d) => alive && setCycles(d.cycles || []))
+      .catch((err) => alive && setError(err.message || 'Schedule load nahi hua'));
+    return () => { alive = false; };
+  }, [month]);
+
+  async function download(args, key) {
+    setBusy(key);
     setError('');
     setMessage('');
     try {
-      const { filename } = await exportCibilData({ asOnDate });
+      const { filename } = await exportCibilData(args);
       setMessage(`Downloaded ${filename}`);
     } catch (err) {
       setError(err.message || 'Export failed. Please try again.');
     } finally {
-      setLoading(false);
+      setBusy('');
     }
   }
 
   return (
     <div className="admin-card" style={{ marginTop: 24 }}>
       <div className="admin-card-title">
-        <h2>Export CIBIL Data</h2>
-        <span>Live loan applications, in CIBIL TUDF upload format</span>
+        <h2>Export CIBIL Data (TransUnion)</h2>
+        <span>Month chuno, phir jo cycle chahiye uski file download karo</span>
       </div>
-      <form className="staff-form" onSubmit={handleExport}>
-        {error && <div className="admin-alert error">{error}</div>}
-        {message && <div className="admin-alert success">{message}</div>}
-        <div className="form-grid">
-          <div>
-            <label htmlFor="as-on-date">As on Date <span>(becomes CIBIL "Date Reported")</span></label>
-            <input
-              id="as-on-date"
-              type="date"
-              value={asOnDate}
-              onChange={(e) => setAsOnDate(e.target.value)}
-              required
-            />
-          </div>
+      {error && <div className="admin-alert error">{error}</div>}
+      {message && <div className="admin-alert success">{message}</div>}
+      <div className="form-grid">
+        <div>
+          <label htmlFor="cibil-month">Reporting Month</label>
+          <input id="cibil-month" type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         </div>
-        <button type="submit" className="admin-btn" disabled={loading}>
-          {loading ? 'Exporting…' : '⭳ Export CIBIL Data (.xlsx)'}
-        </button>
-      </form>
+      </div>
+      <div style={{ overflowX: 'auto', marginTop: 12 }}>
+        <table className="admin-table">
+          <thead>
+            <tr><th>Cycle</th><th>Date Reported</th><th>File</th><th>Data period</th><th>Submit by</th><th>Status</th><th /></tr>
+          </thead>
+          <tbody>
+            {cycles.map((c) => (
+              <tr key={c.cycle}>
+                <td><strong>{c.cycle}</strong><br /><small>{c.label}</small></td>
+                <td>{fmtDay(c.referenceDate)}</td>
+                <td>{c.kind === 'full' ? 'Full (sab active + band hue)' : 'Incremental (naye / badle / overdue)'}</td>
+                <td>{fmtDay(c.windowFrom)} → {fmtDay(c.referenceDate)}</td>
+                <td>{fmtDay(c.dueBy)}</td>
+                <td style={{ color: CYCLE_STATUS[c.status]?.color }}>{CYCLE_STATUS[c.status]?.text}</td>
+                <td>
+                  <button
+                    type="button"
+                    className="admin-btn"
+                    disabled={c.status === 'upcoming' || !!busy}
+                    onClick={() => download({ month, cycle: c.cycle }, c.cycle)}
+                  >
+                    {busy === c.cycle ? 'Exporting…' : '⭳ Download'}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ marginTop: 12, fontSize: 13, opacity: 0.8 }}>
+        Niyam (RBI, 1-Jul-2026 se): reference dates 9, 16, 23 aur month-end. 9/16/23 ki file sirf incremental accounts ki,
+        4 din ke andar. Month-end ki full file agle mahine ki 5 tareekh tak.
+      </p>
+      <button type="button" className="admin-btn secondary" onClick={() => setCustom((v) => !v)}>
+        {custom ? 'Custom date band karein' : 'Custom as-on date se export'}
+      </button>
+      {custom && (
+        <form
+          className="staff-form"
+          onSubmit={(e) => { e.preventDefault(); download({ asOnDate }, 'custom'); }}
+        >
+          <div className="form-grid">
+            <div>
+              <label htmlFor="as-on-date">As on Date <span>(becomes CIBIL "Date Reported")</span></label>
+              <input id="as-on-date" type="date" value={asOnDate} onChange={(e) => setAsOnDate(e.target.value)} required />
+            </div>
+          </div>
+          <button type="submit" className="admin-btn" disabled={!!busy}>
+            {busy === 'custom' ? 'Exporting…' : '⭳ Export (.xlsx)'}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -41,3 +41,23 @@ test('week 1 of Nov 2026: Date Reported 09-11-2026, later loan skipped, receipts
   assert.equal(ws.getRow(11).getCell(col('Amt Overdue')).value, 2000); // EMIs 3,4 unpaid (Nov receipt not yet counted)
   assert.equal(ws.getRow(11).getCell(col('Date of Last Payment')).value, '06022026');
 });
+
+test('schedule action lists the 4 cycles; header block matches TransUnion template; future cycle refused', async () => {
+  const { default: handler } = await import('../lib/api/admin/export-cibil.js');
+  const mk = () => ({ headers: {}, status(c) { this.statusCode = c; return this; }, json(p) { this.body = p; return this; }, setHeader(k, v) { this.headers[k] = v; }, send(p) { this.buf = p; return this; } });
+  const r1 = mk();
+  await handler({ method: 'POST', headers: { authorization: `Bearer ${TOKEN}` }, body: { action: 'schedule', month: '2026-11' } }, r1);
+  assert.equal(r1.statusCode, 200);
+  assert.deepEqual(r1.body.cycles.map((c) => c.cycle), ['W1', 'W2', 'W3', 'ME']);
+  const r2 = mk();
+  await handler({ method: 'POST', headers: { authorization: `Bearer ${TOKEN}` }, body: { month: '2026-11', cycle: 'W1' } }, r2);
+  const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r2.buf);
+  const ws = wb.getWorksheet('Data Submission Form');
+  assert.equal(ws.getCell('C5').value, 'Reporting Cycle');
+  assert.equal(ws.getCell('E5').value, 'Future Use');
+  assert.equal(ws.getCell('BT10').value, 'G RAM G');
+  assert.equal(ws.getCell('BQ7').value, 0);
+  const r3 = mk();
+  await handler({ method: 'POST', headers: { authorization: `Bearer ${TOKEN}` }, body: { month: '2099-01', cycle: 'ME' } }, r3);
+  assert.equal(r3.statusCode, 422);
+});
