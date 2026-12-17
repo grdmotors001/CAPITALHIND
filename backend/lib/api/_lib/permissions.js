@@ -64,6 +64,7 @@ const ADMIN_RULES = {
   '/import-receipts': 'data_import.create',
   '/import-repo-cases': 'data_import.create',
   '/reports': 'reports.view',
+  '/team-report': 'reports.view',
   '/export-cibil': 'reports.export',
   '/collection-risk': (r) => (r.method === 'GET' ? 'collection_risk.view' : r.method === 'PATCH' ? 'collection_risk.approve' : 'collection_risk.edit'),
   '/cash-book': 'accounting.view',

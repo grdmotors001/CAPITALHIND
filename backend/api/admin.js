@@ -76,7 +76,10 @@ import route_my_permissions_51 from '../lib/api/admin/my-permissions.js';
 
 import route_fe_timeline from '../lib/api/admin/fe-timeline.js';
 
+import route_team_report from '../lib/api/admin/team-report.js';
+
 const routes = {
+  '/team-report': route_team_report,
   '/fe-timeline': route_fe_timeline,
   '/permissions': route_permissions_50,
   '/my-permissions': route_my_permissions_51,
