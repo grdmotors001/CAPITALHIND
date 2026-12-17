@@ -5,7 +5,7 @@ import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { decryptAadhaar } from '../_lib/aadhaarCrypto.js';
 import { groupPersons, isPan, mobile10 } from '../_lib/personGroup.js';
 
-const BASE = 'id,full_name,phone,pan,address,aadhaar_masked,aadhaar_enc';
+const BASE = 'id,full_name,father_name,phone,pan,address,aadhaar_masked,aadhaar_enc';
 const TABLES = [
   { table: 'customer_profiles', role: 'B', cols: `${BASE},email,dob,gender,city,state,pincode` },
   { table: 'co_borrower_details', role: 'C', cols: `${BASE},loan_application_id,email,dob,gender,city,state,pincode` },
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
       // Newest record for autofill; empty fields filled from older records.
       const latest = [...g].sort((a, b) => Number(a.role === 'G') - Number(b.role === 'G') || b.id - a.id);
       const pick = (k) => latest.map((r) => r[k]).find(Boolean) || '';
-      const kyc = Object.fromEntries(['full_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'].map((k) => [k, pick(k)]));
+      const kyc = Object.fromEntries(['full_name', 'father_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'].map((k) => [k, pick(k)]));
       return { kyc, aadhaar_masked: pick('aadhaar_masked'), records: g.map((r) => ({ role: r.role, id: r.id })), cases: [...cases.values()] };
     });
     return res.status(200).json({ success: true, persons });

@@ -11,7 +11,7 @@ const REQUIRED_DOCS = ['pan', 'aadhaar_front', 'aadhaar_back', 'photo', 'address
 const TENURE_OPTIONS = [12, 18, 24, 30, 36, 48, 60];
 
 const emptyCustomer = {
-  full_name:'', phone:'', email:'', dob:'', gender:'', pan:'', aadhaar:'',
+  full_name:'', father_name:'', phone:'', email:'', dob:'', gender:'', pan:'', aadhaar:'',
   occupation:'', monthly_income:'', pincode:'', city:'', state:'', address:''
 };
 const emptyVehicle = {
@@ -19,7 +19,7 @@ const emptyVehicle = {
   loan_amount_requested:'', tenure_months:'', physical_register_serial_no:''
 };
 const emptyGuarantor = {
-  full_name:'', relation_with_customer:'', phone:'', address:'', pan:'', aadhaar_masked:''
+  full_name:'', father_name:'', relation_with_customer:'', phone:'', address:'', pan:'', aadhaar_masked:''
 };
 
 function validateCustomer(c) {
@@ -79,6 +79,7 @@ function Review({ dealer, customer, vehicle, kyc, guarantors, models }) {
         <h4>Customer</h4>
         <div className="review-grid">
           <div><span className="review-label">Name</span>{customer.full_name}</div>
+          <div><span className="review-label">Father's name</span>{customer.father_name || '—'}</div>
           <div><span className="review-label">Phone</span>{customer.phone}</div>
           <div><span className="review-label">PAN</span>{customer.pan}</div>
           <div><span className="review-label">City</span>{customer.city || '—'}</div>
@@ -106,6 +107,7 @@ function Review({ dealer, customer, vehicle, kyc, guarantors, models }) {
         {guarantors.map((g, idx) => (
           <div className="review-grid" key={idx}>
             <div><span className="review-label">Name</span>{g.full_name}</div>
+            <div><span className="review-label">Father's name</span>{g.father_name || '—'}</div>
             <div><span className="review-label">Relation</span>{g.relation_with_customer}</div>
             <div><span className="review-label">Phone</span>{g.phone}</div>
           </div>
@@ -346,7 +348,7 @@ export default function ManualCreateLoan() {
           <PersonSearch onUse={(k) => setGuarantorData((d) => {
             const list = [...d.guarantors];
             const i = list.findIndex((g) => !g.full_name);
-            const filled = { ...emptyGuarantor, full_name: k.full_name || '', phone: k.phone || '', address: k.address || '', pan: k.pan || '', ...(k.aadhaar ? { aadhaar: k.aadhaar } : {}) };
+            const filled = { ...emptyGuarantor, full_name: k.full_name || '', father_name: k.father_name || '', phone: k.phone || '', address: k.address || '', pan: k.pan || '', ...(k.aadhaar ? { aadhaar: k.aadhaar } : {}) };
             if (i >= 0) list[i] = { ...list[i], ...filled }; else list.push(filled);
             return { ...d, guarantors: list };
           })} />

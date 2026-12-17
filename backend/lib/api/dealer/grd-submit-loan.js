@@ -263,6 +263,7 @@ export default async function handler(req, res) {
       .from('customer_profiles')
       .insert({
         full_name: text(borrower.full_name),
+        father_name: text(borrower.father_name),
         phone: text(borrower.phone),
         email: text(borrower.email),
         dob: borrower.dob || null,
@@ -311,6 +312,7 @@ export default async function handler(req, res) {
       const { error } = await supabase.from('guarantor_details').insert({
         loan_application_id: application.id,
         full_name: guarantorName,
+        father_name: text(guarantor.father_name),
         relation_with_customer: text(guarantor.relation_with_customer),
         phone: text(guarantor.phone) || 'NOT-PROVIDED',
         address: text(guarantor.address),
@@ -325,6 +327,7 @@ export default async function handler(req, res) {
       const { error } = await supabase.from('co_borrower_details').insert({
         loan_application_id: application.id,
         full_name: coName,
+        father_name: text(coBorrower.father_name),
         relation_with_customer: text(coBorrower.relation_with_customer),
         phone: text(coBorrower.phone),
         email: text(coBorrower.email),

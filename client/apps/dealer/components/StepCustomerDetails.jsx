@@ -23,6 +23,15 @@ export default function StepCustomerDetails({ data, onChange, errors }) {
         </div>
 
         <div className="form-field">
+          <label>Father's name</label>
+          <input
+            value={data.father_name || ''}
+            onChange={(e) => set('father_name', e.target.value)}
+            placeholder="Father's / husband's name"
+          />
+        </div>
+
+        <div className="form-field">
           <label>Phone number *</label>
           <input
             value={data.phone || ''}

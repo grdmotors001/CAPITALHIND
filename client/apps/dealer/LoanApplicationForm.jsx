@@ -129,10 +129,10 @@ export default function LoanApplicationForm() {
   const [submitError, setSubmitError] = useState(null);
 
   // Live form starts empty. Demo/test data must never be submitted accidentally.
-  const [customer, setCustomer] = useState({ full_name:'', phone:'', email:'', dob:'', gender:'', pan:'', aadhaar:'', occupation:'', monthly_income:'', pincode:'', city:'', state:'', address:'' });
+  const [customer, setCustomer] = useState({ full_name:'', father_name:'', phone:'', email:'', dob:'', gender:'', pan:'', aadhaar:'', occupation:'', monthly_income:'', pincode:'', city:'', state:'', address:'' });
   const [vehicleLoan, setVehicleLoan] = useState({ vehicle_model_id:'', vehicle_price:'', down_payment:'', loan_amount_requested:'', tenure_months:'', physical_register_serial_no:'' });
   const [kyc, setKyc] = useState({ documents:{} });
-  const [guarantorData, setGuarantorData] = useState({ guarantors:[{ full_name:'', relation_with_customer:'', phone:'', address:'', pan:'', aadhaar_masked:'' }] });
+  const [guarantorData, setGuarantorData] = useState({ guarantors:[{ full_name:'', father_name:'', relation_with_customer:'', phone:'', address:'', pan:'', aadhaar_masked:'' }] });
   const [errors, setErrors] = useState({});
 
   function validateCurrentStep() {

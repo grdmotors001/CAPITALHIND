@@ -4,10 +4,10 @@ import { LoanDocsPanel } from '../../components/LoanProfileModal';
 
 const ROLE = { B: 'Borrower', C: 'Co-borrower', G: 'Guarantor' };
 const PARTY_OF = { B: 'applicant', C: 'co_borrower', G: 'guarantor' };
-const EDIT_FIELDS = [['full_name', 'Name'], ['phone', 'Mobile'], ['pan', 'PAN'], ['email', 'Email'], ['dob', 'DOB', 'date'], ['gender', 'Gender'], ['address', 'Address'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode']];
+const EDIT_FIELDS = [['full_name', 'Name'], ['father_name', 'Father Name'], ['phone', 'Mobile'], ['pan', 'PAN'], ['email', 'Email'], ['dob', 'DOB', 'date'], ['gender', 'Gender'], ['address', 'Address'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode']];
 const inputStyle = { width: '100%', boxSizing: 'border-box', padding: '9px 11px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', color: 'var(--ink)', font: 'inherit' };
 const realDob = (v) => (v && !String(v).startsWith('1900') ? String(v).slice(0, 10) : '');
-const FIELDS = [['full_name', 'Name'], ['phone', 'Mobile'], ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'], ['email', 'Email'], ['dob', 'DOB'], ['gender', 'Gender'], ['address', 'Address'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode']];
+const FIELDS = [['full_name', 'Name'], ['father_name', 'Father Name'], ['phone', 'Mobile'], ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'], ['email', 'Email'], ['dob', 'DOB'], ['gender', 'Gender'], ['address', 'Address'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode']];
 
 // As you type, a dropdown shows the person and all their cases.
 export default function PersonSearch({ onCase, onUse, showDetail = false }) {

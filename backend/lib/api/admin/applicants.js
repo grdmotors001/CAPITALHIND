@@ -19,8 +19,8 @@ const APP_FIELDS = [
 ];
 
 
-const CO_FIELDS = ['full_name','relation_with_customer','phone','email','dob','gender','address','city','state','pincode','pan','aadhaar_masked','occupation','monthly_income','ownership_status','landmark','electricity_ca_no'];
-const G_FIELDS = ['full_name','relation_with_customer','phone','address','pan','aadhaar_masked','ownership_status','landmark','electricity_ca_no'];
+const CO_FIELDS = ['full_name','father_name','relation_with_customer','phone','email','dob','gender','address','city','state','pincode','pan','aadhaar_masked','occupation','monthly_income','ownership_status','landmark','electricity_ca_no'];
+const G_FIELDS = ['full_name','father_name','relation_with_customer','phone','address','pan','aadhaar_masked','ownership_status','landmark','electricity_ca_no'];
 
 function partyPayload(src, fields) {
   const out = {};
@@ -111,6 +111,7 @@ export default async function handler(req, res) {
 
     const customerUpdate = {
       full_name: clean(customer.full_name) || currentCustomer.full_name,
+      father_name: Object.prototype.hasOwnProperty.call(customer,'father_name') ? nullable(customer.father_name) : currentCustomer.father_name,
       phone: clean(customer.phone) || currentCustomer.phone,
       email: Object.prototype.hasOwnProperty.call(customer,'email') ? nullable(customer.email) : currentCustomer.email,
       dob: Object.prototype.hasOwnProperty.call(customer,'dob') ? dateOrNull(customer.dob) : currentCustomer.dob,

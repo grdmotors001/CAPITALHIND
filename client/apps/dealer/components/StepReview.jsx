@@ -13,6 +13,7 @@ export default function StepReview({ formData }) {
         <h4>Customer</h4>
         <div className="review-grid">
           <div><span className="review-label">Name</span>{customer.full_name}</div>
+          <div><span className="review-label">Father's name</span>{customer.father_name || '—'}</div>
           <div><span className="review-label">Phone</span>{customer.phone}</div>
           <div><span className="review-label">PAN</span>{customer.pan}</div>
           <div><span className="review-label">City</span>{customer.city}</div>
@@ -46,6 +47,7 @@ export default function StepReview({ formData }) {
         {guarantors.map((g, idx) => (
           <div className="review-grid" key={idx}>
             <div><span className="review-label">Name</span>{g.full_name}</div>
+            <div><span className="review-label">Father's name</span>{g.father_name || '—'}</div>
             <div><span className="review-label">Relation</span>{g.relation_with_customer}</div>
             <div><span className="review-label">Phone</span>{g.phone}</div>
           </div>

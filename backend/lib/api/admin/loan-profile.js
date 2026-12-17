@@ -6,11 +6,11 @@ import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 import { readLoanId, loadKycDocuments, DOC_SLOTS, PARTIES, REQUIRED_DOCS } from '../_lib/kycDocs.js';
 
 const pick = (o, keys) => (o ? Object.fromEntries(keys.map((k) => [k, o[k] ?? null])) : null);
-const PERSON = ['full_name', 'phone', 'email', 'dob', 'gender', 'address', 'landmark', 'city', 'state', 'pincode',
+const PERSON = ['full_name', 'father_name', 'phone', 'email', 'dob', 'gender', 'address', 'landmark', 'city', 'state', 'pincode',
   'pan', 'aadhaar_masked', 'occupation', 'monthly_income', 'ownership_status', 'electricity_ca_no'];
-const GUARANTOR = ['id', 'full_name', 'relation_with_customer', 'phone', 'address', 'landmark', 'pan', 'aadhaar_masked',
+const GUARANTOR = ['id', 'full_name', 'father_name', 'relation_with_customer', 'phone', 'address', 'landmark', 'pan', 'aadhaar_masked',
   'ownership_status', 'electricity_ca_no'];
-const CO_BORROWER = ['full_name', 'relation_with_customer', 'phone', 'dob', 'gender', 'address', 'city', 'state',
+const CO_BORROWER = ['full_name', 'father_name', 'relation_with_customer', 'phone', 'dob', 'gender', 'address', 'city', 'state',
   'pincode', 'pan', 'aadhaar_masked', 'occupation', 'monthly_income'];
 const APPROVED_STATES = ['APPROVED', 'DISBURSED', 'ACTIVE', 'CLOSED'];
 

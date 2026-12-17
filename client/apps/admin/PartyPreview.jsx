@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getLoanProfile } from './api';
 
-const FIELDS = [['full_name','Name'],['relation_with_customer','Relation'],['phone','Mobile'],['dob','DOB'],['gender','Gender'],['address','Address'],['landmark','Landmark'],['city','City'],['state','State'],['pincode','Pincode'],['pan','PAN'],['aadhaar_masked','Aadhaar'],['occupation','Occupation'],['monthly_income','Monthly income'],['ownership_status','Ownership'],['electricity_ca_no','Electricity CA No.']];
+const FIELDS = [['full_name','Name'],['father_name','Father Name'],['relation_with_customer','Relation'],['phone','Mobile'],['dob','DOB'],['gender','Gender'],['address','Address'],['landmark','Landmark'],['city','City'],['state','State'],['pincode','Pincode'],['pan','PAN'],['aadhaar_masked','Aadhaar'],['occupation','Occupation'],['monthly_income','Monthly income'],['ownership_status','Ownership'],['electricity_ca_no','Electricity CA No.']];
 
 function Party({ title, person }) {
   return (

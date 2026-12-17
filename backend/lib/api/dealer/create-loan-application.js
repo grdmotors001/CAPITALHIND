@@ -49,6 +49,7 @@ export default async function handler(req, res) {
       .from('customer_profiles')
       .insert({
         full_name: customer.full_name,
+        father_name: customer.father_name ?? null,
         phone: customer.phone,
         email: customer.email ?? null,
         dob: customer.dob,
@@ -95,6 +96,7 @@ export default async function handler(req, res) {
     const guarantorRows = guarantors.map((g) => ({
       loan_application_id: applicationId,
       full_name: g.full_name,
+      father_name: g.father_name ?? null,
       relation_with_customer: g.relation_with_customer ?? null,
       phone: g.phone,
       address: g.address ?? null,

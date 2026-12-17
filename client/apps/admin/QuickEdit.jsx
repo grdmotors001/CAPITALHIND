@@ -6,19 +6,19 @@ import { getAdminToken, getLoanProfile, listDealers, listVehicleModelsAdmin } fr
 
 // [key, label, type, wide]
 const APPLICANT_FIELDS = [
-  ['full_name', 'Customer Name'], ['phone', 'Mobile'], ['email', 'Email', 'email'], ['dob', 'Date of Birth', 'date'],
+  ['full_name', 'Customer Name'], ['father_name', 'Father Name'], ['phone', 'Mobile'], ['email', 'Email', 'email'], ['dob', 'Date of Birth', 'date'],
   ['gender', 'Gender'], ['occupation', 'Occupation'], ['monthly_income', 'Monthly Income (₹)', 'number'], ['ownership_status', 'House (Owned / Rented)'],
   ['address', 'Address', 'text', true], ['landmark', 'Landmark'], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode'],
   ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'], ['electricity_ca_no', 'Electricity CA No.'],
 ];
 const CO_FIELDS = [
-  ['full_name', 'Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['dob', 'Date of Birth', 'date'],
+  ['full_name', 'Name'], ['father_name', 'Father Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['dob', 'Date of Birth', 'date'],
   ['gender', 'Gender'], ['occupation', 'Occupation'], ['monthly_income', 'Monthly Income (₹)', 'number'],
   ['address', 'Address', 'text', true], ['city', 'City'], ['state', 'State'], ['pincode', 'Pincode'],
   ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'],
 ];
 const G_FIELDS = [
-  ['full_name', 'Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['ownership_status', 'House (Owned / Rented)'],
+  ['full_name', 'Name'], ['father_name', 'Father Name'], ['relation_with_customer', 'Relation'], ['phone', 'Mobile'], ['ownership_status', 'House (Owned / Rented)'],
   ['address', 'Address', 'text', true], ['landmark', 'Landmark'], ['electricity_ca_no', 'Electricity CA No.'],
   ['pan', 'PAN'], ['aadhaar_masked', 'Aadhaar'],
 ];

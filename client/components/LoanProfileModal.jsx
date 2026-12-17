@@ -55,6 +55,7 @@ function PersonCard({ title, p }) {
       <h3 className="kyc-section-title">{title}</h3>
       <div className="lp-grid">
         <Field label="Name">{val(p.full_name)}</Field>
+        <Field label="Father Name">{val(p.father_name)}</Field>
         {p.relation_with_customer !== undefined && <Field label="Relation">{val(p.relation_with_customer)}</Field>}
         <Field label="Mobile">{val(p.phone)}</Field>
         {p.dob !== undefined && <Field label="DOB">{fmtDate(p.dob)}</Field>}

@@ -3,6 +3,7 @@
 function emptyGuarantor() {
   return {
     full_name: '',
+    father_name: '',
     relation_with_customer: '',
     phone: '',
     address: '',
@@ -52,6 +53,15 @@ export default function StepGuarantor({ data, onChange, errors }) {
               {errors[`guarantor_${idx}_full_name`] && (
                 <span className="field-error">{errors[`guarantor_${idx}_full_name`]}</span>
               )}
+            </div>
+
+            <div className="form-field">
+              <label>Father's name</label>
+              <input
+                value={g.father_name || ''}
+                onChange={(e) => updateGuarantor(idx, 'father_name', e.target.value)}
+                placeholder="Father's / husband's name"
+              />
             </div>
 
             <div className="form-field">

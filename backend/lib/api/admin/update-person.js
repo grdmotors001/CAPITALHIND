@@ -1,14 +1,14 @@
-// POST /api/admin/update-person { records: [{ role: 'B'|'C'|'G', id }], fields: { full_name, phone, pan, dob, gender, address, city, state, pincode, email } }
+// POST /api/admin/update-person { records: [{ role: 'B'|'C'|'G', id }], fields: { full_name, father_name, phone, pan, dob, gender, address, city, state, pincode, email } }
 // Admin edit from Party Master: updates the person's details in every linked record (borrower / co-borrower / guarantor).
 // Only fields that exist on a record's table are written. Aadhaar is never edited here.
 import { getSupabase } from '../_lib/supabase.js';
 import { requireAdminAuth, sendError, methodGuard } from '../_lib/auth.js';
 
-const FULL = ['full_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'];
+const FULL = ['full_name', 'father_name', 'phone', 'pan', 'email', 'dob', 'gender', 'address', 'city', 'state', 'pincode'];
 const TABLES = {
   B: { table: 'customer_profiles', cols: FULL },
   C: { table: 'co_borrower_details', cols: FULL },
-  G: { table: 'guarantor_details', cols: ['full_name', 'phone', 'pan', 'address'] },
+  G: { table: 'guarantor_details', cols: ['full_name', 'father_name', 'phone', 'pan', 'address'] },
 };
 
 export default async function handler(req, res) {
@@ -25,7 +25,7 @@ export default async function handler(req, res) {
     if ('pan' in f) { const v = String(f.pan || '').trim().toUpperCase(); if (v && !/^[A-Z]{5}\d{4}[A-Z]$/.test(v)) return sendError(res, 422, 'Invalid PAN format (e.g. ABCDE1234F).'); clean.pan = v || null; }
     if ('dob' in f) { const v = String(f.dob || '').trim(); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return sendError(res, 422, 'Invalid date of birth.'); clean.dob = v || null; }
     if ('email' in f) { const v = String(f.email || '').trim(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return sendError(res, 422, 'Invalid email.'); clean.email = v || null; }
-    for (const k of ['gender', 'address', 'city', 'state', 'pincode']) if (k in f) clean[k] = String(f[k] || '').trim() || null;
+    for (const k of ['father_name', 'gender', 'address', 'city', 'state', 'pincode']) if (k in f) clean[k] = String(f[k] || '').trim() || null;
     if (!Object.keys(clean).length) return sendError(res, 422, 'Nothing to update.');
 
     const s = getSupabase();

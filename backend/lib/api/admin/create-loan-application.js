@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     supabase = getSupabase();
     const dealerRow = await resolveGrdDealer(supabase, dealer.id);
     const { data: customerRow, error: customerErr } = await supabase.from('customer_profiles').insert({
-      full_name: customer.full_name, phone: customer.phone, email: customer.email ?? null, dob: customer.dob,
+      full_name: customer.full_name, father_name: customer.father_name ?? null, phone: customer.phone, email: customer.email ?? null, dob: customer.dob,
       gender: customer.gender ?? null, address: customer.address, city: customer.city ?? null, state: customer.state ?? null,
       pincode: customer.pincode, pan: customer.pan, ...aadhaarColumns(customer.aadhaar), occupation: customer.occupation ?? null,
       monthly_income: customer.monthly_income ?? null, created_by_dealer_id: dealerRow.id,
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
     if (appErr) throw appErr;
     applicationId = appRow.id;
     const guarantorRows = guarantors.map((g) => ({
-      loan_application_id: applicationId, full_name: g.full_name,
+      loan_application_id: applicationId, full_name: g.full_name, father_name: g.father_name ?? null,
       relation_with_customer: g.relation_with_customer ?? null, phone: g.phone, address: g.address ?? null,
       pan: g.pan ?? null, ...aadhaarColumns(g.aadhaar),
     }));
