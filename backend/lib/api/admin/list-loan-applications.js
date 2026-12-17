@@ -5,7 +5,7 @@
 //
 // Query params (all optional):
 //   page, limit      server-side pagination (without `page` => old behaviour, first 200 rows)
-//   q                search: application no, register no, customer name/mobile
+//   q                search: loan a/c no, application no, register no, customer name/mobile
 //   tab              bill | fe | do | tvr   (same buckets as the UI tabs)
 //   grd_only=1       only GRD Motors dealers
 //   source=salaryking|grd|manual   only loans that came from that source
@@ -119,7 +119,7 @@ export default async function handler(req, res) {
       query = applyTab(query, tab);
 
       if (q) {
-        const parts = [`application_no.ilike.%${q}%`, `physical_register_serial_no.ilike.%${q}%`];
+        const parts = [`application_no.ilike.%${q}%`, `loan_account_no.ilike.%${q}%`, `physical_register_serial_no.ilike.%${q}%`];
         if (searchIds.length) parts.push(`customer_id.in.(${searchIds.join(',')})`);
         query = query.or(parts.join(','));
       }

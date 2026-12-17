@@ -41,32 +41,40 @@ export default async function handler(req, res) {
     }
     if (!dealerIds.length) return res.status(200).json({ success: true, applications: [] });
 
-    let query = supabase
-      .from('loan_applications')
-      .select(`
-        id,
-        application_no,
-        application_status,
-        lifecycle_status,
-        tvr_status,
-        loan_account_no,
-        loan_amount_requested,
-        tenure_months,
-        submitted_at,
-        dealer_id,
-        customer_profiles(full_name, phone),
-        vehicle_model_master(model_name, grd_model_id, grd_model_code)
-      `)
-      .in('dealer_id', dealerIds)
-      .order('submitted_at', { ascending: false })
-      .limit(500);
+    // Supabase returns at most 1000 rows per request, so read in pages.
+    const PAGE = 1000;
+    const applications = [];
+    for (let from = 0; ; from += PAGE) {
+      let query = supabase
+        .from('loan_applications')
+        .select(`
+          id,
+          application_no,
+          application_status,
+          lifecycle_status,
+          tvr_status,
+          loan_account_no,
+          loan_amount_requested,
+          tenure_months,
+          submitted_at,
+          dealer_id,
+          customer_profiles(full_name, phone),
+          vehicle_model_master(model_name, grd_model_id, grd_model_code)
+        `)
+        .in('dealer_id', dealerIds)
+        .order('submitted_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(from, from + PAGE - 1);
 
-    if (requestedStatuses.length) {
-      query = query.in('application_status', requestedStatuses);
+      if (requestedStatuses.length) {
+        query = query.in('application_status', requestedStatuses);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+      applications.push(...(data || []));
+      if (!data || data.length < PAGE) break;
     }
-
-    const { data: applications, error: applicationErr } = await query;
-    if (applicationErr) throw applicationErr;
 
     const dealerMap = new Map((dealers || []).map(d => [d.id, d]));
     const rows = (applications || []).map(row => ({
