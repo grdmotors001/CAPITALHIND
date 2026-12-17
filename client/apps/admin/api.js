@@ -268,6 +268,8 @@ export function getCashBook({ from, to, feId } = {}) {
 export function getLoanDocuments(id) { return usersRequest(`documents?loan_application_id=${id}`); }
 export function getFeTimeline({ feId, date } = {}) { return usersRequest(feId ? `fe-timeline?fe_id=${encodeURIComponent(feId)}&date=${date}` : 'fe-timeline'); }
 export function getTeamReport(params) { return usersRequest(`team-report?${new URLSearchParams(params)}`); }
+export function listHPUsage() { return usersRequest('masters/hp-merge'); }
+export function mergeHP(payload) { return usersRequest('masters/hp-merge', { method: 'POST', body: payload }); }
 export function getDashboardStats() { return usersRequest('dashboard-stats'); }
 export function getLoanLedger(loanId) { return usersRequest(`loan-ledger?loan_application_id=${encodeURIComponent(loanId)}`); }
 export function addReceipt(payload) { return usersRequest('add-receipt', { method: 'POST', body: payload }); }

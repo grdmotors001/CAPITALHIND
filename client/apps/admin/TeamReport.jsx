@@ -92,15 +92,15 @@ export default function TeamReport() {
     <section className="admin-card report-table-card">
       <div className="admin-card-title"><div><h2>{picked ? picked.name : `${label} Summary`}</h2><span>{from} → {to}</span></div></div>
       <div className="admin-table-wrap"><table className="admin-table report-table">
-        <thead><tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}</tr></thead>
+        <thead><tr>{columns.map((c) => <th key={c.key} style={{ textAlign: isNum(c) ? 'right' : 'left' }}>{c.label}</th>)}</tr></thead>
         <tbody>
-          {rows.map((r, i) => <tr key={r.id || i}>{columns.map((c) => <td key={c.key} className={isNum(c) ? 'num' : ''}>
+          {rows.map((r, i) => <tr key={r.id || i}>{columns.map((c) => <td key={c.key} style={{ textAlign: isNum(c) ? 'right' : 'left' }}>
             {!picked && c.key === 'name'
               ? <button type="button" onClick={() => { setPicked({ id: r.id, name: r.name }); setSearch(''); }} style={{ background: 'none', border: 0, padding: 0, font: 'inherit', fontWeight: 700, color: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}>{r.name}</button>
               : show(c, r[c.key])}
           </td>)}</tr>)}
           {!rows.length && <tr><td colSpan={columns.length || 1} className="empty-cell">{loading ? 'Loading report…' : 'No record found.'}</td></tr>}
-          {rows.length > 0 && (!picked || teamDetail) && <tr>{columns.map((c) => <td key={c.key} className={isNum(c) ? 'num' : ''}><strong>{c.key === 'name' ? 'Total' : isNum(c) ? show(c, totalOf(c)) : ''}</strong></td>)}</tr>}
+          {rows.length > 0 && (!picked || teamDetail) && <tr>{columns.map((c) => <td key={c.key} style={{ textAlign: isNum(c) ? 'right' : 'left' }}><strong>{c.key === 'name' ? 'Total' : isNum(c) ? show(c, totalOf(c)) : ''}</strong></td>)}</tr>}
         </tbody>
       </table></div>
     </section>

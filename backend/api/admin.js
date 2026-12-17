@@ -78,7 +78,10 @@ import route_fe_timeline from '../lib/api/admin/fe-timeline.js';
 
 import route_team_report from '../lib/api/admin/team-report.js';
 
+import route_hp_merge from '../lib/api/admin/masters/hp-merge.js';
+
 const routes = {
+  '/masters/hp-merge': route_hp_merge,
   '/team-report': route_team_report,
   '/fe-timeline': route_fe_timeline,
   '/permissions': route_permissions_50,

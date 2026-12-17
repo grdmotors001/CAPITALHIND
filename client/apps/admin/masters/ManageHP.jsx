@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createHP, deleteHP, listHP, listHPOptions, updateHP } from '../api';
+import HPMerge from './HPMerge';
 
 const emptyForm = { hp_name: '', hp_code: '', city: '', state: '' };
 
@@ -155,6 +156,8 @@ export default function ManageHP() {
           </form>
         )}
       </section>
+
+      <HPMerge onMerged={load} />
 
       <section className="admin-card create-card">
         <div className="admin-card-title"><div><h2>Add HP Record</h2><span>New hypothecation entity</span></div></div>
