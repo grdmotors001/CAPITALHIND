@@ -40,7 +40,7 @@ function cleanBody(body = {}) {
   const profile_photo = body.profile_photo ? String(body.profile_photo) : null;
 
   if (!full_name) throw new Error('Name is required');
-  if (!phone || !/^[0-9]{7,15}$/.test(phone)) throw new Error('Valid mobile number is required');
+  if (phone && !/^[0-9]{7,15}$/.test(phone)) throw new Error('Valid mobile number is required');
   if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid email');
   if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) throw new Error('Invalid DOB');
   if (profile_photo && (!profile_photo.startsWith('data:image/') || profile_photo.length > 1600000)) {
@@ -76,9 +76,14 @@ export default async function handler(req, res) {
     try { payload = cleanBody(req.body || {}); }
     catch (e) { return sendError(res, 422, e.message); }
 
+    // A customer's phone and e-mail identify the account (and match loans), so they cannot be self-edited.
+    if (!isDealer && !isStaff && session.role === 'customer') { delete payload.phone; delete payload.email; }
+
     // Prevent duplicate mobile numbers. The DB unique constraint is the final guard.
-    const { data: duplicate } = await supabase.from(table).select('id').eq(isStaff ? 'contact_mobile' : 'phone', payload.phone).neq('id', id).limit(1).maybeSingle();
+    const { data: duplicate } = payload.phone ? await supabase.from(table).select('id').eq(isStaff ? 'contact_mobile' : 'phone', payload.phone).neq('id', id).limit(1).maybeSingle() : {};
     if (duplicate) return sendError(res, 409, 'This mobile number is already registered.');
+
+    if (payload.phone === '') return sendError(res, 422, 'Valid mobile number is required');
 
     const updatePayload = isStaff ? { username: payload.full_name, contact_mobile: payload.phone, email: payload.email, dob: payload.dob, father_name: payload.father_name, address: payload.address, profile_photo: payload.profile_photo } : payload;
     const { data: rawUpdated, error } = await supabase.from(table).update(updatePayload).eq('id', id).select(isDealer ? dealerFields : (isStaff ? staffFields : fields)).maybeSingle();
@@ -88,15 +93,6 @@ export default async function handler(req, res) {
       return sendError(res, 500, 'Could not update profile');
     }
     if (!data) return sendError(res, 404, 'Profile not found');
-
-    // Customer loan matching historically uses customer_profiles.phone. Keep it in sync
-    // when a customer changes their mobile number from the profile screen.
-    if (!isDealer && session.role === 'customer' && payload.phone) {
-      const oldPhone = req.body?.current_phone ? String(req.body.current_phone).trim() : null;
-      if (oldPhone && oldPhone !== payload.phone) {
-        await supabase.from('customer_profiles').update({ phone: payload.phone }).eq('phone', oldPhone);
-      }
-    }
 
     return res.status(200).json({ success: true, profile: data });
   } catch (err) {

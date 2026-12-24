@@ -8,6 +8,7 @@
 import bcrypt from 'bcryptjs';
 import { getSupabase } from '../_lib/supabase.js';
 import { signToken, sendError, methodGuard } from '../_lib/auth.js';
+import { customerApprovalBlock } from '../_lib/customerApproval.js';
 
 const ALLOWED_ROLES = ['field_executive', 'tele_caller', 'customer', 'do', 'team_leader'];
 
@@ -25,7 +26,7 @@ export default async function handler(req, res) {
 
     const { data: user, error } = await supabase
       .from('users')
-      .select('id, full_name, phone, email, password_hash, role, is_active')
+      .select('id, full_name, phone, email, password_hash, role, is_active, approval_status')
       .in('role', ALLOWED_ROLES)
       .eq('is_active', true)
       .or(`phone.eq.${identifier},email.eq.${identifier}`)
@@ -40,9 +41,13 @@ export default async function handler(req, res) {
       return sendError(res, 401, 'Invalid credentials');
     }
 
-    const passwordOk = await bcrypt.compare(password, user.password_hash);
+    const passwordOk = await bcrypt.compare(password, user.password_hash || '');
     if (!passwordOk) {
       return sendError(res, 401, 'Invalid credentials');
+    }
+    if (user.role === 'customer') {
+      const block = customerApprovalBlock(user);
+      if (block) return sendError(res, block.status, block.message, { code: block.code });
     }
 
     const token = signToken({
