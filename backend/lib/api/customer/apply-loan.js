@@ -24,7 +24,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const { data, error } = await s
         .from('customer_loan_requests')
-        .select('id, loan_amount, vehicle_type, vehicle_model, tenure_months, status, source, created_at')
+        .select('id, loan_amount, vehicle_type, vehicle_model, tenure_months, monthly_income, employment_type, status, source, created_at')
         .eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
       if (error) throw error;
       return res.status(200).json({ success: true, requests: data || [] });
@@ -44,6 +44,22 @@ export default async function handler(req, res) {
     const source = SOURCES.includes(b.source) ? b.source : 'portal';
     const employment_type = text(b.employment_type, 40);
 
+    const extra = {};
+    if (source === 'salaryking') {
+      extra.pan = String(b.pan || '').trim().toUpperCase();
+      extra.dob = String(b.dob || '');
+      extra.purpose = text(b.purpose, 60);
+      extra.father_name = text(b.father_name, 120);
+      extra.income_mode = String(b.income_mode || '');
+      extra.salary_day = Number(b.salary_day);
+      const adult = new Date(); adult.setFullYear(adult.getFullYear() - 18);
+      if (!/^[A-Z]{5}\d{4}[A-Z]$/.test(extra.pan)) return sendError(res, 422, 'Please enter a valid PAN.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(extra.dob) || !(new Date(extra.dob) <= adult)) return sendError(res, 422, 'Applicant must be at least 18 years old.');
+      if (!extra.purpose || !extra.father_name) return sendError(res, 422, 'Please enter the loan purpose and father\'s name.');
+      if (!['Bank Transfer', 'Cash', 'Cheque'].includes(extra.income_mode)) return sendError(res, 422, 'Please select the mode of income.');
+      if (!Number.isInteger(extra.salary_day) || extra.salary_day < 1 || extra.salary_day > 31) return sendError(res, 422, 'Please select the salary date.');
+    }
+
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     const { count } = await s.from('customer_loan_requests').select('id', { count: 'exact', head: true }).eq('user_id', user.id).gte('created_at', since);
     if ((count || 0) >= MAX_PER_DAY) return sendError(res, 429, 'Today\'s limit has been reached. Please try again tomorrow or contact the branch.');
@@ -53,7 +69,7 @@ export default async function handler(req, res) {
       city: text(b.city, 80), vehicle_type: text(b.vehicle_type, 60), vehicle_model: text(b.vehicle_model, 80),
       vehicle_price: num(b.vehicle_price), loan_amount, tenure_months,
       monthly_income: num(b.monthly_income), remarks: text(b.remarks, 500),
-      source, employment_type,
+      source, employment_type, ...extra,
     }).select('id, status, created_at').single();
     if (error) throw error;
 

@@ -81,7 +81,7 @@ const EMPTY_KYC = { tenure_months: '', dob: '', gender: '', pan: '', aadhaar: ''
 
 // Salary King request -> real loan application. Admin fills what the Salary King form does not collect.
 function ConvertModal({ row, onClose, onDone }) {
-  const [f, setF] = useState({ ...EMPTY_KYC, tenure_months: row.tenure_months || '', city: row.city || '' });
+  const [f, setF] = useState({ ...EMPTY_KYC, tenure_months: row.tenure_months || '', pan: row.pan || '', dob: row.dob || '', city: row.city || '' });
   const [base, setBase] = useState({ full_name: row.full_name || '', phone: row.phone || '', loan_amount: row.loan_amount || '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -183,11 +183,11 @@ function LoanRequests() {
           <tbody>
             {loading ? <tr><td colSpan="8" className="empty-cell">Loading…</td></tr> : rows.map((r) => (
               <tr key={r.id}>
-                <td><strong>{r.full_name}</strong>{r.source === 'salaryking' && <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 999, background: '#0a5a47', color: '#fff', fontSize: 11 }}>Salary King</span>}<div className="muted">{r.city || ''} · {fmt(r.created_at)}</div></td>
+                <td><strong>{r.full_name}</strong>{r.source === 'salaryking' && <span style={{ marginLeft: 8, padding: '2px 8px', borderRadius: 999, background: '#0a5a47', color: '#fff', fontSize: 11 }}>Salary King</span>}<div className="muted">{r.city || ''} · {fmt(r.created_at)}</div>{r.pan && <div className="muted">PAN: {r.pan} · DOB: {r.dob}<br />Father: {r.father_name}<br />Purpose: {r.purpose}</div>}</td>
                 <td>{r.phone}<div className="muted">{r.email || ''}</div></td>
                 <td>{[r.vehicle_type, r.vehicle_model].filter(Boolean).join(' · ') || '—'}<div className="muted">{r.vehicle_price ? money(r.vehicle_price) : ''}</div></td>
                 <td>{money(r.loan_amount)}<div className="muted">{r.tenure_months ? `${r.tenure_months} months` : ''}</div></td>
-                <td>{r.monthly_income ? money(r.monthly_income) : '—'}<div className="muted">{r.employment_type || ''}</div></td>
+                <td>{r.monthly_income ? money(r.monthly_income) : '—'}<div className="muted">{r.employment_type || ''}{r.income_mode ? ` · ${r.income_mode} · date ${r.salary_day}` : ''}</div></td>
                 <td style={{ whiteSpace: 'normal', maxWidth: 220 }}>{r.remarks || '—'}{r.admin_notes && <div className="muted">Note: {r.admin_notes}</div>}</td>
                 <td>{r.status}{r.loan_application_id ? <div className="muted">Loan app #{r.loan_application_id}</div> : null}</td>
                 <td style={{ whiteSpace: 'nowrap' }}>
