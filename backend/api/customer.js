@@ -6,7 +6,12 @@ import route_verify_otp_3 from '../lib/api/customer/verify-otp.js';
 import route_apply_loan_4 from '../lib/api/customer/apply-loan.js';
 import route_loan_schedule_5 from '../lib/api/customer/loan-schedule.js';
 
+import route_wa_request from '../lib/api/customer/wa-request-otp.js';
+import route_wa_verify from '../lib/api/customer/wa-verify-otp.js';
+
 const routes = {
+  '/wa-request-otp': route_wa_request,
+  '/wa-verify-otp': route_wa_verify,
   '/google-login': route_google_login_0,
   '/my-loans': route_my_loans_1,
   '/request-otp': route_request_otp_2,

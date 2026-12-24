@@ -106,7 +106,7 @@ async function sendViaTwilio(phone, otp) {
 // Env (same names as the GRD app):
 //   SMS_PROVIDER=whatsapp  (optional if WHATSAPP_TOKEN is set)
 //   WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_OTP_TEMPLATE, WHATSAPP_OTP_LANG (default en)
-async function sendViaWhatsApp(phone, otp) {
+export async function sendViaWhatsApp(phone, otp) {
   const token = process.env.WHATSAPP_TOKEN;
   const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const template = process.env.WHATSAPP_OTP_TEMPLATE;
